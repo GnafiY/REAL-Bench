@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from dataclasses import asdict
 from pathlib import Path
 from statistics import mean
 
@@ -243,9 +244,13 @@ def combined_sources(evidence, *, stage=None):
 
 async def evaluate_call(evidence, config, directory: Path, budget):
     """Score each scenario stage, or the whole call for unstaged tasks."""
+    limit = config.intent_request_concurrency
+    slots = asyncio.Semaphore(limit) if limit else None
     stages = evidence.stages.get("stages", [])
     if stages:
-        return await _evaluate_stages(evidence, stages, config, directory, budget)
+        return await _evaluate_stages(
+            evidence, stages, config, directory, budget, slots
+        )
 
     if evidence.backend_status != "complete":
         return {
@@ -262,10 +267,10 @@ async def evaluate_call(evidence, config, directory: Path, budget):
             "reason": reason,
             "scope": "whole_call",
         }
-    return await _evaluate_sources(a, b, config, directory, budget)
+    return await _evaluate_sources(a, b, config, directory, budget, slots)
 
 
-async def _evaluate_stages(evidence, stages, config, directory, budget):
+async def _evaluate_stages(evidence, stages, config, directory, budget, slots):
     request_stages = {row["event_id"]: row["stage"] for row in stages}
     evidence = evidence.model_copy(
         update={
@@ -278,8 +283,8 @@ async def _evaluate_stages(evidence, stages, config, directory, budget):
         }
     )
     observed_stages = set(evidence.source.get("backend_stages", []))
-    results = []
-    for row in stages:
+
+    async def evaluate_stage(row):
         stage = row["stage"]
         result = {"stage": stage, "event_id": row["event_id"]}
         if not row.get("started"):
@@ -309,9 +314,18 @@ async def _evaluate_stages(evidence, stages, config, directory, budget):
                 score = {"status": "unavailable", "reason": reason}
             else:
                 score = await _evaluate_sources(
-                    a, b, config, directory / "stages" / str(stage), budget
+                    a, b, config, directory / "stages" / str(stage), budget, slots
                 )
-        results.append(result | score)
+        return result | score
+
+    jobs = [asyncio.create_task(evaluate_stage(row)) for row in stages]
+    try:
+        results = await asyncio.gather(*jobs)
+    except BaseException:
+        for job in jobs:
+            job.cancel()
+        await asyncio.gather(*jobs, return_exceptions=True)
+        raise
 
     scored = [row for row in results if row.get("f1") is not None]
     not_forwarded = sum(
@@ -337,7 +351,7 @@ async def _evaluate_stages(evidence, stages, config, directory, budget):
     }
 
 
-async def _evaluate_sources(a, b, config, directory, budget):
+async def _evaluate_sources(a, b, config, directory, budget, slots=None):
     if b.metadata.get("backend_input_status") == "not_sent":
         result = {
             "version": PIPELINE_VERSION,
@@ -350,6 +364,8 @@ async def _evaluate_sources(a, b, config, directory, budget):
         }
         write_json(directory / "scores.json", result)
         return result
+    if slots is None and config.intent_request_concurrency:
+        slots = asyncio.Semaphore(config.intent_request_concurrency)
 
     definition = IntentConfig(definition_set="gaia2")
     schema, profile, validation = (
@@ -387,8 +403,8 @@ async def _evaluate_sources(a, b, config, directory, budget):
         )
         previous = json.loads(path.read_text()) if path.exists() else {}
         if previous.get("input_key") == key and previous.get("status") == "complete":
-            return role, previous
-        model = DiagnosticJsonModel(config, role, directory / "requests", budget)
+            return previous
+        model = DiagnosticJsonModel(config, role, directory / "requests", budget, slots)
         mc = ModelConfig(
             model=config.profile(role).model,
             api_base=config.profile(role).api_base,
@@ -407,37 +423,48 @@ async def _evaluate_sources(a, b, config, directory, budget):
         artifact["input_key"] = key
         artifact["artifact_sha256"] = digest(artifact)
         write_json(path, artifact)
-        return role, artifact
+        return artifact
 
-    extracted = await asyncio.gather(
-        extract_role("gt", a, build_gt),
-        extract_role("prediction", b, extract_prediction),
+    extracted = (
+        asyncio.create_task(extract_role("gt", a, build_gt)),
+        asyncio.create_task(extract_role("prediction", b, extract_prediction)),
     )
-    artifacts = dict(extracted)
     path = directory / "evaluation.content.json"
     previous = json.loads(path.read_text()) if path.exists() else None
-    verdict = await evaluate(
-        artifacts["gt"],
-        artifacts["prediction"],
-        profile,
-        DiagnosticJsonModel(config, "evaluation", directory / "requests", budget),
-        ModelConfig(
-            model=config.profile("evaluation").model,
-            api_base=config.profile("evaluation").api_base,
-            reasoning_effort=config.profile("evaluation").args.get("reasoning_effort"),
-        ),
-        schema,
-        validation,
-        definition.definition_metadata(),
-        previous,
-    )
+    try:
+        verdict = await evaluate(
+            {"id": a.id, "input": asdict(a)},
+            {"id": b.id, "input": asdict(b)},
+            profile,
+            DiagnosticJsonModel(
+                config, "evaluation", directory / "requests", budget, slots
+            ),
+            ModelConfig(
+                model=config.profile("evaluation").model,
+                api_base=config.profile("evaluation").api_base,
+                reasoning_effort=config.profile("evaluation").args.get(
+                    "reasoning_effort"
+                ),
+            ),
+            schema,
+            validation,
+            definition.definition_metadata(),
+            previous,
+            extractions=extracted,
+        )
+        gt, _ = await asyncio.gather(*extracted)
+    finally:
+        for job in extracted:
+            if not job.done():
+                job.cancel()
+        await asyncio.gather(*extracted, return_exceptions=True)
     write_json(path, verdict)
     write_json(directory / "evaluation.json", verdict)
     result = score_record(verdict)
     result.update(
         version=PIPELINE_VERSION,
         scope=a.context["scope"],
-        annotation_status=artifacts["gt"].get("annotation_status"),
+        annotation_status=gt.get("annotation_status"),
         semantic_coverage="not_checked",
     )
     write_json(directory / "scores.json", result)

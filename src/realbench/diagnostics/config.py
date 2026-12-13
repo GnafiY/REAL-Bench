@@ -123,6 +123,14 @@ class MetricsConfig(BaseModel):
     )
     concurrency: int = Field(default=DEFAULT_DIAGNOSTIC_CONCURRENCY, ge=1)
     metric_concurrency: int = Field(default=3, ge=1)
+    intent_request_concurrency: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "Maximum in-flight API requests across one Intent evaluation; "
+            "0 disables the concurrency limit."
+        ),
+    )
     max_requests: int = Field(
         default=DEFAULT_DIAGNOSTIC_MAX_REQUESTS,
         ge=1,

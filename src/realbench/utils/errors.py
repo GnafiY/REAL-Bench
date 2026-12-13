@@ -206,6 +206,8 @@ def error_detail(error, *, include_message=False, secrets=(), _seen=None):
         )
     if getattr(error, "_tau_user_request_retry", None):
         detail["user_request_retry"] = error._tau_user_request_retry
+    if getattr(error, "_tau_tool_call_retry", None):
+        detail["tool_call_retry"] = error._tau_tool_call_retry
     if getattr(error, "_tau_cleanup_errors", None):
         detail["cleanup_errors"] = list(error._tau_cleanup_errors)
     return detail

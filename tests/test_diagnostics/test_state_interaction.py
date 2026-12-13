@@ -109,8 +109,39 @@ def test_state_response_decoder_reports_schema_location():
     assert error.value.diagnostic["path"] == "uses.0.mode"
 
 
+def test_state_decoder_normalizes_boolean_tokens_but_preserves_text():
+    result = decode_interpretation(
+        json.dumps(
+            {
+                "grounding": {"status": "consistent", "reason": "null"},
+                "greeting": "false",
+            }
+        ),
+        AgentTurnInterpretation,
+    )
+
+    assert result.greeting is False
+    assert result.grounding.reason == "null"
+
+
+def test_state_decoder_still_rejects_unrecognized_choice_text():
+    with pytest.raises(InterpretationFormatError) as error:
+        decode_interpretation(
+            json.dumps(
+                {
+                    "grounding": {"status": "consistent", "reason": "ok"},
+                    "greeting": "sometimes",
+                }
+            ),
+            AgentTurnInterpretation,
+        )
+
+    assert error.value.diagnostic["format_code"] == "schema_error"
+    assert error.value.diagnostic["path"] == "greeting"
+
+
 def test_state_response_protocol_version_is_explicit():
-    assert INTERPRETATION_PROTOCOL_VERSION == "realbench-state-interpretation/9"
+    assert INTERPRETATION_PROTOCOL_VERSION == "realbench-state-interpretation/10"
     schema = AgentTurnInterpretation.model_json_schema()
     assert schema["required"] == ["grounding"]
     assert "uses" not in schema["properties"]

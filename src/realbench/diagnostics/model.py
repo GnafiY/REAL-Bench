@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from realbench.diagnostics.intent.io import canonical, digest, write_json
+from realbench.diagnostics.intent.types import InvalidJsonResponseError
 from realbench.utils.errors import error_detail
 
 logger = logging.getLogger(__name__)
@@ -164,7 +165,7 @@ class DiagnosticJsonModel:
     TIMEOUT_RETRIES = 1
     OUTER_TIMEOUT_GRACE_SECONDS = 5.0
 
-    def __init__(self, config, role, directory: Path, budget):
+    def __init__(self, config, role, directory: Path, budget, request_semaphore=None):
         self.config, self.role, self.directory, self.budget = (
             config,
             role,
@@ -174,6 +175,7 @@ class DiagnosticJsonModel:
         self._inflight = {}
         self._inflight_lock = threading.Lock()
         self._background_tasks = set()
+        self.request_semaphore = request_semaphore
 
     def cache_path(self, prompt, schema):
         """Return the content-addressed cache path for one request."""
@@ -364,6 +366,17 @@ class DiagnosticJsonModel:
                 },
                 exc,
             )
+            if self.role in {"gt", "prediction", "evaluation"} and isinstance(
+                exc, json.JSONDecodeError
+            ):
+                # Intent owns the bounded syntax/schema repair loop. Preserve
+                # failed-attempt logging and never cache the malformed output.
+                invalid = (
+                    raw.replace(str(args["api_key"]), "[REDACTED]")
+                    if args.get("api_key")
+                    else raw
+                )
+                raise InvalidJsonResponseError(invalid) from exc
             raise
         guard.write(
             path,
@@ -459,7 +472,7 @@ class DiagnosticJsonModel:
         return result
 
     async def complete(self, prompt, schema):
-        """Run with an outer deadline and retry one provider timeout."""
+        """Bound execution after admission; late workers retain their API slot."""
         timeout = (
             self.config.profile(self.role).args.get(
                 "timeout", self.config.timeout_seconds
@@ -468,28 +481,46 @@ class DiagnosticJsonModel:
         )
         identity = str(self.cache_path(prompt, schema))
         for attempt in range(self.TIMEOUT_RETRIES + 1):
-            guard = _RequestGuard(deferred=True)
             with self._inflight_lock:
                 if identity in self._inflight:
                     raise TimeoutError("Previous diagnostic request is still running")
-                self._inflight[identity] = guard
+            slots = self.request_semaphore
+            if slots is not None:
+                await slots.acquire()
+            guard = _RequestGuard(deferred=True)
+            try:
+                with self._inflight_lock:
+                    if identity in self._inflight:
+                        raise TimeoutError(
+                            "Previous diagnostic request is still running"
+                        )
+                    self._inflight[identity] = guard
 
-            def run():
-                token = _request_guard.set(guard)
-                try:
-                    guard.check()
-                    return self._complete_once(prompt, schema)
-                finally:
-                    _request_guard.reset(token)
-                    with self._inflight_lock:
-                        if self._inflight.get(identity) is guard:
-                            del self._inflight[identity]
+                def run():
+                    token = _request_guard.set(guard)
+                    try:
+                        guard.check()
+                        return self._complete_once(prompt, schema)
+                    finally:
+                        _request_guard.reset(token)
+                        with self._inflight_lock:
+                            if self._inflight.get(identity) is guard:
+                                del self._inflight[identity]
 
-            task = asyncio.create_task(asyncio.to_thread(run))
+                task = asyncio.create_task(asyncio.to_thread(run))
+            except BaseException:
+                if slots is not None:
+                    slots.release()
+                with self._inflight_lock:
+                    if self._inflight.get(identity) is guard:
+                        del self._inflight[identity]
+                raise
             self._background_tasks.add(task)
 
             def settled(done):
                 self._background_tasks.discard(done)
+                if slots is not None:
+                    slots.release()
                 if not done.cancelled():
                     done.exception()  # Consume a discarded late exception.
 

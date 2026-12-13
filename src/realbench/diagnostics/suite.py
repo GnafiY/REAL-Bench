@@ -938,8 +938,8 @@ def summarize(rows):
         }
         for key, group in groups.items()
     }
-    # Keep diagnostic breakdowns available in the log while exposing only the
-    # weighted execution total in the capability panel.
+    # Keep the four weighted breakdowns in the log. Call EM is an independent
+    # capability value, never an additional component of the weighted total.
     execution_details = {
         key: {
             name: {
@@ -957,11 +957,20 @@ def summarize(rows):
         for key, group in groups.items()
     }
     total_by_profile = metrics["execution"]["totals_by_profile"]
+    from realbench.diagnostics.execution.parameter_f1 import aggregate_parameter_f1
+
     metrics["execution"] = {
         "total": (
             next(iter(total_by_profile.values()))
             if len(total_by_profile) == 1
             else total_by_profile
+        ),
+        "call_em": {
+            field: average("execution", "call_em", field)
+            for field in ("score", "lower", "upper", "coverage")
+        },
+        "parameter_f1": aggregate_parameter_f1(
+            [result for _, result in measures("execution")]
         ),
     }
     voice = [
@@ -1046,6 +1055,21 @@ def summarize(rows):
                     "recall": average("intent", "recall"),
                 },
                 "execution": execution_details,
+                "execution_call_em": {
+                    "statuses": dict(
+                        Counter(
+                            result["call_em"]["status"]
+                            for _, result in measures("execution")
+                            if result.get("call_em")
+                            and not result.get("diagnostic_only")
+                        )
+                    ),
+                    "recorded_trials": sum(
+                        bool(result.get("call_em"))
+                        and not result.get("diagnostic_only")
+                        for _, result in measures("execution")
+                    ),
+                },
                 "conciseness": {
                     "required_coverage": task_mean(
                         (

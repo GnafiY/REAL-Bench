@@ -19,6 +19,7 @@ from .checks import (
 )
 from .matching import match_operations
 from .order import operation_precedence
+from .parameter_f1 import parameter_f1_score
 
 WEIGHTS = {"tools": 25, "parameters": 35, "order": 10, "effects": 30}
 AUI = "AgentUserInterface__send_message_to_user"
@@ -222,6 +223,66 @@ def parameter_score(
         matched_only_diagnostic=dimension(
             matched_units, "no_matched_operations" if not matched_units else ""
         ),
+    )
+    return result
+
+
+def call_em_score(reference: list, actual: list, matching: dict) -> dict:
+    """Average all-required-parameter correctness over reference WRITE calls.
+
+    Reuse the final execution matching and its existing tri-state checks without
+    another match or judge request. A known failed check makes a call incorrect;
+    merged ambiguous checks remain unknown unless they already prove failure.
+    This is parameter EM under the execution checkers, not raw JSON equality or
+    a check of successful execution. Extra actual calls stay in tool precision.
+    """
+    units = []
+    for i, event in enumerate(reference):
+        j = matching["pairs"].get(i)
+        choices = matching["alternatives"].get(i, [j])
+        checks = matching["checks"].get(i)
+        if choices == [None]:
+            passed, reason = False, "required_operation_not_performed"
+        elif checks is None or j is None:
+            passed, reason = None, "operation_correspondence_incomplete"
+        elif any(check["passed"] is False for check in checks):
+            passed, reason = False, "required_parameter_check_failed"
+        elif any(check["passed"] is not True for check in checks):
+            passed, reason = None, "parameter_checks_incomplete"
+        elif None in choices:
+            passed, reason = None, "operation_correspondence_incomplete"
+        else:
+            passed, reason = True, "all_required_parameter_checks_passed"
+        units.append(
+            {
+                "reference_id": event["id"],
+                "tool": event["tool"],
+                "actual_id": actual[j]["id"] if j is not None else None,
+                "actual_candidates": [
+                    actual[choice]["id"] if choice is not None else None
+                    for choice in choices
+                ],
+                "passed": passed,
+                "reason": reason,
+                "parameter_checks": [
+                    {
+                        k: check[k]
+                        for k in ("parameter", "passed", "reason")
+                        if k in check
+                    }
+                    for check in checks or []
+                ],
+            }
+        )
+    result = dimension(units, "no_reference_write_calls" if not units else "")
+    result.update(
+        policy="realbench-execution-call-em/1",
+        denominator="all_reference_write_calls",
+        matching_objective=matching["objective"],
+        reference_count=len(reference),
+        passed_count=sum(unit["passed"] is True for unit in units),
+        failed_count=sum(unit["passed"] is False for unit in units),
+        unknown_count=sum(unit["passed"] is None for unit in units),
     )
     return result
 
@@ -573,6 +634,8 @@ def score_trial(
         "official_success": official.get("success"),
         "diagnostic_only": invalid,
         "dimensions": dimensions,
+        "call_em": call_em_score(reference, actual, matching),
+        "parameter_f1": parameter_f1_score(reference, actual, matching),
         "total": total,
         "reference_operations": reference,
         "actual_operations": actual,

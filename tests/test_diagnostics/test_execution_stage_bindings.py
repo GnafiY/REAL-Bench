@@ -193,6 +193,7 @@ def test_later_call_can_satisfy_earlier_requirement_without_a_stage_penalty():
     assert result["matching"]["pairs"] == {0: 0}
     assert result["dimensions"]["tools"]["recall"] == 1
     assert result["total"]["score"] == 100
+    assert result["parameter_f1"]["f1"] == 1
     assert result["operation_stages"][0]["stage"] == 2
     assert result["requirement_assignments"][0] == {
         "reference_id": "notification",

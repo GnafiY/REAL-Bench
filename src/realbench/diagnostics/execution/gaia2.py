@@ -15,6 +15,7 @@ from realbench.diagnostics.execution.checks import canonical_tool, compare_args
 from realbench.diagnostics.execution.effects import EffectEvaluator
 from realbench.diagnostics.execution.matching import match_operations
 from realbench.diagnostics.execution.order import journal_scope
+from realbench.diagnostics.execution.parameter_f1 import parameter_f1_score
 from realbench.diagnostics.execution.provenance import (
     STAGE_POLICY_VERSION,
     observed_environment_bindings,
@@ -22,6 +23,7 @@ from realbench.diagnostics.execution.provenance import (
 )
 from realbench.diagnostics.execution.scoring import (
     aggregate,
+    call_em_score,
     dependency_edges,
     dimension,
     order_score,
@@ -31,7 +33,7 @@ from realbench.diagnostics.execution.scoring import (
 from realbench.domains.gaia2.calendar_attendees import CalendarAttendeeRules
 from realbench.utils.errors import error_detail
 
-METADATA_CACHE_VERSION = "realbench-execution-metadata/1"
+METADATA_CACHE_VERSION = "realbench-execution-metadata/2"
 
 
 def _extract_metadata(tools):
@@ -41,6 +43,7 @@ def _extract_metadata(tools):
             "write": tool.write_operation,
             "app": tool.class_instance.name,
             "defaults": {a.name: a.default for a in tool.args if a.has_default},
+            "parameters": [a.name for a in tool.args],
         }
         for name, tool in tools._operations.items()
     }
@@ -552,17 +555,23 @@ class Gaia2ExecutionAdapter:
             review_bound_checks(index, checks)
 
         bindings = ReferenceBindings(refs, actual, matching, self.observed_bindings)
+        # Retain only evidence that existing matching/effect checks compute.
+        # Parameter F1 must not trigger additional candidate judgments.
+        parameter_evidence = {}
 
         def candidate_checks(index, choice):
             if matching["alternatives"].get(index) == [choice]:
-                return matching["checks"].get(index, [])
-            rows = bindings.checks(
-                refs[index],
-                actual[choice],
-                compare(refs[index], actual[choice]),
-                self.user_name,
-            )
-            return review_bound_checks(index, rows)
+                rows = matching["checks"].get(index, [])
+            else:
+                rows = bindings.checks(
+                    refs[index],
+                    actual[choice],
+                    compare(refs[index], actual[choice]),
+                    self.user_name,
+                )
+                rows = review_bound_checks(index, rows)
+            parameter_evidence[index, choice] = copy.deepcopy(rows)
+            return rows
 
         effects = (
             EffectEvaluator(self, refs, actual, matching, candidate_checks).evaluate()
@@ -578,6 +587,37 @@ class Gaia2ExecutionAdapter:
             "effects": effects,
         }
         total = aggregate(dimensions)
+        for index, choices in matching["alternatives"].items():
+            for choice in choices:
+                if choice is None or (index, choice) in parameter_evidence:
+                    continue
+                if choices == [choice]:
+                    parameter_evidence[index, choice] = copy.deepcopy(
+                        matching["checks"].get(index, [])
+                    )
+                    continue
+                ref, call = refs[index], actual[choice]
+                cached = cache.get((ref["id"], call["id"]))
+                if cached is not None:
+                    parameter_evidence[index, choice] = bindings.checks(
+                        ref,
+                        call,
+                        calendar_checks(ref, call, copy.deepcopy(cached)),
+                        self.user_name,
+                    )
+        parameter_f1 = parameter_f1_score(
+            refs,
+            actual,
+            matching,
+            candidate_checks=parameter_evidence,
+            reference_arguments={
+                e.id: e.arguments for e in task.scenario.events if e.kind == "reference"
+            },
+            tool_metadata={
+                (canonical_name(name), meta["app"]): meta
+                for name, meta in self.tools.items()
+            },
+        )
         reason = evidence.source.get("termination_reason")
         diagnostic_only = reason in {
             "infrastructure_error",
@@ -597,6 +637,8 @@ class Gaia2ExecutionAdapter:
             if total["score"] is not None
             else "evidence_incomplete",
             "dimensions": dimensions,
+            "call_em": call_em_score(refs, actual, matching),
+            "parameter_f1": parameter_f1,
             "total": total,
             "matching": matching,
             "llm_correspondence": correspondence_review,

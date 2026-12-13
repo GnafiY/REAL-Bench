@@ -10,10 +10,10 @@ from jsonschema.validators import validator_for
 from realbench.diagnostics.intent import PIPELINE_VERSION
 from realbench.diagnostics.intent.config import ModelConfig, ModelConfigurationError
 from realbench.diagnostics.intent.io import canonical, digest, escape
-from realbench.diagnostics.intent.types import JsonModel
+from realbench.diagnostics.intent.types import InvalidJsonResponseError, JsonModel
 from realbench.utils.errors import safe_error_text
 
-GENERATION_VERSION = "realbench-json/2"
+GENERATION_VERSION = "realbench-json/3"
 VALIDATION_ERROR_FORMAT_VERSION = "realbench-json-validation/1"
 EXTRACTION_MAX_REPAIRS = 2
 
@@ -128,6 +128,10 @@ async def generate_json(
     for attempt in range(max_repairs + 1):
         try:
             raw = await model.complete(request_prompt, schema)
+        except InvalidJsonResponseError as exc:
+            # A response exists even when the transport's JSON parser rejects
+            # it. Feed it through the same syntax/schema repair budget below.
+            raw = exc.raw_response
         except ModelConfigurationError as exc:
             raise GenerationError(
                 type(exc).__name__,

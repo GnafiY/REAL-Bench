@@ -16,7 +16,11 @@ from realbench.diagnostics.state.fixed_graph import FixedGraph, load_fixed_graph
 from realbench.diagnostics.state.grounding import planned_grounding_requests
 from realbench.diagnostics.state.metrics import evaluate_state_interaction
 from realbench.diagnostics.state.models import DialogueEvent
-from realbench.diagnostics.state.window_graph import planned_requests
+from realbench.diagnostics.state.window_graph import (
+    Graph,
+    WindowGraphProjector,
+    planned_requests,
+)
 from realbench.diagnostics.state.window_worker import WindowGraphWorker
 from realbench.orchestrator.scenario_stages import stage_requests
 from realbench.utils.utils import DEFAULT_DATA_DIR
@@ -73,6 +77,30 @@ class Model:
         if isinstance(response, list):
             response = {"graph": {"nodes": response}, "basis": {}, "grounding": None}
         return json.dumps(response)
+
+
+def test_fixed_window_llm_output_normalizes_nullable_choice_string(tmp_path):
+    class OutputModel:
+        config = None
+
+        def complete_sync(self, prompt, schema, *, validate):
+            return '{"changes": [], "grounding": "null"}'
+
+    projector = object.__new__(WindowGraphProjector)
+    projector.fixed = True
+    projector.graph = Graph(nodes=[])
+    projector.activated_at = {}
+    projector.capabilities = {}
+    projector.evidence = SimpleNamespace(
+        payload=lambda row, refs: {"kind": row.kind, "content": row.content}
+    )
+    projector.model = OutputModel()
+    projector.prompt = "test"
+    projector.directory = tmp_path
+
+    result = projector._propose([event(0, "agent_turn", "Done")])
+
+    assert result.grounding is None
 
 
 @pytest.fixture(scope="module")

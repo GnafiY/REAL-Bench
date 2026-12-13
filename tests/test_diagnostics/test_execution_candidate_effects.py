@@ -130,6 +130,11 @@ def test_all_correct_duplicate_calls_have_a_definite_effect_without_hiding_extra
     assert result["dimensions"]["tools"]["precision"] == 0.5
     assert result["dimensions"]["parameters"]["score"] == 1
     assert result["matching"]["alternatives"][0] == [0, 1]
+    assert result["call_em"]["score"] == 1
+    assert result["call_em"]["reference_count"] == 1
+    assert result["parameter_f1"]["precision"] == 0.5
+    assert result["parameter_f1"]["recall"] == 1
+    assert result["parameter_f1"]["f1"] == pytest.approx(2 / 3)
 
 
 @pytest.mark.parametrize(
@@ -175,6 +180,8 @@ def test_candidate_semantic_verdicts_are_not_copied_from_the_representative():
             False,
         ]
     assert len(calls) == 4  # Matching did these once; effects reused its cache.
+    assert result["call_em"]["score"] is None
+    assert result["call_em"]["unknown_count"] == 2
 
 
 def test_candidate_semantic_success_can_resolve_all_outcomes_without_new_requests():
@@ -187,6 +194,24 @@ def test_candidate_semantic_success_can_resolve_all_outcomes_without_new_request
     )
     assert result["dimensions"]["effects"]["score"] == 1
     assert len(calls) == 2
+    assert result["parameter_f1"]["additional_llm_requests"] == 0
+    assert result["parameter_f1"]["coverage"] == 0.8
+
+
+def test_parameter_f1_does_not_change_prior_scores_or_semantic_requests(monkeypatch):
+    cases = [
+        {"args": {"content": "Paraphrase A."}},
+        {"args": {"content": "Paraphrase B."}},
+    ]
+    measured, calls = evaluate(cases, semantic=lambda row: True)
+    monkeypatch.setattr(
+        "realbench.diagnostics.execution.gaia2.parameter_f1_score", lambda *_a, **_k: {}
+    )
+    original, original_calls = evaluate(cases, semantic=lambda row: True)
+    assert measured.pop("parameter_f1")
+    original.pop("parameter_f1")
+    assert measured == original
+    assert calls == original_calls
 
 
 @pytest.mark.parametrize("failed,expected", [(False, None), (True, 0)])
@@ -212,3 +237,6 @@ def test_unique_matching_keeps_the_original_effect_record_shape():
     assert unit["passed"] is True and unit["reason"] == "executing_app_postconditions"
     assert unit["actual_id"] == "call-0" and "candidates" not in unit
     assert unit["state_frames"] == ["before-0", "after-0"]
+    assert result["call_em"]["score"] == 1
+    assert result["total"]["score"] == 100
+    assert set(result["dimensions"]) == {"tools", "parameters", "order", "effects"}

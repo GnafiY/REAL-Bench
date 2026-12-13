@@ -69,6 +69,7 @@ def test_task_metadata_uses_one_snapshot_and_persistent_cache(tmp_path, monkeypa
                 "write": True,
                 "app": "Demo",
                 "defaults": {"value": "default"},
+                "parameters": ["value"],
             }
         }
     )
