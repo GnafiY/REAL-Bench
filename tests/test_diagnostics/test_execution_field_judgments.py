@@ -1,4 +1,4 @@
-"""Additional field reports use the existing native calls and leave scores alone."""
+"""Native field reports refine parameter metrics, leaving the joint verdict intact."""
 
 import json
 from copy import deepcopy
@@ -18,6 +18,7 @@ from realbench.diagnostics.execution.native.prompts import (
 )
 from realbench.diagnostics.execution.native.soft_judge import SoftToolJudge
 from realbench.diagnostics.execution.parameter_f1 import parameter_f1_score
+from realbench.diagnostics.execution.scoring import parameter_score
 from realbench.diagnostics.execution.semantic import native_compare
 
 
@@ -102,6 +103,27 @@ def test_calendar_reports_independent_fields_without_replacing_overall():
         row["field_judgment_details"]["input"]["reference_id"] == "series_s1_calendar"
     )
     assert row["field_judgment_details"]["input"]["user_address"] == "Home address"
+
+    ref = {
+        "id": "reference",
+        "tool": "CalendarApp__add_calendar_event",
+        "args": row["expected"],
+    }
+    call = {**ref, "id": "actual", "args": row["actual"]}
+    checks = compare_args(ref["tool"], call["args"], ref["args"])
+    checks[-1].update(row, passed=result, reason="native_are_semantic_group")
+    measured = parameter_score(
+        [ref],
+        [call],
+        {"pairs": {0: 0}, "alternatives": {0: [0]}, "checks": {0: checks}},
+    )
+    semantic = {
+        u["parameter"]: u["passed"]
+        for u in measured["units"]
+        if u.get("source_parameter")
+    }
+    assert semantic == {"title": True, "description": False, "location": True}
+    assert len(model.calls) == 2  # Scoring does not make another model request.
 
 
 def test_field_failure_refines_parameter_f1_without_changing_overall_verdict():

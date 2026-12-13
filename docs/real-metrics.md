@@ -300,6 +300,15 @@ Reference data describes one solution path. These execution scores measure the
 relation to that path and do not redefine REAL-Bench outcome correctness. The original
 reward remains visible even when a different valid trajectory scores differently.
 
+Execution version 2 scores `parameters` with policy `realbench-parameter-fields/1`.
+Each existing semantic group expands into its required fields, using the same
+independent field verdicts as parameter F1. Hard checks retain their existing
+rules; missing operations fail each required field, and unknown evidence keeps
+its weight in the score interval. Candidate-specific field judgments are not
+reused across ambiguous matches. This adds no model requests and retains the
+35% parameter weight. Matching, call EM, effects and parameter F1 keep their own
+existing definitions. Summaries separate the old and new parameter policies.
+
 New source-classified recordings report 12 metrics under `voice_interaction`,
 using `realbench-voice-interaction/5`: mean/P90 response latency, response rate, mean
 yield latency, yield rate, interruption event/turn rates, speech overlap,
@@ -354,7 +363,7 @@ and model ability scores are separate.
 
 Source revisions, licenses and upstream file hashes are shipped in
 `realbench/diagnostics/SOURCE.json`. The independent metric versions are
-`realbench-real-intent/4`, `realbench-real-execution/1`, and, for new source-classified voice
+`realbench-real-intent/4`, `realbench-real-execution/2`, and, for new source-classified voice
 records, `realbench-voice-interaction/5`. Duplicate delegation checking was a legacy
 REAL-Bench extension (`realbench-intent-repetition/1`).
 The pinned original REAL source provenance remains in `SOURCE.json`.

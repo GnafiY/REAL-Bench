@@ -362,9 +362,9 @@ def test_missing_semantic_operation_scores_zero_without_a_judge():
         "content": "Tuesday",
     }
     params = score([reference], [])["dimensions"]["parameters"]
-    assert params["reference_check_count"] == 4
+    assert params["reference_check_count"] == 5
     assert params["score"] == 0
-    assert params["units"][-1]["parameter"] == "$semantic_group"
+    assert {u["parameter"] for u in params["units"][-2:]} == {"subject", "content"}
 
 
 def test_ambiguous_omission_keeps_all_reference_checks_and_unknowns():

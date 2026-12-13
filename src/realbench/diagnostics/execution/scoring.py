@@ -19,9 +19,10 @@ from .checks import (
 )
 from .matching import match_operations
 from .order import operation_precedence
-from .parameter_f1 import parameter_f1_score
+from .parameter_f1 import parameter_f1_score, parameter_field_verdict
 
 WEIGHTS = {"tools": 25, "parameters": 35, "order": 10, "effects": 30}
+PARAMETER_POLICY_VERSION = "realbench-parameter-fields/1"
 AUI = "AgentUserInterface__send_message_to_user"
 
 
@@ -179,18 +180,60 @@ def topological_operations(reference: list, edges: list) -> list:
     return ordered
 
 
+def _parameter_units(checks, *, candidate_specific, missing):
+    """Expand semantic groups for scoring only; leave matching and EM intact."""
+    for check in checks:
+        if check["parameter"] != "$semantic_group" or not check.get("fields"):
+            yield dict(check)
+            continue
+        for field in check["fields"]:
+            if missing:
+                passed, reason = False, "required_operation_not_performed"
+            else:
+                passed, reason = parameter_field_verdict(
+                    field, [check], candidate_specific=candidate_specific
+                )
+                if candidate_specific and check.get("actual", {}).get(field) is None:
+                    passed, reason = False, "required_text_parameter_missing"
+            unit = {
+                k: v
+                for k, v in check.items()
+                if k not in {"fields", "field_judgments", "field_judgment_details"}
+            }
+            unit.update(
+                parameter=field,
+                expected=check.get("expected", {}).get(field),
+                actual=check.get("actual", {}).get(field),
+                passed=passed,
+                reason=reason,
+                source_parameter="$semantic_group",
+                source_passed=check["passed"],
+                source_reason=check["reason"],
+            )
+            if candidate_specific and field in check.get("field_judgments", {}):
+                unit["field_judgment"] = check["field_judgments"][field]
+            yield unit
+
+
 def parameter_score(
-    reference: list, actual: list, matching: dict, user_name=""
+    reference: list,
+    actual: list,
+    matching: dict,
+    user_name="",
+    *,
+    candidate_checks=None,
 ) -> dict:
-    """All required parameter checks form the denominator, including omissions."""
+    """Score each required field, preserving omissions and unknown evidence."""
+    candidate_checks = candidate_checks or {}
     units, matched_units = [], []
     for i, event in enumerate(reference):
         j = matching["pairs"].get(i)
+        choices = matching["alternatives"].get(i, [j])
+        missing = choices == [None]
         if j is not None:
             checks = matching["checks"][i]
         else:
             checks = compare_args(event["tool"], {}, event["args"], user_name)
-            missing = matching["alternatives"].get(i, [None]) == [None]
             checks = [
                 {
                     **check,
@@ -210,14 +253,57 @@ def parameter_score(
                 "actual_id": actual[j]["id"] if j is not None else None,
                 **check,
             }
-            for check in checks
+            for check in _parameter_units(
+                checks,
+                candidate_specific=j is not None and choices == [j],
+                missing=missing,
+            )
         ]
+        if len(choices) > 1 and candidate_checks:
+            candidate_units = {
+                choice: {
+                    unit["parameter"]: unit
+                    for unit in _parameter_units(
+                        candidate_checks[i, choice],
+                        candidate_specific=True,
+                        missing=False,
+                    )
+                }
+                for choice in choices
+                if choice is not None and (i, choice) in candidate_checks
+            }
+            for row in rows:
+                if row.get("source_parameter") != "$semantic_group":
+                    continue
+                votes = [
+                    {
+                        "actual_id": actual[choice]["id"]
+                        if choice is not None
+                        else None,
+                        "passed": False
+                        if choice is None
+                        else candidate_units.get(choice, {})
+                        .get(row["parameter"], {})
+                        .get("passed"),
+                    }
+                    for choice in choices
+                ]
+                verdicts = {vote["passed"] for vote in votes}
+                passed = next(iter(verdicts)) if len(verdicts) == 1 else None
+                row.update(
+                    passed=passed,
+                    reason="all_candidate_field_verdicts_agree"
+                    if passed is not None
+                    else "ambiguous_candidate_field_verdicts",
+                    candidates=votes,
+                )
         units.extend(rows)
         if j is not None:
             matched_units.extend(rows)
     result = dimension(units, "no_reference_parameter_checks" if not units else "")
     result.update(
-        denominator="all_reference_parameter_checks",
+        policy=PARAMETER_POLICY_VERSION,
+        denominator="all_reference_parameter_fields",
         reference_check_count=len(units),
         unmatched_operation_count=len(reference) - len(matching["pairs"]),
         matched_only_diagnostic=dimension(

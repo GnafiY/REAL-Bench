@@ -10,6 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
+from realbench.diagnostics.execution import VERSION
 from realbench.diagnostics.execution.bindings import ReferenceBindings
 from realbench.diagnostics.execution.checks import canonical_tool, compare_args
 from realbench.diagnostics.execution.effects import EffectEvaluator
@@ -556,7 +557,7 @@ class Gaia2ExecutionAdapter:
 
         bindings = ReferenceBindings(refs, actual, matching, self.observed_bindings)
         # Retain only evidence that existing matching/effect checks compute.
-        # Parameter F1 must not trigger additional candidate judgments.
+        # Parameter metrics must not trigger additional candidate judgments.
         parameter_evidence = {}
 
         def candidate_checks(index, choice):
@@ -578,15 +579,6 @@ class Gaia2ExecutionAdapter:
             if refs
             else self.query(task, evidence, judge)
         )
-        dimensions = {
-            "tools": tool_score(refs, actual, matching)
-            if refs
-            else dimension([], "query_uses_binary_business_result"),
-            "parameters": parameter_score(refs, actual, matching, self.user_name),
-            "order": order_score(refs, actual, edges, matching),
-            "effects": effects,
-        }
-        total = aggregate(dimensions)
         for index, choices in matching["alternatives"].items():
             for choice in choices:
                 if choice is None or (index, choice) in parameter_evidence:
@@ -605,6 +597,21 @@ class Gaia2ExecutionAdapter:
                         calendar_checks(ref, call, copy.deepcopy(cached)),
                         self.user_name,
                     )
+        dimensions = {
+            "tools": tool_score(refs, actual, matching)
+            if refs
+            else dimension([], "query_uses_binary_business_result"),
+            "parameters": parameter_score(
+                refs,
+                actual,
+                matching,
+                self.user_name,
+                candidate_checks=parameter_evidence,
+            ),
+            "order": order_score(refs, actual, edges, matching),
+            "effects": effects,
+        }
+        total = aggregate(dimensions)
         parameter_f1 = parameter_f1_score(
             refs,
             actual,
@@ -632,7 +639,7 @@ class Gaia2ExecutionAdapter:
                 reason="invalid_trial_diagnostic_only",
             )
         return {
-            "version": "realbench-real-execution/1",
+            "version": VERSION,
             "status": "measured"
             if total["score"] is not None
             else "evidence_incomplete",

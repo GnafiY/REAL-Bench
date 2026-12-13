@@ -924,6 +924,9 @@ def summarize(rows):
             k: {"status": v["status"], "coverage": v["coverage"]}
             for k, v in result["dimensions"].items()
         }
+        parameter_policy = result["dimensions"].get("parameters", {}).get("policy")
+        if parameter_policy is not None:
+            profile["parameters"]["policy"] = parameter_policy
         key = digest(profile)
         groups.setdefault(key, {"profile": profile, "rows": []})["rows"].append(
             (row, result)

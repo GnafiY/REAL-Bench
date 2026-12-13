@@ -42,7 +42,8 @@ def _fields(ref, original, metadata):
     return sorted(fields)
 
 
-def _field_verdict(field, rows, *, candidate_specific):
+def parameter_field_verdict(field, rows, *, candidate_specific):
+    """Read one field's existing evidence without inferring from a joint verdict."""
     direct = next((r for r in rows if r["parameter"] == field), None)
     if direct is not None:
         return direct.get("passed"), direct.get("reason", "existing_parameter_check")
@@ -90,7 +91,7 @@ def _pair(call, fields, rows, metadata, *, candidate_specific):
     effective = call["args"]
     spec = _spec(call, metadata)
     for field in fields:
-        verdict, reason = _field_verdict(
+        verdict, reason = parameter_field_verdict(
             field, rows, candidate_specific=candidate_specific
         )
         present = field in effective
