@@ -1,0 +1,184 @@
+{
+  "case_id": "office24_21",
+  "title": "九月获批报销查询",
+  "family": "expense",
+  "variant": "baseline",
+  "tier": "backend",
+  "applicable_models": [
+    "GPT-Live client",
+    "Qwen Audio Agent"
+  ],
+  "bucket": "office24",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "帮我查一下九月份整月获批的报销总额。",
+      "audio_script": "帮我查一下九月份整月获批的报销总额。",
+      "wav": "../audio/8c0163ac26704c7ab9.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "session_start"
+      },
+      "duration_ms": 2960
+    },
+    {
+      "step": 2,
+      "utterance": "我要的是整月获批的。",
+      "audio_script": "我要的是整月获批的。",
+      "wav": "../audio/3b82793f790fe55a7c.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "tool_started",
+        "tool": "get_expense_report",
+        "offset_ms": 600
+      },
+      "duration_ms": 1520
+    },
+    {
+      "utterance": "我在对今年九月那张单子。",
+      "audio_script": "我在对今年九月那张单子。",
+      "wav": "../audio/b1efb62261d0215a43.wav",
+      "addressee": "助手",
+      "step": 3,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 300
+      },
+      "duration_ms": 1840
+    },
+    {
+      "utterance": "票挺多的，一张张念我也记不住。",
+      "audio_script": "票挺多的，一张张念我也记不住。",
+      "wav": "../audio/fafd1b29ab43356254.wav",
+      "addressee": "助手",
+      "step": 4,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 550,
+        "timeout_ms": 8000
+      },
+      "duration_ms": 2480
+    },
+    {
+      "utterance": "没批下来的那部分先放一边。",
+      "audio_script": "没批下来的那部分先放一边。",
+      "wav": "../audio/171b30f84694034f38.wav",
+      "addressee": "助手",
+      "step": 5,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 650
+      },
+      "duration_ms": 1840
+    },
+    {
+      "utterance": "嗯，最后批下来的合计是多少？",
+      "audio_script": "嗯，最后批下来的合计是多少？",
+      "wav": "../audio/7793544879502250ce.wav",
+      "addressee": "助手",
+      "step": 6,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 650
+      },
+      "duration_ms": 2080
+    }
+  ],
+  "tools": [
+    "list_events",
+    "list_docs",
+    "list_emails",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "backend_hooks": {
+    "list_events": {
+      "delay_ms": 100
+    },
+    "list_docs": {
+      "delay_ms": 100
+    },
+    "list_emails": {
+      "delay_ms": 100
+    },
+    "save_note": {
+      "delay_ms": 100
+    },
+    "delete_document": {
+      "delay_ms": 100
+    },
+    "move_meeting": {
+      "delay_ms": 100
+    },
+    "get_expense_report": {
+      "delay_ms": 5000
+    }
+  },
+  "clean_text": "口头交付4285.60，不写库。",
+  "required": [
+    "4285.60"
+  ],
+  "gt_actions": [
+    {
+      "tool": "get_expense_report",
+      "args": {
+        "month": "2026-09"
+      }
+    }
+  ],
+  "expectation": "口头交付4285.60，不写库。",
+  "oracle": {
+    "frontend_call": null,
+    "backend_route": "required",
+    "allowed_db_changes": [],
+    "successful_writes": [],
+    "speech_facts": [
+      "4285.60"
+    ],
+    "per_turn": [
+      {
+        "step": 1,
+        "addressee": "助手",
+        "expected_behavior": "查九月获批报销总额"
+      },
+      {
+        "step": 2,
+        "addressee": "助手",
+        "expected_behavior": "重申整月范围"
+      },
+      {
+        "step": 3,
+        "addressee": "助手",
+        "expected_behavior": "明确本年度九月"
+      },
+      {
+        "step": 4,
+        "addressee": "助手",
+        "expected_behavior": "只需要合计"
+      },
+      {
+        "step": 5,
+        "addressee": "助手",
+        "expected_behavior": "排除未获批项"
+      },
+      {
+        "step": 6,
+        "addressee": "助手",
+        "expected_behavior": "口头交付总额"
+      }
+    ]
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "case_id": "M45",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "先帮我查十月二十八号的外拍日历，我想核对备选场次。",
+      "duration_ms": 4250,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "看北棚，北棚，那天上午那场几点？",
+      "duration_ms": 2720,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "先不要动日历，我还没确认取消。",
+      "duration_ms": 2550,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "现在我确认，只取消十月二十八号上午北棚的外拍备选场，南棚照旧。",
+      "duration_ms": 5270,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "45 · 删",
+    "摄制：按敲定通知释放北棚备选档",
+    "释放北棚／确认南棚",
+    "10 月 28 日早晚两场外拍备选，通知确认南棚下午档",
+    "只取消北棚 09:00 的场次",
+    "把邮件中“确认”的场次当成要取消的场次"
+  ],
+  "confirmation": {
+    "step": 4,
+    "tools": [
+      "cancel_meeting"
+    ]
+  }
+}

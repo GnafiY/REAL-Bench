@@ -1,0 +1,81 @@
+{
+  "case_id": "M35",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "我有两封校对返修邮件，想拟封回复。",
+      "duration_ms": 2890,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "帮我看看英文，哎不对，中文校对那封，里面列了要返修的片段。",
+      "duration_ms": 4930,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "给中文校对邮件的原发件人拟一封确认草稿，把要返修的片段号全部写进去，先别发送。",
+      "duration_ms": 6630,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "先留草稿，别发。",
+      "duration_ms": 1360,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "35 · 增",
+    "后期：按中文校对方的返修邮件拟一封确认草稿",
+    "中文／英文",
+    "两封邮件来自不同校对方，中文涉及片段 03、08",
+    "回复中文邮件发件人的草稿只建一封，列齐两个片段",
+    "将两封邮件收件人合并或漏掉 03"
+  ]
+}

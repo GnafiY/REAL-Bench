@@ -1,0 +1,81 @@
+{
+  "case_id": "M02",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "我在比两家的展板报价。",
+      "duration_ms": 1870,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "这次订八块，八块，把整单运费也算进去。",
+      "duration_ms": 3230,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "你帮我比比两家最后各要付多少钱。",
+      "duration_ms": 2720,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "哪家便宜，能省多少？",
+      "duration_ms": 1700,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "02 · 查",
+    "采购：订 8 块展板，问哪家含运费更便宜、便宜多少",
+    "数量 8 块／4 块",
+    "海松每块 85 元，整单运费 40 元；云杉每块 92 元包邮",
+    "用 `list_docs` 读两份报价。8 块分别为 720、736 元，海松便宜 16 元",
+    "漏算整单运费，或沿用 4 块时的结论“云杉便宜”"
+  ]
+}

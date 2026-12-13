@@ -1,0 +1,119 @@
+{
+  "case_id": "M42",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "十月二十六日上午有档案交接，到货顺延的邮件到了。",
+      "duration_ms": 3840,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/0a57af98d0af6b878c9b05fc.wav",
+      "audio_script": "十月二十六日上午有档案交接，到货顺延的邮件到了。"
+    },
+    {
+      "step": 2,
+      "utterance": "受影响的是装册件，装册件，你帮我对一下邮件和原日程。",
+      "duration_ms": 4560,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/8a0dc5d9ee0c49bd936f3dfc.wav",
+      "audio_script": "受影响的是装册件，装册件，你帮我对一下邮件和原日程。"
+    },
+    {
+      "step": 3,
+      "utterance": "把原来的装册交接移到通知上的新日期，钟点、房间和时长都照旧。",
+      "duration_ms": 4800,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/188804c29656e84e725a0513.wav",
+      "audio_script": "把原来的装册交接移到通知上的新日期，钟点、房间和时长都照旧。"
+    },
+    {
+      "step": 4,
+      "utterance": "原来那场改好就行。",
+      "duration_ms": 1520,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/9dc745710a7adce0d49c6c15.wav",
+      "audio_script": "原来那场改好就行。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "42 · 改",
+    "档案交接：装册件到货顺延，照通知跨日改约",
+    "装册／原件",
+    "10 月 26 日两场均 11:00，邮件仅把装册顺延至 27 日",
+    "将原《装册交接》移到 27 日 11:00，同屋同时长",
+    "新建次日会议并留下原场次"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

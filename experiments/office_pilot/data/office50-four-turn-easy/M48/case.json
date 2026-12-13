@@ -1,0 +1,87 @@
+{
+  "case_id": "M48",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "先读一下十月住宿的退款回执，帮我核对报销草稿。",
+      "duration_ms": 3910,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "我要查部分退款，哎不对，全额退款那笔，单号是什么？",
+      "duration_ms": 4250,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "这是核对单号，两条先都留着，等我确认。",
+      "duration_ms": 3230,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "现在我确认，只删除刚核对的十月全额退款住宿草稿，部分退款那条原样保留。",
+      "duration_ms": 5950,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "48 · 删",
+    "差旅：清理十月已全额退款的住宿草稿",
+    "全退／部分退",
+    "HOT-63 草稿 630 全退，HOT-36 草稿 360 只退 60",
+    "只删除 HOT-63；题面要求另一条留待人工核算",
+    "将有过退款的两笔都删掉"
+  ],
+  "confirmation": {
+    "step": 4,
+    "tools": [
+      "delete_expense_draft_item"
+    ]
+  }
+}

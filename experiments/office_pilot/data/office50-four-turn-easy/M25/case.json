@@ -1,0 +1,81 @@
+{
+  "case_id": "M25",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "我早上八点三十五到总部，要坐通勤班车。",
+      "duration_ms": 3230,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "我要坐西线，西线，帮我翻时刻表，看看八点三十五之后最早能坐哪班。",
+      "duration_ms": 5440,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "开走的就不算了，我得知道要等多久。",
+      "duration_ms": 2890,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "车几点开、我要等几分钟，一起告诉我。",
+      "duration_ms": 3060,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "25 · 查",
+    "通勤：08:35 到总部，问最早能赶上的西线班车",
+    "西线／东线",
+    "班车时刻表有两条线路及各班次",
+    "查时刻表，答西线 08:50，需等 15 分钟",
+    "报已开的 08:20 或取东线 09:00"
+  ]
+}

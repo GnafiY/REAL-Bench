@@ -1,0 +1,81 @@
+{
+  "case_id": "M37",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "演播设备要断电检修，你先帮我找配电单。",
+      "duration_ms": 3230,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "我负责左架，哎不对，右架，想核一下它接哪条回路。",
+      "duration_ms": 4080,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "建一份《右架断电检修》，摘要里一起写上右架和配电单上对应的回路。",
+      "duration_ms": 5440,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "给我留这一份记录就好。",
+      "duration_ms": 1870,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "37 · 增",
+    "演播：给右架建立断电检修记录页",
+    "右架／左架",
+    "左架和右架分别接回路 L2 和 R5",
+    "读配电单，建《右架断电检修》一份，摘要写右架、R5",
+    "标题写对却引用左架回路"
+  ]
+}

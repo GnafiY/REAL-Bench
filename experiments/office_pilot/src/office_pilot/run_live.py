@@ -21,6 +21,7 @@ from realbench.utils.env_config import load_provider_environment
 from realbench.voice.audio_activity import merge_intervals
 from realbench.voice.audio_native.audio_converter import StreamingTelephonyConverter
 
+from .ambient_noise import VentilationNoise
 from .office_tools import office_tools
 
 RATE = 8000
@@ -102,12 +103,15 @@ def run(args):
     if args.qwen_agent_config:
         if any(
             item["trigger"]["event"]
-            not in {"tool_started", "tool_finished", "user_playback_end"}
+            not in {
+                "tool_started",
+                "tool_finished",
+                "user_playback_end",
+                "assistant_reply_or_timeout",
+            }
             for item in script[1:]
         ):
-            raise ValueError(
-                "Unsupported Qwen office trigger (expected tool_started, tool_finished or user_playback_end)"
-            )
+            raise ValueError("Unsupported Qwen office trigger")
         config = QwenAgentConfig.model_validate_json(
             args.qwen_agent_config.read_text()
         ).model_copy(update={"domain": "office_pilot"})
@@ -165,6 +169,8 @@ def run(args):
     finishes = {}
     heard_replies = []
     packets = []
+    clean_packets = []
+    noise = None
     due = {}
     first_result = None
     anchor = None
@@ -204,6 +210,10 @@ def run(args):
             opening = caller.opening(script[0]["utterance"])
             turns = [opening.audio, *timed_audio]
             texts = [opening.text, *(turn["utterance"] for turn in script[1:])]
+        snr = getattr(args, "office_noise_snr_db", None)
+        if snr is not None:
+            noise = VentilationNoise(turns, RATE, snr)
+            run_info["input_noise"] = noise.metadata
         adapter.connect(policy, list(tools.values()))
         if converter:
             meta = adapter.provider.metadata
@@ -258,6 +268,7 @@ def run(args):
                 receipt_anchor is not None and heard_bytes >= receipt_anchor
             )
             start_turn = False
+            trigger_resolution = None
             if not current and step < len(turns):
                 if step == 0:
                     start_turn = t >= 2000 and (not last_tick_spoke or t >= 5800)
@@ -279,6 +290,17 @@ def run(args):
                         previous_end is not None
                         and t >= previous_end + trigger["offset_ms"]
                     )
+                elif trigger["event"] == "assistant_reply_or_timeout":
+                    previous_end = end_turn[trigger["step"]]
+                    if (
+                        last_voice > previous_end
+                        and not last_tick_spoke
+                        and t >= last_voice + trigger["offset_ms"]
+                    ):
+                        trigger_resolution = "assistant_speech_then_silence"
+                    elif t >= previous_end + trigger["timeout_ms"]:
+                        trigger_resolution = "timeout"
+                    start_turn = trigger_resolution is not None
                 elif trigger["event"] == "played_reply_contains":
                     start_turn = (
                         not last_tick_spoke
@@ -323,14 +345,25 @@ def run(args):
                     if step <= len(script)
                     else {"event": "online_followup"},
                     source="timed_fixture"
-                    if step in (2, 3) or (step == 1 and fixed_opening)
+                    if 1 < step <= len(script) or (step == 1 and fixed_opening)
                     else "online_llm_tts",
+                    **(
+                        {"trigger_resolution": trigger_resolution}
+                        if trigger_resolution
+                        else {}
+                    ),
                 )
             block, current = current[:1600], current[1600:]
             packet_start = time.monotonic()
-            if block:
-                packets.append((round((packet_start - zero) * RATE), 0, block))
+            pos = round((packet_start - zero) * RATE)
             tick = block.ljust(1600, b"\xff")
+            if noise is not None:
+                if block:
+                    clean_packets.append((pos, block))
+                tick = noise.mix(tick)
+                packets.append((pos, 0, tick))
+            elif block:
+                packets.append((pos, 0, block))
             result = adapter.run_tick(
                 converter.convert_input(tick) if converter else tick
             )
@@ -412,7 +445,7 @@ def run(args):
                     extra_turn = decision
                 next_decision_at = now() if stale else now() + 8000
             if (
-                step >= 3
+                step >= len(script)
                 and step in end_turn
                 and not current
                 and extra_turn is None
@@ -429,7 +462,7 @@ def run(args):
                 last_decision_revision = caller.revision
                 caller.request(now() - max(last_voice, end_turn[step]))
             if (
-                step >= 3
+                step >= len(script)
                 and step in end_turn
                 and not due
                 and caller.pending is None
@@ -439,7 +472,7 @@ def run(args):
                 stop = "quiet_after_last_turn"
                 break
             if (
-                step < 3
+                step < len(script)
                 and now()
                 > max(
                     last_voice,
@@ -468,6 +501,17 @@ def run(args):
             )
             dump(out / "backend_inputs.json", json.loads(sanitized))
         save_call(out / "call.wav", packets, elapsed_ms)
+        if noise is not None:
+            with wave.open(str(out / "call.wav"), "rb") as call:
+                clean = np.zeros(call.getnframes(), dtype="<i2")
+            for pos, block in clean_packets:
+                clean[pos : pos + len(block)] = np.frombuffer(
+                    audioop.ulaw2lin(block, 2), dtype="<i2"
+                )
+            with wave.open(str(out / "caller-clean.wav"), "wb") as track:
+                track.setparams((1, 2, RATE, 0, "NONE", ""))
+                track.writeframes(clean.tobytes())
+            run_info["input_clipped_samples"] = noise.clipped_samples
         save_listening_copy(out)
         dump(out / "final_db.json", db)
         dump(

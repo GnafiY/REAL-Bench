@@ -1,0 +1,87 @@
+{
+  "case_id": "M49",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "有件设备已经买断了，先帮我核对续借备忘和台账，暂时别清。",
+      "duration_ms": 4760,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "设备编号是R04，R04，归还日期一样的另一件还在借。",
+      "duration_ms": 4590,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "先跟我核对一下哪条备忘对应已买断的设备。",
+      "duration_ms": 3400,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "我确认，只删已买断的 R04 那条续借备忘。",
+      "duration_ms": 3740,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "49 · 删",
+    "设备借用：清理已买断资产的续借备忘",
+    "R04／R40",
+    "台账标记 R04 买断、R40 仍借用；两条续借备忘归还日相同",
+    "读登记后仅移除 R04 的续借备忘",
+    "按归还日删除两条或颠倒编号"
+  ],
+  "confirmation": {
+    "step": 4,
+    "tools": [
+      "delete_note"
+    ]
+  }
+}

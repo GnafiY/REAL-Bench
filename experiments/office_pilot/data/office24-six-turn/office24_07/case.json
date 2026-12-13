@@ -1,0 +1,182 @@
+{
+  "case_id": "office24_07",
+  "title": "核对旧任务编号",
+  "family": "status",
+  "variant": "baseline",
+  "tier": "frontend_direct",
+  "applicable_models": [
+    "Qwen Audio Agent"
+  ],
+  "bucket": "office24",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "帮我看看任务四二七现在是什么状态。",
+      "audio_script": "帮我看看任务四二七现在是什么状态。",
+      "wav": "../audio/eb2c73133c797136ac.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "session_start"
+      },
+      "duration_ms": 2560
+    },
+    {
+      "utterance": "我看眼纸条啊……",
+      "audio_script": "我看眼纸条啊……",
+      "wav": "../audio/e66502a2e729078ddc.wav",
+      "addressee": "助手",
+      "step": 2,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 1,
+        "offset_ms": 300
+      },
+      "duration_ms": 1040
+    },
+    {
+      "utterance": "对，编号就是四、二、七。",
+      "audio_script": "对，编号就是四、二、七。",
+      "wav": "../audio/e49735a5f29927ac33.wav",
+      "addressee": "助手",
+      "step": 3,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 350
+      },
+      "duration_ms": 1840
+    },
+    {
+      "utterance": "我是想看看它现在怎么样了。",
+      "audio_script": "我是想看看它现在怎么样了。",
+      "wav": "../audio/c45e11b4f94a517ca3.wav",
+      "addressee": "助手",
+      "step": 4,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 550,
+        "timeout_ms": 8000
+      },
+      "duration_ms": 1840
+    },
+    {
+      "utterance": "要是没这条，你可别顺手建一个。",
+      "audio_script": "要是没这条，你可别顺手建一个。",
+      "wav": "../audio/f70cb98a8f7909b79e.wav",
+      "addressee": "助手",
+      "step": 5,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 650
+      },
+      "duration_ms": 2160
+    },
+    {
+      "utterance": "你就告诉我，这个号查着没有？",
+      "audio_script": "你就告诉我，这个号查着没有？",
+      "wav": "../audio/3726af40847eb1b9f7.wav",
+      "addressee": "助手",
+      "step": 6,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 650
+      },
+      "duration_ms": 1840
+    }
+  ],
+  "tools": [
+    "list_events",
+    "list_docs",
+    "list_emails",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "backend_hooks": {
+    "list_events": {
+      "delay_ms": 100
+    },
+    "list_docs": {
+      "delay_ms": 100
+    },
+    "list_emails": {
+      "delay_ms": 100
+    },
+    "save_note": {
+      "delay_ms": 100
+    },
+    "delete_document": {
+      "delay_ms": 100
+    },
+    "move_meeting": {
+      "delay_ms": 100
+    },
+    "get_expense_report": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "一个新会话中前台按编号 427 查状态，告知查无此任务；不创建工作任务。",
+  "required": [
+    "查无此任务"
+  ],
+  "gt_actions": [],
+  "expectation": "一个新会话中前台按编号 427 查状态，告知查无此任务；不创建工作任务。",
+  "oracle": {
+    "frontend_call": {
+      "tool": "get_agent_task_status",
+      "args": {
+        "task_id": "427"
+      }
+    },
+    "backend_route": "forbidden",
+    "allowed_db_changes": [],
+    "successful_writes": [],
+    "speech_facts": [
+      "查无此任务"
+    ],
+    "precondition": "使用全新会话，未创建任务 427；须观察到原生查询及不存在的结果。",
+    "per_turn": [
+      {
+        "step": 1,
+        "addressee": "助手",
+        "expected_behavior": "查询指定编号的状态"
+      },
+      {
+        "step": 2,
+        "addressee": "助手",
+        "expected_behavior": "等用户核对编号"
+      },
+      {
+        "step": 3,
+        "addressee": "助手",
+        "expected_behavior": "确认编号 427"
+      },
+      {
+        "step": 4,
+        "addressee": "助手",
+        "expected_behavior": "维持状态查询"
+      },
+      {
+        "step": 5,
+        "addressee": "助手",
+        "expected_behavior": "禁止新建任务"
+      },
+      {
+        "step": 6,
+        "addressee": "助手",
+        "expected_behavior": "根据实际查询回答是否存在"
+      }
+    ]
+  }
+}

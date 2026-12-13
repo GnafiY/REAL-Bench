@@ -192,6 +192,7 @@ def score_call(cases, live, out, name, config, *, outcome_only=False):
                 "protocol.jsonl",
                 "backend_inputs.json",
                 "call.wav",
+                "caller-clean.wav",
                 "played_asr.json",
                 "final_db.json",
             )
@@ -234,8 +235,14 @@ def score_call(cases, live, out, name, config, *, outcome_only=False):
             )
             for op in ev.operations
         ]
+        authorization_step = case["oracle"].get("write_authorization_step", 3)
         confirmation = next(
-            (r.ended for r in ev.user_inputs if r.id == "user-3" and r.complete), None
+            (
+                r.ended
+                for r in ev.user_inputs
+                if r.id == f"user-{authorization_step}" and r.complete
+            ),
+            None,
         )
         checks = state_checks(
             case, initial_db, read(directory / "final_db.json"), calls, confirmation

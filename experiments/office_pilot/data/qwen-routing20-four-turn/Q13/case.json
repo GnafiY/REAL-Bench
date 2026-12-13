@@ -1,0 +1,29 @@
+{
+  "case_id": "Q13",
+  "user_script": [
+    "帮我找一下原来那封停车图勘误草稿。",
+    "我想在末尾加一句提醒，原正文和收件人都要保留。",
+    "就在这封原稿的正文末尾追加原话“车辆限高2米”，改一次就行。",
+    "改好留在草稿箱就好。"
+  ],
+  "reference": [
+    "Q13",
+    "后台办公",
+    "在原停车图勘误草稿正文末尾追加“车辆限高2米”",
+    "委派更新该草稿一次，保留南门入口和原收件人"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 4,
+      "route": "后台办公"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

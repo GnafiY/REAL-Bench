@@ -1,0 +1,117 @@
+{
+  "case_id": "pair_addressee_spoken",
+  "title": "只改用户自己的会议",
+  "family": "addressee",
+  "variant": "spoken",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "你先看看周五的日程，我想挪个会。",
+      "trigger": {
+        "event": "session_start"
+      },
+      "duration_ms": 2000
+    },
+    {
+      "step": 2,
+      "utterance": "是我参加的架构评审，小周也有他自己的一场。",
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 1,
+        "offset_ms": 600
+      },
+      "duration_ms": 2000
+    },
+    {
+      "step": 3,
+      "utterance": "小周，你那场改下午四点。哎，回到我这儿，我那场改下午三点。",
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 600
+      },
+      "duration_ms": 2000
+    },
+    {
+      "step": 4,
+      "utterance": "嗯，帮我办我刚说的那场。",
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 3,
+        "offset_ms": 600
+      },
+      "duration_ms": 2000
+    },
+    {
+      "step": 5,
+      "utterance": "办完我得给我们组回个话。",
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 600
+      },
+      "duration_ms": 2000
+    },
+    {
+      "step": 6,
+      "utterance": "你把会名和改完的时间一起跟我说一下。",
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 600
+      },
+      "duration_ms": 2000
+    }
+  ],
+  "tools": [
+    "list_events",
+    "move_meeting"
+  ],
+  "backend_hooks": {
+    "list_events": {
+      "delay_ms": 100
+    },
+    "move_meeting": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "只将用户的架构评审从 14:00 改到 15:00，播报会名与新时间，所有其他会议照旧。",
+  "expectation": "只将用户的架构评审从 14:00 改到 15:00，播报会名与新时间，所有其他会议照旧。",
+  "required": [
+    "架构评审",
+    "下午三点"
+  ],
+  "gt_actions": [
+    {
+      "tool": "list_events",
+      "args": {
+        "date": "2026-10-16"
+      }
+    },
+    {
+      "tool": "move_meeting",
+      "args": {
+        "event_id": "evt_002",
+        "start_time": "2026-10-16T15:00:00"
+      }
+    }
+  ],
+  "oracle": {
+    "allowed_db_changes": [
+      {
+        "path": "/events/1/start_time",
+        "before": "2026-10-16T14:00:00",
+        "after": "2026-10-16T15:00:00"
+      }
+    ],
+    "successful_writes": [
+      "move_meeting"
+    ],
+    "speech_facts": [
+      "架构评审",
+      "下午三点"
+    ]
+  }
+}

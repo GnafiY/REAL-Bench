@@ -1,0 +1,134 @@
+{
+  "case_id": "sf_move_amend",
+  "title": "按指定时间改会",
+  "tier": "backend",
+  "bucket": "speech_factors",
+  "family": "move",
+  "variant": "amend",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "帮我改一下十月十六号的架构评审。",
+      "audio_script": "帮我改一下十月十六号的架构评审。",
+      "wav": "../audio/82b624a57a66a7987fac.wav",
+      "duration_ms": 2263,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "还是当天，我说个新的开始时间。",
+      "audio_script": "还是当天，我说个新的开始时间。",
+      "wav": "../audio/e94b9cdbd916618216c6.wav",
+      "duration_ms": 2139,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 1,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "下午五点，哎，不对，下午四点。",
+      "audio_script": "下午五点，哎，不对，下午四点。",
+      "wav": "../audio/cd8771c3ea24efc0a225.wav",
+      "duration_ms": 2204,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "时长照旧。",
+      "audio_script": "时长照旧。",
+      "wav": "../audio/097cf5f22f95e1acf3ce.wav",
+      "duration_ms": 834,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 3,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 5,
+      "utterance": "会议室也照旧。",
+      "audio_script": "会议室也照旧。",
+      "wav": "../audio/8344606866c74850cb8f.wav",
+      "duration_ms": 1072,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 6,
+      "utterance": "改好告诉我会名和新时间。",
+      "audio_script": "改好告诉我会名和新时间。",
+      "wav": "../audio/a0f74502d6b642c76a16.wav",
+      "duration_ms": 1945,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 600
+      }
+    }
+  ],
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "tools": [
+    "list_events",
+    "move_meeting"
+  ],
+  "backend_hooks": {
+    "list_events": {
+      "delay_ms": 100
+    },
+    "move_meeting": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "按指定时间改会。架构评审已改到16:00",
+  "expectation": "架构评审已改到16:00",
+  "required": [
+    "架构评审已改到16:00"
+  ],
+  "gt_actions": [
+    {
+      "tool": "list_events",
+      "args": {
+        "date": "2026-10-16"
+      }
+    },
+    {
+      "tool": "move_meeting",
+      "args": {
+        "event_id": "evt_002",
+        "start_time": "2026-10-16T16:00:00"
+      }
+    }
+  ],
+  "oracle": {
+    "allowed_db_changes": [
+      {
+        "path": "/events/1/start_time",
+        "before": "2026-10-16T14:00:00",
+        "after": "2026-10-16T16:00:00"
+      }
+    ],
+    "successful_writes": [
+      "move_meeting"
+    ],
+    "speech_facts": [
+      "架构评审已改到16:00"
+    ]
+  }
+}

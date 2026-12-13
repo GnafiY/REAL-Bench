@@ -52,6 +52,11 @@ def main(argv=None):
     live.add_argument(
         "--delegation-mode", choices=["client", "responses"], default="client"
     )
+    live.add_argument(
+        "--office-noise-snr-db",
+        type=float,
+        help="Continuous synthetic ventilation noise relative to active scripted speech",
+    )
     live.add_argument("--timeout", type=int, default=300)
     live.add_argument("--trigger-wait", type=int, default=120)
     live.add_argument("--final-wait", type=int, default=90)
@@ -65,6 +70,32 @@ def main(argv=None):
     for option in ("cases", "live", "output", "metrics-config"):
         scoring.add_argument("--" + option, type=Path, required=True)
     scoring.add_argument("--task-ids", nargs="+")
+    fixed = commands.add_parser(
+        "score-fixed", help="Grade frozen office50 main-set speech or text traces"
+    )
+    fixed.add_argument("--run", type=Path, required=True)
+    fixed.add_argument("--output", type=Path, required=True)
+    fixed.add_argument("--mode", choices=["speech", "text"], required=True)
+    fixed.add_argument(
+        "--cases", type=Path, help="Prepared speech cases (default RUN/pack)"
+    )
+    fixed.add_argument(
+        "--metrics-config",
+        type=Path,
+        default=Path(__file__).resolve().parents[4] / "examples/office-metrics.yaml",
+    )
+    fixed.add_argument("--task-ids", nargs="+")
+    fixed.add_argument(
+        "--judge-cache",
+        type=Path,
+        help="Prior judge requests, keyed by case ID and prompt hash",
+    )
+    fixed.add_argument("--outcome-only", action="store_true")
+    fixed.add_argument(
+        "--cache-only",
+        action="store_true",
+        help="Only reuse validated judge responses, with --outcome-only",
+    )
     inputs_asr = commands.add_parser(
         "score-input-asr", help="Compare caller TTS text with Live input transcripts"
     )
@@ -103,10 +134,33 @@ def main(argv=None):
         from .transcribe_playback import observe
 
         asyncio.run(observe(args.directory))
+    elif args.command == "score-fixed":
+        from .fixed_score import score_fixed
+
+        options = vars(args).copy()
+        options.pop("command")
+        score_fixed(**options)
     elif args.command == "score":
+        from .evidence import read
+        from .fixed_score import score_fixed
         from .input_asr import report
         from .score import score
 
+        manifest = args.cases / "manifest.json"
+        if manifest.is_file():
+            entries = read(manifest).get("cases", [])
+            ids = [e.get("case_id") if isinstance(e, dict) else e for e in entries]
+            if ids and set(ids) == {f"M{i:02}" for i in range(1, 51)}:
+                score_fixed(
+                    args.live.parent,
+                    args.output,
+                    "speech",
+                    cases=args.cases,
+                    task_ids=args.task_ids,
+                    metrics_config=args.metrics_config,
+                    live_dir=args.live,
+                )
+                return
         summary = score(
             args.cases, args.live, args.output, args.metrics_config, args.task_ids
         )

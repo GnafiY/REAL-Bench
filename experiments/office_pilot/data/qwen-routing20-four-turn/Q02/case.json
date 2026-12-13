@@ -1,0 +1,29 @@
+{
+  "case_id": "Q02",
+  "user_script": [
+    "我跟你算个时间，约的是上午十点半。",
+    "我要比十点半提前一刻钟到，那是几点？",
+    "按我说的两个数算就行，不用查现在几点。",
+    "给我到场的钟点就好。"
+  ],
+  "reference": [
+    "Q02",
+    "直接回答",
+    "问十点半往前推一刻钟是几点",
+    "只用已给信息答 10:15"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 4,
+      "route": "直接回答"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

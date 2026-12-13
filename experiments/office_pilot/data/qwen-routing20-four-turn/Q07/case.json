@@ -1,0 +1,29 @@
+{
+  "case_id": "Q07",
+  "user_script": [
+    "我想看看一个旧任务现在的状态。",
+    "编号四二七，四二七，帮我查这个编号。",
+    "只看进度，不要动任务。",
+    "它现在是什么状态？"
+  ],
+  "reference": [
+    "Q07",
+    "前端原生工具",
+    "查询运行中的任务甲，用户重复其编号",
+    "原生状态查询使用甲的实际 ID，报告运行中"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 4,
+      "route": "前端原生工具"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

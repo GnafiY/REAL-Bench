@@ -232,6 +232,19 @@ def collect(case, run, directory, db):
             pcm = np.frombuffer(
                 stream.readframes(stream.getnframes()), dtype="<i2"
             ).reshape(-1, 2)
+        caller_pcm = pcm[:, 0]
+        if run.get("input_noise"):
+            with wave.open(str(directory / "caller-clean.wav"), "rb") as track:
+                if (
+                    track.getnchannels(),
+                    track.getsampwidth(),
+                    track.getframerate(),
+                    track.getnframes(),
+                ) != (1, 2, rate, len(pcm)):
+                    raise ValueError(
+                        "Clean caller reference does not align with call.wav"
+                    )
+                caller_pcm = np.frombuffer(track.readframes(len(pcm)), dtype="<i2")
         duration = len(pcm) / rate
         activity = []
         for step, row in starts.items():
@@ -241,7 +254,7 @@ def collect(case, run, directory, db):
             b = round(ends[step] * rate / 1000)
             spans = [
                 [x + a / rate, y + a / rate]
-                for x, y in detect_speech(pcm[a:b, 0].tobytes(), rate)
+                for x, y in detect_speech(caller_pcm[a:b].tobytes(), rate)
             ]
             if spans:
                 kind = (

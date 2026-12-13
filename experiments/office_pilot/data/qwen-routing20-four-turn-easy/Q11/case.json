@@ -1,0 +1,29 @@
+{
+  "case_id": "Q11",
+  "user_script": [
+    "帮我念一下公司收件箱里《校样命名通知》那封邮件的正文。就看这一封。",
+    "我记的是胸牌的工单号和归档号，按邮件原文对就行。",
+    "NP-14 对应哪个号？NP-41 呢？",
+    "报这两对编号就好。"
+  ],
+  "reference": [
+    "Q11",
+    "后台办公",
+    "查两张胸牌工单各对应哪个最终归档号",
+    "委派查通知，报 NP-14 对 VP-06、NP-41 对 VP-60"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 4,
+      "route": "后台办公"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

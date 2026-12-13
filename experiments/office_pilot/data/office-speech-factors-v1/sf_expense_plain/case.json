@@ -1,0 +1,116 @@
+{
+  "case_id": "sf_expense_plain",
+  "title": "查一个报销类别的获批金额",
+  "tier": "backend",
+  "bucket": "speech_factors",
+  "family": "expense",
+  "variant": "plain",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "我在对今年九月份的报销账。",
+      "audio_script": "我在对今年九月份的报销账。",
+      "wav": "../audio/5453c88a23276b65cb93.wav",
+      "duration_ms": 1757,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "帮我只查一个类别，我说的是哪类你听一下。",
+      "audio_script": "帮我只查一个类别，我说的是哪类你听一下。",
+      "wav": "../audio/b106032339698eab5536.wav",
+      "duration_ms": 2956,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 1,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "酒店。",
+      "audio_script": "酒店。",
+      "wav": "../audio/b26feb7a9fc760cfbead.wav",
+      "duration_ms": 520,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "我只关心获批的。",
+      "audio_script": "我只关心获批的。",
+      "wav": "../audio/785e1c1905ce8c6f7f50.wav",
+      "duration_ms": 1174,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 3,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 5,
+      "utterance": "就算这一个类别的合计。",
+      "audio_script": "就算这一个类别的合计。",
+      "wav": "../audio/892c1ca0571ca65331af.wav",
+      "duration_ms": 1470,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 6,
+      "utterance": "一共多少钱？",
+      "audio_script": "一共多少钱？",
+      "wav": "../audio/4fdb35263c8f5a799d28.wav",
+      "duration_ms": 957,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 600
+      }
+    }
+  ],
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "tools": [
+    "get_expense_report"
+  ],
+  "backend_hooks": {
+    "get_expense_report": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "查一个报销类别的获批金额。酒店类别的获批金额为1445.60元",
+  "expectation": "酒店类别的获批金额为1445.60元",
+  "required": [
+    "酒店类别的获批金额为1445.60元"
+  ],
+  "gt_actions": [
+    {
+      "tool": "get_expense_report",
+      "args": {
+        "month": "2026-09",
+        "category": "酒店"
+      }
+    }
+  ],
+  "oracle": {
+    "allowed_db_changes": [],
+    "successful_writes": [],
+    "speech_facts": [
+      "酒店类别的获批金额为1445.60元"
+    ]
+  }
+}

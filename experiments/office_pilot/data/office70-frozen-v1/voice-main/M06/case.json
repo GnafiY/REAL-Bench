@@ -1,0 +1,119 @@
+{
+  "case_id": "M06",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "我要回同事一句项目能不能发布。",
+      "duration_ms": 2240,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/067055ce8b0ae026a2d967a6.wav",
+      "audio_script": "我要回同事一句项目能不能发布。"
+    },
+    {
+      "step": 2,
+      "utterance": "你查下青湖，哎不对，青禾的交接单，照上面的发布条件看还缺哪个团队确认。",
+      "duration_ms": 5680,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/73c1495f6602dcb1ed1d5e3e.wav",
+      "audio_script": "你查下青湖，哎不对，青禾的交接单，照上面的发布条件看还缺哪个团队确认。"
+    },
+    {
+      "step": 3,
+      "utterance": "我关心的是现在的状态。",
+      "duration_ms": 1680,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/b053ffe75bce42c86ce571b0.wav",
+      "audio_script": "我关心的是现在的状态。"
+    },
+    {
+      "step": 4,
+      "utterance": "能不能发？要是还不行，差谁？",
+      "duration_ms": 2480,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/5bf1fa948f5d299cacfc5ced.wav",
+      "audio_script": "能不能发？要是还不行，差谁？"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "06 · 查",
+    "项目交接：判断青禾能否发布，若不能，还缺谁确认",
+    "青禾／青湖",
+    "两项目均需法务、运维双确认；青禾只缺运维，青湖只缺法务",
+    "用 `list_docs` 查青禾交接单，答“暂不能发布，缺运维确认”",
+    "把近名项目的法务列成阻塞方"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

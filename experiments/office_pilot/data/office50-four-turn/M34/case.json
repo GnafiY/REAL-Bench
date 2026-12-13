@@ -1,0 +1,81 @@
+{
+  "case_id": "M34",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "十月二十三号有嘉宾活动，你先帮我看日程。",
+      "duration_ms": 3400,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "我指的是嘉宾开场，嘉宾开场那场，想在开始前试一下麦。",
+      "duration_ms": 4420,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "在那场原来的厅，开场前给我自己留二十分钟，日程就叫《开场试麦》。",
+      "duration_ms": 5440,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "排好这一场就行。",
+      "duration_ms": 1360,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "34 · 增",
+    "会务：开场前留 20 分钟在原厅给本人试麦",
+    "嘉宾开场／嘉宾对谈",
+    "10 月 23 日开场 10:30 在云厅，对谈 14:30 在杉厅",
+    "读日程，新增《开场试麦》10:10–10:30，云厅，仅本人",
+    "从开场结束后排，或套用对谈场次"
+  ]
+}

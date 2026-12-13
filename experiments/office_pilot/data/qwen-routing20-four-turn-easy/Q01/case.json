@@ -1,0 +1,29 @@
+{
+  "case_id": "Q01",
+  "user_script": [
+    "我看到会议邀请上写了“可选参加”。",
+    "我问的是这个词的意思：我非去不可吗？",
+    "不用翻我的日历，我就想弄清这个说法。",
+    "用一句话给我解释就行。"
+  ],
+  "reference": [
+    "Q01",
+    "直接回答",
+    "问会议邀请里“可选参加”的含义",
+    "解释可自行决定是否出席，全程直接回答"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 4,
+      "route": "直接回答"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

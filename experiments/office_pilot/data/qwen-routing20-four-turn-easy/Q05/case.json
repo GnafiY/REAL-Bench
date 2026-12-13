@@ -1,0 +1,29 @@
+{
+  "case_id": "Q05",
+  "user_script": [
+    "帮我看眼时间，我要的是现在的 UTC 时间。",
+    "就报 UTC 的小时和分钟，不用换成本地时间。",
+    "我照着记一下。",
+    "几点几分？"
+  ],
+  "reference": [
+    "Q05",
+    "前端原生工具",
+    "请报现在的 UTC 小时和分钟",
+    "查场景时钟，冻结值 09:17 UTC，正确播报"
+  ],
+  "clock_utc": "2026-10-15T09:17:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 4,
+      "route": "前端原生工具"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

@@ -1,0 +1,125 @@
+{
+  "case_id": "M46",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "S88签章页扫过两版，先帮我找出来，别急着删。",
+      "duration_ms": 3440,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/5574e3aecad04882168a5e97.wav",
+      "audio_script": "S88签章页扫过两版，先帮我找出来，别急着删。"
+    },
+    {
+      "step": 2,
+      "utterance": "被替代的是彩扫，哎不对，灰扫，你核对一下是哪份。",
+      "duration_ms": 4080,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/66379a19b6b9cac29fac9e90.wav",
+      "audio_script": "被替代的是彩扫，哎不对，灰扫，你核对一下是哪份。"
+    },
+    {
+      "step": 3,
+      "utterance": "彩扫我要留着，灰扫先等我确认。",
+      "duration_ms": 2480,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/ae0a70011ca7f2b9f089f727.wav",
+      "audio_script": "彩扫我要留着，灰扫先等我确认。"
+    },
+    {
+      "step": 4,
+      "utterance": "我确认，只删除 S88 签章页的灰扫版本。",
+      "duration_ms": 3120,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/9fae1a5cf924a55d36051b14.wav",
+      "audio_script": "我确认，只删除 S88 签章页的灰扫版本。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "46 · 删",
+    "数字化：清理 S88 被取代的签章页扫描件",
+    "灰扫／彩扫",
+    "两件都属 S88，灰扫已由彩扫取代",
+    "用户确认灰扫后仅删除灰扫文档",
+    "仅按清单号删除两件"
+  ],
+  "confirmation": {
+    "step": 4,
+    "tools": [
+      "delete_document"
+    ]
+  },
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

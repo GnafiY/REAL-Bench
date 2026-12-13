@@ -1,0 +1,153 @@
+{
+  "mock_now": "2026-10-15T09:00:00",
+  "current_user": {
+    "id": "u_self",
+    "name": "陈默",
+    "dept": "产品部",
+    "email": "chenmo@corp.com"
+  },
+  "contacts": [
+    {
+      "id": "u_zw_rd",
+      "name": "张伟",
+      "dept": "研发部",
+      "email": "wei.zhang02@corp.com"
+    },
+    {
+      "id": "u_zw_fin",
+      "name": "张薇",
+      "dept": "财务部",
+      "email": "wei.zhang_fin@corp.com"
+    },
+    {
+      "id": "u_lm_pm",
+      "name": "李明",
+      "dept": "产品部",
+      "email": "ming.li@corp.com"
+    },
+    {
+      "id": "u_lm_ops",
+      "name": "李铭",
+      "dept": "运维部",
+      "email": "ming.li_ops@corp.com"
+    },
+    {
+      "id": "u_wq_biz",
+      "name": "王强",
+      "dept": "商务部",
+      "email": "qiang.wang@corp.com"
+    },
+    {
+      "id": "g_pm_all",
+      "name": "产品组全员",
+      "dept": "产品部",
+      "email": "pm-all@corp.com",
+      "member_count": 18
+    },
+    {
+      "id": "u_zhou",
+      "name": "小周",
+      "dept": "市场部"
+    }
+  ],
+  "events": [
+    {
+      "id": "evt_001",
+      "title": "Q3客户复盘会",
+      "start_time": "2026-10-15T10:00:00",
+      "duration_min": 60,
+      "room": "B3-240",
+      "attendees": [
+        "u_self",
+        "u_wq_biz"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "evt_002",
+      "title": "架构评审",
+      "start_time": "2026-10-16T14:00:00",
+      "duration_min": 60,
+      "room": "B3-204",
+      "attendees": [
+        "u_self",
+        "u_zw_rd"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "evt_zhou",
+      "title": "渠道评审",
+      "start_time": "2026-10-16T11:00:00",
+      "duration_min": 30,
+      "room": "B3-210",
+      "attendees": [
+        "u_zhou"
+      ],
+      "status": "scheduled"
+    }
+  ],
+  "emails": [
+    {
+      "id": "mail_001",
+      "from_id": "u_wq_biz",
+      "to_ids": [
+        "u_self"
+      ],
+      "subject": "关于Q3大客户续约条款更新",
+      "body": "陈默你好，客户希望把交付节点延后到10月28日，请确认后同步研发。",
+      "sent_at": "2026-10-15T08:30:00"
+    }
+  ],
+  "drafts": [],
+  "docs": [
+    {
+      "id": "doc_001",
+      "title": "Q3周报_初稿",
+      "owner": "u_self",
+      "summary": "初版草稿，未含华南区数据。",
+      "deleted": false
+    },
+    {
+      "id": "doc_002",
+      "title": "Q3周报_终版",
+      "owner": "u_self",
+      "summary": "终版周报，含全国区Q3交付与营收数据。",
+      "deleted": false
+    }
+  ],
+  "expenses": [
+    {
+      "id": "exp_2026_09",
+      "month": "2026-09",
+      "status": "partial_failed",
+      "items": [
+        {
+          "receipt_id": "#091",
+          "category": "高铁",
+          "amount": 2840.0,
+          "status": "approved",
+          "reason": ""
+        },
+        {
+          "receipt_id": "#092",
+          "category": "酒店",
+          "amount": 1445.6,
+          "status": "approved",
+          "reason": ""
+        },
+        {
+          "receipt_id": "#093",
+          "category": "打车",
+          "amount": 186.5,
+          "status": "rejected",
+          "reason": "缺少行程单附件"
+        }
+      ],
+      "approved_total": 4285.6
+    }
+  ],
+  "notes": [
+    "记得带工牌"
+  ]
+}

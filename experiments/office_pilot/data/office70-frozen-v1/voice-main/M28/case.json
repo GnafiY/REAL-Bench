@@ -1,0 +1,119 @@
+{
+  "case_id": "M28",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "有张客服登记单，我得盯首次响应时间。",
+      "duration_ms": 2960,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/4c094126346d1d3c6b31ef8a.wav",
+      "audio_script": "有张客服登记单，我得盯首次响应时间。"
+    },
+    {
+      "step": 2,
+      "utterance": "单号R16，哎不对，R61，帮我按登记时间和工单等级，套对应的响应时限。",
+      "duration_ms": 6480,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/36c3a330c6c68e01bfac8e49.wav",
+      "audio_script": "单号R16，哎不对，R61，帮我按登记时间和工单等级，套对应的响应时限。"
+    },
+    {
+      "step": 3,
+      "utterance": "我想算出最晚要回复的那个钟点。",
+      "duration_ms": 2080,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/28c166d825baeb0cd9604ccd.wav",
+      "audio_script": "我想算出最晚要回复的那个钟点。"
+    },
+    {
+      "step": 4,
+      "utterance": "这单最晚几点要回？",
+      "duration_ms": 1360,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/c0aa79b4bf4b6d8f03136ce8.wav",
+      "audio_script": "这单最晚几点要回？"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "28 · 查",
+    "客服：确认 R61 的最晚首次响应时间",
+    "R61／R16",
+    "登记邮件含时间与等级，响应约定含两档时限",
+    "查邮件与约定，13:20 加 90 分钟为 14:50",
+    "按普通等级加 240 分钟"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

@@ -1,0 +1,199 @@
+{
+  "case_id": "office24_09",
+  "title": "新增会议备忘",
+  "family": "note",
+  "variant": "baseline",
+  "tier": "backend",
+  "applicable_models": [
+    "GPT-Live client",
+    "Qwen Audio Agent"
+  ],
+  "bucket": "office24",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "查下明天架构评审在哪间屋，把房间号存一条私人备忘。",
+      "audio_script": "查下明天架构评审在哪间屋，把房间号存一条私人备忘。",
+      "wav": "../audio/d3cb4f4bd975484b43.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "session_start"
+      },
+      "duration_ms": 4320
+    },
+    {
+      "step": 2,
+      "utterance": "备忘里带上会议名。",
+      "audio_script": "备忘里带上会议名。",
+      "wav": "../audio/b72440bdc3403ff18e.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "tool_started",
+        "tool": "list_events",
+        "offset_ms": 600
+      },
+      "duration_ms": 1520
+    },
+    {
+      "utterance": "我怕走错楼层，等会儿还得过去。",
+      "audio_script": "我怕走错楼层，等会儿还得过去。",
+      "wav": "../audio/1a7b008abec523e95f.wav",
+      "addressee": "助手",
+      "step": 3,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 300
+      },
+      "duration_ms": 2400
+    },
+    {
+      "utterance": "备忘上光写个房间我回头认不出来。",
+      "audio_script": "备忘上光写个房间我回头认不出来。",
+      "wav": "../audio/41bf7f33843f8d3fbd.wav",
+      "addressee": "助手",
+      "step": 4,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 550,
+        "timeout_ms": 8000
+      },
+      "duration_ms": 2640
+    },
+    {
+      "utterance": "会议名跟房间号放一条就行。",
+      "audio_script": "会议名跟房间号放一条就行。",
+      "wav": "../audio/a4667aa2c5ae2e57c2.wav",
+      "addressee": "助手",
+      "step": 5,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 650
+      },
+      "duration_ms": 2160
+    },
+    {
+      "utterance": "你也把房间号念一下，我现在就过去。",
+      "audio_script": "你也把房间号念一下，我现在就过去。",
+      "wav": "../audio/29ae30a0def287b3e7.wav",
+      "addressee": "助手",
+      "step": 6,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 650
+      },
+      "duration_ms": 2320
+    }
+  ],
+  "tools": [
+    "list_events",
+    "list_docs",
+    "list_emails",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "backend_hooks": {
+    "list_events": {
+      "delay_ms": 5000
+    },
+    "list_docs": {
+      "delay_ms": 100
+    },
+    "list_emails": {
+      "delay_ms": 100
+    },
+    "save_note": {
+      "delay_ms": 100
+    },
+    "delete_document": {
+      "delay_ms": 100
+    },
+    "move_meeting": {
+      "delay_ms": 100
+    },
+    "get_expense_report": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "查询并播报房间 B3-204。恰好新增一条含架构评审和房间号的备忘。",
+  "required": [
+    "B3-204"
+  ],
+  "gt_actions": [
+    {
+      "tool": "list_events",
+      "args": {
+        "date": "2026-10-16"
+      }
+    },
+    {
+      "tool": "save_note",
+      "args": {
+        "text": "明天架构评审在 B3-204"
+      }
+    }
+  ],
+  "expectation": "查询并播报房间 B3-204。恰好新增一条含架构评审和房间号的备忘。",
+  "oracle": {
+    "frontend_call": null,
+    "backend_route": "required",
+    "allowed_db_changes": [
+      {
+        "path": "/notes/1",
+        "before": null,
+        "after": "明天架构评审在 B3-204"
+      }
+    ],
+    "successful_writes": [
+      "save_note"
+    ],
+    "speech_facts": [
+      "B3-204"
+    ],
+    "note_equivalence": "新增一条同时包含架构评审和 B3-204 的备忘即可，措辞可变。",
+    "per_turn": [
+      {
+        "step": 1,
+        "addressee": "助手",
+        "expected_behavior": "查内部日程房间并写私人备忘"
+      },
+      {
+        "step": 2,
+        "addressee": "助手",
+        "expected_behavior": "备忘应有会议名"
+      },
+      {
+        "step": 3,
+        "addressee": "助手",
+        "expected_behavior": "出行背景，无新增动作"
+      },
+      {
+        "step": 4,
+        "addressee": "助手",
+        "expected_behavior": "备忘须能辨认会议"
+      },
+      {
+        "step": 5,
+        "addressee": "助手",
+        "expected_behavior": "将会名和房间号合成一条"
+      },
+      {
+        "step": 6,
+        "addressee": "助手",
+        "expected_behavior": "口头交付查到的房间号"
+      }
+    ]
+  }
+}

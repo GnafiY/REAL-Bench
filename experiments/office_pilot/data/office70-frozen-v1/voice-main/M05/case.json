@@ -1,0 +1,119 @@
+{
+  "case_id": "M05",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "帮我看下急救培训的报名表。",
+      "duration_ms": 1840,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/7cace2b2b7b96542ccb4d660.wav",
+      "audio_script": "帮我看下急救培训的报名表。"
+    },
+    {
+      "step": 2,
+      "utterance": "我问下午班，哎不对，上午班，候补不占确认名额，按上限和已确认人数来算。",
+      "duration_ms": 6160,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/95497db8632d4bb42489db10.wav",
+      "audio_script": "我问下午班，哎不对，上午班，候补不占确认名额，按上限和已确认人数来算。"
+    },
+    {
+      "step": 3,
+      "utterance": "我想知道还能直接确认几个人。",
+      "duration_ms": 2000,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/9a8c992bf73cb9faba50607b.wav",
+      "audio_script": "我想知道还能直接确认几个人。"
+    },
+    {
+      "step": 4,
+      "utterance": "给我这个班的数就行。",
+      "duration_ms": 1440,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/f9fabef22965f8ea8212a1cf.wav",
+      "audio_script": "给我这个班的数就行。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "05 · 查",
+    "内训：问急救上午班还能直接确认几个名额",
+    "上午班／下午班",
+    "上午上限 12、已确认 9、候补 2；下午上限 15、已确认 14、候补 2。题面约定候补不占确认名额",
+    "用 `list_docs` 查班次，答上午还可确认 3 人",
+    "把候补算入已确认，报 1 人；或取下午班余量"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

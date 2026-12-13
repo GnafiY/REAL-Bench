@@ -28,8 +28,14 @@ def text_outcome(case, row, initial, judge):
         for e in events
         if e["kind"] == "tool_start"
     ]
+    authorization_step = case["oracle"].get("write_authorization_step", 3)
     confirmed = next(
-        (e["at"] for e in events if e["kind"] == "user" and e["step"] == 3), None
+        (
+            e["at"]
+            for e in events
+            if e["kind"] == "user" and e["step"] == authorization_step
+        ),
+        None,
     )
     checks = state_checks(case, initial, row["final_db"], calls, confirmed)
     checks["turns_delivered"] = row["delivered_turns"] == len(case["user_script"])

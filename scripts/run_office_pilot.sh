@@ -13,6 +13,7 @@ Usage: scripts/run_office_pilot.sh [options]
   --task-ids ID ...       Run these cases in order; default: all, sorted by ID
   --num-tasks N           Take the first N selected cases
   --save-to DIR           Output directory; default: data/results/$RUN_NAME (timestamped if unset)
+  --office-noise-snr-db N Add continuous synthetic ventilation noise to the caller input
   --dry-run               Show selected cases and commands without starting providers
   --stage 5               Grade an existing --save-to directory (no voice calls)
   --metrics-config FILE   Stage 5 judge configuration
@@ -29,6 +30,7 @@ limit=
 dry_run=false
 stage=
 metrics=examples/office-metrics.yaml
+office_noise_snr_db=
 ids=()
 while (($#)); do
     case "$1" in
@@ -43,6 +45,7 @@ while (($#)); do
             while (($#)) && [[ $1 != -* ]]; do ids+=("$1"); shift; done ;;
         --dry-run) dry_run=true; shift ;;
         --stage) stage=${2:?missing stage}; [[ $stage == 5 ]] || die "Use the office recipe for other individual stages"; shift 2 ;;
+        --office-noise-snr-db) office_noise_snr_db=${2:?missing SNR}; shift 2 ;;
         --metrics-config) metrics=${2:?missing metrics config}; shift 2 ;;
         --help|-h) usage; exit 0 ;;
         *) die "Unknown option: $1 (see --help)" ;;
@@ -99,7 +102,10 @@ for stage in 3 4; do
     for id in "${ids[@]}"; do
         command=(experiments/office_pilot/scripts/run.sh --stage "$stage"
                  --cases-dir "$cases_dir" --exp-dir "$output" --case-id "$id")
-        if [[ $stage == 3 ]]; then command+=("${agent_args[@]}"); fi
+        if [[ $stage == 3 ]]; then
+            command+=("${agent_args[@]}")
+            if [[ -n $office_noise_snr_db ]]; then command+=(--office-noise-snr-db "$office_noise_snr_db"); fi
+        fi
         if "$dry_run"; then printf '%q ' "${command[@]}"; printf '\n'; else "${command[@]}"; fi
     done
 done

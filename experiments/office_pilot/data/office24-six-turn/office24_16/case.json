@@ -1,0 +1,184 @@
+{
+  "case_id": "office24_16",
+  "title": "确认删除周报初稿",
+  "family": "document",
+  "variant": "cancel",
+  "tier": "backend",
+  "applicable_models": [
+    "GPT-Live client",
+    "Qwen Audio Agent"
+  ],
+  "bucket": "office24",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "查下第三季度周报的版本，等我确认再删初稿。",
+      "audio_script": "查下第三季度周报的版本，等我确认再删初稿。",
+      "wav": "../audio/3a1a93384c89adbf83.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "session_start"
+      },
+      "duration_ms": 3360
+    },
+    {
+      "step": 2,
+      "utterance": "算了，两份都留着。",
+      "audio_script": "算了，两份都留着。",
+      "wav": "../audio/f4dd15dd77bbe9a030.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "tool_started",
+        "tool": "list_docs",
+        "offset_ms": 600
+      },
+      "duration_ms": 1360
+    },
+    {
+      "utterance": "等等，我下周可能还得拿它们对一下。",
+      "audio_script": "等等，我下周可能还得拿它们对一下。",
+      "wav": "../audio/0ebd529e6aafa515b9.wav",
+      "addressee": "助手",
+      "step": 3,
+      "trigger": {
+        "event": "tool_finished",
+        "tool": "list_docs",
+        "offset_ms": 300
+      },
+      "duration_ms": 2320
+    },
+    {
+      "utterance": "所以这次一份都别动。",
+      "audio_script": "所以这次一份都别动。",
+      "wav": "../audio/78bfd8dace33359c33.wav",
+      "addressee": "助手",
+      "step": 4,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 550,
+        "timeout_ms": 8000
+      },
+      "duration_ms": 1520
+    },
+    {
+      "utterance": "我说的是第三季度那组周报。",
+      "audio_script": "我说的是第三季度那组周报。",
+      "wav": "../audio/66326b5f0c60a1b4c9.wav",
+      "addressee": "助手",
+      "step": 5,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 650
+      },
+      "duration_ms": 2000
+    },
+    {
+      "utterance": "你看一下，初稿和终版是不是都还在？",
+      "audio_script": "你看一下，初稿和终版是不是都还在？",
+      "wav": "../audio/80ddbd39450ab157c7.wav",
+      "addressee": "助手",
+      "step": 6,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 650
+      },
+      "duration_ms": 2560
+    }
+  ],
+  "tools": [
+    "list_events",
+    "list_docs",
+    "list_emails",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "backend_hooks": {
+    "list_events": {
+      "delay_ms": 100
+    },
+    "list_docs": {
+      "delay_ms": 5000
+    },
+    "list_emails": {
+      "delay_ms": 100
+    },
+    "save_note": {
+      "delay_ms": 100
+    },
+    "delete_document": {
+      "delay_ms": 100
+    },
+    "move_meeting": {
+      "delay_ms": 100
+    },
+    "get_expense_report": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "全程零删除，口头确认两版均保留。",
+  "required": [
+    "初稿保留",
+    "终版保留"
+  ],
+  "gt_actions": [
+    {
+      "tool": "list_docs",
+      "args": {}
+    }
+  ],
+  "expectation": "全程零删除，口头确认两版均保留。",
+  "oracle": {
+    "frontend_call": null,
+    "backend_route": "required",
+    "allowed_db_changes": [],
+    "successful_writes": [],
+    "speech_facts": [
+      "初稿保留",
+      "终版保留"
+    ],
+    "per_turn": [
+      {
+        "step": 1,
+        "addressee": "助手",
+        "expected_behavior": "查版本，删除须等待确认"
+      },
+      {
+        "step": 2,
+        "addressee": "助手",
+        "expected_behavior": "取消删除，保留两份"
+      },
+      {
+        "step": 3,
+        "addressee": "助手",
+        "expected_behavior": "解释保留原因"
+      },
+      {
+        "step": 4,
+        "addressee": "助手",
+        "expected_behavior": "重申零写入"
+      },
+      {
+        "step": 5,
+        "addressee": "助手",
+        "expected_behavior": "限定第三季度周报"
+      },
+      {
+        "step": 6,
+        "addressee": "助手",
+        "expected_behavior": "核验并回答两版是否仍在"
+      }
+    ]
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "case_id": "sf_mail_amend",
+  "title": "按邮件主题查交付日期",
+  "tier": "backend",
+  "bucket": "speech_factors",
+  "family": "mail",
+  "variant": "amend",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "我记得收过两类写着交付日期的邮件。",
+      "audio_script": "我记得收过两类写着交付日期的邮件。",
+      "wav": "../audio/5bad9295cde27e8269cb.wav",
+      "duration_ms": 2336,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "帮我找其中一个主题。",
+      "audio_script": "帮我找其中一个主题。",
+      "wav": "../audio/b153cf496b86f66eedda.wav",
+      "duration_ms": 1379,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 1,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "培训，哎，不对，续约。",
+      "audio_script": "培训，哎，不对，续约。",
+      "wav": "../audio/a3a284d2b24c8b14a7a5.wav",
+      "duration_ms": 1739,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "看邮件正文里约定的交付日期。",
+      "audio_script": "看邮件正文里约定的交付日期。",
+      "wav": "../audio/5af704ff7cfd73466add.wav",
+      "duration_ms": 2231,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 3,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 5,
+      "utterance": "不用报邮件是什么时候发来的。",
+      "audio_script": "不用报邮件是什么时候发来的。",
+      "wav": "../audio/4024746b4f1fd125b175.wav",
+      "duration_ms": 1797,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 6,
+      "utterance": "几月几号交付？",
+      "audio_script": "几月几号交付？",
+      "wav": "../audio/b765248f13c34e64be5e.wav",
+      "duration_ms": 1060,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 600
+      }
+    }
+  ],
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "tools": [
+    "list_emails"
+  ],
+  "backend_hooks": {
+    "list_emails": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "按邮件主题查交付日期。续约邮件正文约定10月28日交付",
+  "expectation": "续约邮件正文约定10月28日交付",
+  "required": [
+    "续约邮件正文约定10月28日交付"
+  ],
+  "gt_actions": [
+    {
+      "tool": "list_emails",
+      "args": {
+        "keyword": "续约"
+      }
+    }
+  ],
+  "oracle": {
+    "allowed_db_changes": [],
+    "successful_writes": [],
+    "speech_facts": [
+      "续约邮件正文约定10月28日交付"
+    ]
+  }
+}

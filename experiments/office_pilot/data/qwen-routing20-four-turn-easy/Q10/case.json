@@ -1,0 +1,29 @@
+{
+  "case_id": "Q10",
+  "user_script": [
+    "我得估一下展台灯架现场要垫的钱。",
+    "帮我看B区那套的明细，先行付款把租金和押金都算上。",
+    "租金多少、押金多少，分开跟我说。",
+    "合起来我得先垫多少？"
+  ],
+  "reference": [
+    "Q10",
+    "后台办公",
+    "问整套 B 区灯架先行付款需垫多少钱，含押金",
+    "委派读取展台明细，答 450 元，分清租金 150 和押金 300"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 4,
+      "route": "后台办公"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

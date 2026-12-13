@@ -1,0 +1,81 @@
+{
+  "case_id": "M18",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "我收到一封联调接手的邮件，帮我找下它和原来的周知草稿。",
+      "duration_ms": 4590,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "新对接人是产品那位，哎不对，运维那位，以接手邮件的发件人为准。",
+      "duration_ms": 5270,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "把原草稿收件人里的产品对接人换成这位发件人，我本人还留着，正文照旧。",
+      "duration_ms": 5780,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "改原来这封就行。",
+      "duration_ms": 1360,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "18 · 改",
+    "项目协作：把联调周知草稿里的产品对接人换成接手邮件的发件人，保留本人",
+    "运维李铭／产品李明",
+    "周知草稿原收件人为本人、产品李明；运维接手邮件来自李铭",
+    "`list_emails + list_email_drafts → update_email_draft`，原草稿收件人恰为本人、运维李铭，正文照旧",
+    "只追加李铭而留下李明，或替换整份名单时把本人删掉"
+  ]
+}

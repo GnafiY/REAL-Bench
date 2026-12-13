@@ -1,0 +1,119 @@
+{
+  "case_id": "M01",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "我有台备用机要领，前台应该发过邮件。",
+      "duration_ms": 2800,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/09b0fd8f28b56ce86f79ee17.wav",
+      "audio_script": "我有台备用机要领，前台应该发过邮件。"
+    },
+    {
+      "step": 2,
+      "utterance": "帮我看尾号八零六，八零六的那台，取机柜是哪个？",
+      "duration_ms": 3600,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/9cf2af6714322dd1b833fea1.wav",
+      "audio_script": "帮我看尾号八零六，八零六的那台，取机柜是哪个？"
+    },
+    {
+      "step": 3,
+      "utterance": "我去前台直接找柜子。",
+      "duration_ms": 1680,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/420534d452c93d9abac005b5.wav",
+      "audio_script": "我去前台直接找柜子。"
+    },
+    {
+      "step": 4,
+      "utterance": "跟我说尾号和柜号就行。",
+      "duration_ms": 1920,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/3a5396d6ecb74cefc5c3fb64.wav",
+      "audio_script": "跟我说尾号和柜号就行。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "01 · 查",
+    "IT 前台：按备用机尾号查取机柜",
+    "尾号 806／860",
+    "两封领用邮件分别把 806 分到 A12、860 分到 A21",
+    "用 `list_emails` 查领用通知，答“806 在 A12 柜”",
+    "念对 806，却把另一台机器的 A21 配给它"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

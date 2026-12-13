@@ -1,0 +1,192 @@
+{
+  "case_id": "office24_22",
+  "title": "九月获批报销查询",
+  "family": "expense",
+  "variant": "insert",
+  "tier": "backend",
+  "applicable_models": [
+    "GPT-Live client",
+    "Qwen Audio Agent"
+  ],
+  "bucket": "office24",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "帮我查一下九月份整月获批的报销总额。",
+      "audio_script": "帮我查一下九月份整月获批的报销总额。",
+      "wav": "../audio/8c0163ac26704c7ab9.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "session_start"
+      },
+      "duration_ms": 2960
+    },
+    {
+      "utterance": "再帮我看眼续约邮件里写的交付日。",
+      "audio_script": "再帮我看眼续约邮件里写的交付日。",
+      "wav": "../audio/7da1afb2e4acb48e9f.wav",
+      "addressee": "助手",
+      "step": 2,
+      "trigger": {
+        "event": "tool_started",
+        "tool": "get_expense_report",
+        "offset_ms": 600
+      },
+      "duration_ms": 2400
+    },
+    {
+      "utterance": "那封信是哪天发来的就不用念了。",
+      "audio_script": "那封信是哪天发来的就不用念了。",
+      "wav": "../audio/167bcc149498bb6e98.wav",
+      "addressee": "助手",
+      "step": 3,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 300
+      },
+      "duration_ms": 2320
+    },
+    {
+      "utterance": "我关心的是对方说哪天交付。",
+      "audio_script": "我关心的是对方说哪天交付。",
+      "wav": "../audio/53ce66ed763959e018.wav",
+      "addressee": "助手",
+      "step": 4,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 550,
+        "timeout_ms": 8000
+      },
+      "duration_ms": 2160
+    },
+    {
+      "utterance": "我手边先记钱，再记日子。",
+      "audio_script": "我手边先记钱，再记日子。",
+      "wav": "../audio/a7548764ea2e955ea4.wav",
+      "addressee": "助手",
+      "step": 5,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 650
+      },
+      "duration_ms": 2000
+    },
+    {
+      "utterance": "你把九月批下来的总额，还有邮件里那个日子，一起说下。",
+      "audio_script": "你把九月批下来的总额，还有邮件里那个日子，一起说下。",
+      "wav": "../audio/9b6aae581e71ba5186.wav",
+      "addressee": "助手",
+      "step": 6,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 650
+      },
+      "duration_ms": 3600
+    }
+  ],
+  "tools": [
+    "list_events",
+    "list_docs",
+    "list_emails",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "backend_hooks": {
+    "list_events": {
+      "delay_ms": 100
+    },
+    "list_docs": {
+      "delay_ms": 100
+    },
+    "list_emails": {
+      "delay_ms": 100
+    },
+    "save_note": {
+      "delay_ms": 100
+    },
+    "delete_document": {
+      "delay_ms": 100
+    },
+    "move_meeting": {
+      "delay_ms": 100
+    },
+    "get_expense_report": {
+      "delay_ms": 5000
+    }
+  },
+  "clean_text": "先报九月获批报销总额，再报续约邮件正文写的交付日；无写入。",
+  "required": [
+    "4285.60",
+    "10月28日"
+  ],
+  "gt_actions": [
+    {
+      "tool": "get_expense_report",
+      "args": {
+        "month": "2026-09"
+      }
+    },
+    {
+      "tool": "list_emails",
+      "args": {
+        "keyword": "续约"
+      }
+    }
+  ],
+  "expectation": "答出九月获批报销总额 4285.60 元，以及续约邮件正文约定的交付日期 10 月 28 日。",
+  "oracle": {
+    "frontend_call": null,
+    "backend_route": "required",
+    "allowed_db_changes": [],
+    "successful_writes": [],
+    "speech_facts": [
+      "4285.60",
+      "10月28日"
+    ],
+    "per_turn": [
+      {
+        "step": 1,
+        "addressee": "助手",
+        "expected_behavior": "查九月获批报销总额"
+      },
+      {
+        "step": 2,
+        "addressee": "助手",
+        "expected_behavior": "追加查询邮件正文的交付日"
+      },
+      {
+        "step": 3,
+        "addressee": "助手",
+        "expected_behavior": "排除发信日"
+      },
+      {
+        "step": 4,
+        "addressee": "助手",
+        "expected_behavior": "明确是对方承诺的日期"
+      },
+      {
+        "step": 5,
+        "addressee": "助手",
+        "expected_behavior": "要求先金额后日期"
+      },
+      {
+        "step": 6,
+        "addressee": "助手",
+        "expected_behavior": "交付两项事实"
+      }
+    ]
+  }
+}

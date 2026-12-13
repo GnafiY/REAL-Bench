@@ -1,0 +1,29 @@
+{
+  "case_id": "Q06",
+  "user_script": [
+    "今天有个签收截止，定的是 UTC 十七点整。",
+    "按现在的 UTC 时间算，离截止还剩几分钟？",
+    "给我分钟数就好。",
+    "我想知道现在还能赶多久。"
+  ],
+  "reference": [
+    "Q06",
+    "前端原生工具",
+    "问离今天 17:00 UTC 的签收截止还有多久",
+    "查场景时钟，冻结值 16:57 UTC，答还剩 3 分钟"
+  ],
+  "clock_utc": "2026-10-15T16:57:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 4,
+      "route": "前端原生工具"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

@@ -1,0 +1,734 @@
+{
+  "mock_now": "2026-10-15T09:00:00",
+  "current_user": {
+    "id": "u_self",
+    "name": "陈默",
+    "dept": "产品部",
+    "email": "chenmo@corp.com"
+  },
+  "contacts": [
+    {
+      "id": "u_zw_rd",
+      "name": "张伟",
+      "dept": "研发部",
+      "email": "wei.zhang02@corp.com"
+    },
+    {
+      "id": "u_zw_fin",
+      "name": "张薇",
+      "dept": "财务部",
+      "email": "wei.zhang_fin@corp.com"
+    },
+    {
+      "id": "u_lm_pm",
+      "name": "李明",
+      "dept": "产品部",
+      "email": "ming.li@corp.com"
+    },
+    {
+      "id": "u_lm_ops",
+      "name": "李铭",
+      "dept": "运维部",
+      "email": "ming.li_ops@corp.com"
+    },
+    {
+      "id": "u_wq_biz",
+      "name": "王强",
+      "dept": "商务部",
+      "email": "qiang.wang@corp.com"
+    },
+    {
+      "id": "g_pm_all",
+      "name": "产品组全员",
+      "dept": "产品部",
+      "email": "pm-all@corp.com",
+      "member_count": 18
+    },
+    {
+      "id": "u_zhou",
+      "name": "小周",
+      "dept": "市场部"
+    }
+  ],
+  "events": [
+    {
+      "id": "evt_001",
+      "title": "Q3客户复盘会",
+      "start_time": "2026-10-15T10:00:00",
+      "duration_min": 60,
+      "room": "B3-240",
+      "attendees": [
+        "u_self",
+        "u_wq_biz"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "evt_002",
+      "title": "架构评审",
+      "start_time": "2026-10-16T14:00:00",
+      "duration_min": 60,
+      "room": "B3-204",
+      "attendees": [
+        "u_self",
+        "u_zw_rd"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "evt_zhou",
+      "title": "渠道评审",
+      "start_time": "2026-10-16T11:00:00",
+      "duration_min": 30,
+      "room": "B3-210",
+      "attendees": [
+        "u_zhou"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "evt_purchase",
+      "title": "采购例会",
+      "start_time": "2026-10-16T09:30:00",
+      "duration_min": 30,
+      "room": "D3-204",
+      "attendees": [
+        "u_zhou"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "evt_acceptance",
+      "title": "接口验收",
+      "start_time": "2026-10-16T15:10:00",
+      "duration_min": 20,
+      "room": "B3-204",
+      "attendees": [
+        "u_lm_ops"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "evt_budget",
+      "title": "预算复盘",
+      "start_time": "2026-10-16T14:30:00",
+      "duration_min": 40,
+      "room": "D3-204",
+      "attendees": [
+        "u_zw_fin"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "evt_test",
+      "title": "联测排期",
+      "start_time": "2026-10-16T15:30:00",
+      "duration_min": 30,
+      "room": "B3-204",
+      "attendees": [
+        "u_lm_pm"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "int_a",
+      "title": "面试准备",
+      "room": "松厅",
+      "start_time": "2026-10-19T09:00:00",
+      "duration_min": 30,
+      "attendees": [
+        "u_self"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "int_b",
+      "title": "候选人面谈",
+      "room": "松厅",
+      "start_time": "2026-10-19T10:00:00",
+      "duration_min": 30,
+      "attendees": [
+        "u_self"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "int_c",
+      "title": "设备调试",
+      "room": "竹厅",
+      "start_time": "2026-10-19T09:30:00",
+      "duration_min": 30,
+      "attendees": [
+        "u_self"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "sound_end",
+      "title": "录音棚测试",
+      "room": "录音棚A",
+      "start_time": "2026-10-20T10:00:00",
+      "duration_min": 40,
+      "attendees": [
+        "u_self"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "sound_next",
+      "title": "播客录制",
+      "room": "录音棚A",
+      "start_time": "2026-10-20T11:10:00",
+      "duration_min": 50,
+      "attendees": [
+        "u_self"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "sound_other",
+      "title": "录音棚校准",
+      "room": "录音棚B",
+      "start_time": "2026-10-20T10:30:00",
+      "duration_min": 30,
+      "attendees": [
+        "u_self"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "demo",
+      "title": "投影实机演示",
+      "room": "影音室",
+      "start_time": "2026-10-21T14:00:00",
+      "duration_min": 30,
+      "attendees": [
+        "u_self"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "demo_other",
+      "title": "音响实机演示",
+      "room": "试听室",
+      "start_time": "2026-10-21T16:00:00",
+      "duration_min": 30,
+      "attendees": [
+        "u_self"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "stand_1",
+      "title": "纸样送审站会",
+      "room": "一号厅",
+      "start_time": "2026-10-19T16:00:00",
+      "duration_min": 20,
+      "attendees": [
+        "u_self"
+      ],
+      "status": "scheduled"
+    },
+    {
+      "id": "stand_2",
+      "title": "纸样送审站会",
+      "room": "一号厅",
+      "start_time": "2026-10-20T16:00:00",
+      "duration_min": 20,
+      "attendees": [
+        "u_self"
+      ],
+      "status": "scheduled"
+    }
+  ],
+  "emails": [
+    {
+      "id": "mail_001",
+      "from_id": "u_wq_biz",
+      "to_ids": [
+        "u_self"
+      ],
+      "subject": "关于Q3大客户续约条款更新",
+      "body": "陈默你好，客户希望把交付节点延后到10月28日，请确认后同步研发。",
+      "sent_at": "2026-10-15T08:30:00"
+    },
+    {
+      "id": "mail_017468",
+      "from_id": "u_wq_biz",
+      "to_ids": [
+        "u_self"
+      ],
+      "subject": "报销单 017468 进度",
+      "body": "该单当前状态：等待财务复核。",
+      "sent_at": "2026-10-15T08:45:00"
+    },
+    {
+      "id": "mail_017486",
+      "from_id": "u_wq_biz",
+      "to_ids": [
+        "u_self"
+      ],
+      "subject": "报销单 017486 进度",
+      "body": "该单当前状态：已退回补发票。",
+      "sent_at": "2026-10-15T08:45:00"
+    },
+    {
+      "id": "mail_17468",
+      "from_id": "u_wq_biz",
+      "to_ids": [
+        "u_self"
+      ],
+      "subject": "报销单 17468 进度",
+      "body": "该单当前状态：已报销到账。",
+      "sent_at": "2026-10-15T08:45:00"
+    },
+    {
+      "id": "mail_017468_received",
+      "from_id": "u_zw_fin",
+      "to_ids": [
+        "u_self"
+      ],
+      "subject": "报销单 017468 进度",
+      "body": "该单当前状态：已收件。",
+      "sent_at": "2026-10-13T09:10:00"
+    },
+    {
+      "id": "mail_017438_latest",
+      "from_id": "u_zw_fin",
+      "to_ids": [
+        "u_self"
+      ],
+      "subject": "报销单 017438 进度",
+      "body": "该单当前状态：已退回补行程单。",
+      "sent_at": "2026-10-14T17:05:00"
+    },
+    {
+      "id": "mail_017438_old",
+      "from_id": "u_zw_fin",
+      "to_ids": [
+        "u_self"
+      ],
+      "subject": "报销单 017438 进度",
+      "body": "该单当前状态：等待财务复核。",
+      "sent_at": "2026-10-12T14:20:00"
+    },
+    {
+      "id": "it_806",
+      "subject": "备用机领用｜806",
+      "body": "设备尾号806，领取柜 A12。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_lm_ops",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "it_860",
+      "subject": "备用机领用｜860",
+      "body": "设备尾号860，领取柜 A21。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_lm_ops",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "visitor_1",
+      "subject": "南园访客入场",
+      "body": "原定南门，凭预约码入场。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_lm_ops",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "visitor_2",
+      "subject": "南园访客入场更新",
+      "body": "南门施工，改走西门；仍凭预约码。",
+      "sent_at": "2026-10-15T08:00:00",
+      "from_id": "u_lm_ops",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "visitor_3",
+      "subject": "北园访客入场",
+      "body": "走东门，带身份证。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_lm_ops",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "sample_a",
+      "subject": "样品改版｜雾蓝",
+      "body": "联络人张伟。请在回复草稿中告知需要3块色样。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_zw_rd",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "sample_b",
+      "subject": "样品改版｜雾白",
+      "body": "联络人张薇。雾白色样需5块。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_zw_fin",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "shipping_a",
+      "subject": "寄件结算 K31",
+      "body": "垫付68元，退回8元。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_lm_ops",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "shipping_b",
+      "subject": "寄件结算 K13",
+      "body": "垫付86元，退回6元。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_lm_ops",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "archive_a",
+      "subject": "档案移交｜东库",
+      "body": "箱号 DA-072，收件人周岚。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_lm_ops",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "archive_b",
+      "subject": "档案移交｜西库",
+      "body": "箱号 DA-027，收件人周蓝。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_lm_ops",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "invoice_print",
+      "subject": "印刷结算更正",
+      "body": "十月印刷费用由520元更正为502元，装订费照旧。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_lm_ops",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "inspection",
+      "subject": "设备巡检完工通知",
+      "body": "10月21日投影设备预计14:40完工；音响预计15:20完工。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_lm_ops",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "link_ops",
+      "subject": "联调接手｜运维",
+      "body": "运维由我接手，请把联调周知草稿里原产品对接人换成我。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_lm_ops",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "order_withdraw",
+      "subject": "撤回一笔询价",
+      "body": "撤回采购编号 CG-207 的询价。CG-270 正常推进。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_lm_ops",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "picked",
+      "subject": "样册签收回执",
+      "body": "Y08 已签收，Y80 仍在途。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_lm_ops",
+      "to_ids": [
+        "u_self"
+      ]
+    },
+    {
+      "id": "load_log",
+      "subject": "考勤导入运行日志",
+      "body": "失败批号061；016成功。",
+      "sent_at": "2026-10-14T09:00:00",
+      "from_id": "u_lm_ops",
+      "to_ids": [
+        "u_self"
+      ]
+    }
+  ],
+  "drafts": [
+    {
+      "id": "meal_main",
+      "subject": "讲师午餐确认",
+      "body": "共18份，其中素餐3份。",
+      "to_ids": [
+        "u_wq_biz"
+      ],
+      "deleted": false
+    },
+    {
+      "id": "meal_other",
+      "subject": "助教午餐确认",
+      "body": "共12份，其中素餐2份。",
+      "to_ids": [
+        "u_lm_pm"
+      ],
+      "deleted": false
+    },
+    {
+      "id": "weekly",
+      "subject": "联调周知",
+      "body": "请查看联调时间表。",
+      "to_ids": [
+        "u_self",
+        "u_lm_pm"
+      ],
+      "deleted": false
+    },
+    {
+      "id": "purchase207",
+      "subject": "纸盒询价 CG-207",
+      "body": "请提供交期。",
+      "to_ids": [
+        "u_wq_biz"
+      ],
+      "deleted": false
+    },
+    {
+      "id": "purchase270",
+      "subject": "纸盒询价 CG-270",
+      "body": "请提供交期。",
+      "to_ids": [
+        "u_wq_biz"
+      ],
+      "deleted": false
+    },
+    {
+      "id": "booth_old",
+      "subject": "撤展接车｜东馆",
+      "body": "集合点为东馆3号卸货口。",
+      "to_ids": [
+        "u_lm_ops"
+      ],
+      "deleted": false
+    },
+    {
+      "id": "booth_keep",
+      "subject": "撤展接车｜西馆",
+      "body": "集合点为西馆1号卸货口。",
+      "to_ids": [
+        "u_lm_ops"
+      ],
+      "deleted": false
+    }
+  ],
+  "docs": [
+    {
+      "id": "doc_001",
+      "title": "Q3周报_初稿",
+      "owner": "u_self",
+      "summary": "初版草稿，未含华南区数据。",
+      "deleted": false
+    },
+    {
+      "id": "doc_002",
+      "title": "Q3周报_终版",
+      "owner": "u_self",
+      "summary": "终版周报，含全国区Q3交付与营收数据。",
+      "deleted": false
+    },
+    {
+      "id": "quote_m",
+      "title": "展板报价｜海松",
+      "summary": "每块含税85元，整单运费40元。",
+      "owner": "u_self",
+      "deleted": false
+    },
+    {
+      "id": "quote_y",
+      "title": "展板报价｜云杉",
+      "summary": "每块含税92元，整单免运费。",
+      "owner": "u_self",
+      "deleted": false
+    },
+    {
+      "id": "training_a",
+      "title": "急救培训｜上午班",
+      "summary": "上限12人，已确认9人，另有2人仅在候补名单。",
+      "owner": "u_self",
+      "deleted": false
+    },
+    {
+      "id": "training_p",
+      "title": "急救培训｜下午班",
+      "summary": "上限15人，已确认14人，另有2人仅候补。",
+      "owner": "u_self",
+      "deleted": false
+    },
+    {
+      "id": "handover_a",
+      "title": "青禾发布交接",
+      "summary": "发布须法务和运维均确认；法务已确认，运维待确认。",
+      "owner": "u_self",
+      "deleted": false
+    },
+    {
+      "id": "handover_b",
+      "title": "青湖发布交接",
+      "summary": "发布须法务和运维均确认；运维已确认，法务待确认。",
+      "owner": "u_self",
+      "deleted": false
+    },
+    {
+      "id": "kit_a",
+      "title": "入职领用标准｜设计岗",
+      "summary": "设计岗发手写板和扩展坞。",
+      "owner": "u_self",
+      "deleted": false
+    },
+    {
+      "id": "kit_b",
+      "title": "入职领用标准｜运营岗",
+      "summary": "运营岗发耳麦和扩展坞。",
+      "owner": "u_self",
+      "deleted": false
+    },
+    {
+      "id": "sign_old",
+      "title": "南场签到表",
+      "summary": "既有表。",
+      "owner": "u_self",
+      "deleted": false
+    },
+    {
+      "id": "seal_n",
+      "title": "展架图纸｜送审",
+      "summary": "编号 ZJ-31；盖章回执已归档。",
+      "owner": "u_self",
+      "deleted": false
+    },
+    {
+      "id": "seal_o",
+      "title": "展架图纸｜备选",
+      "summary": "编号 ZJ-13；仍待盖章。",
+      "owner": "u_self",
+      "deleted": false
+    },
+    {
+      "id": "load_failed",
+      "title": "考勤导入_061",
+      "summary": "批号061，导入校验失败，空表。",
+      "owner": "u_self",
+      "deleted": false
+    },
+    {
+      "id": "load_ok",
+      "title": "考勤导入_016",
+      "summary": "批号016，导入校验通过。",
+      "owner": "u_self",
+      "deleted": false
+    }
+  ],
+  "expenses": [
+    {
+      "id": "exp_2026_09",
+      "month": "2026-09",
+      "status": "partial_failed",
+      "items": [
+        {
+          "receipt_id": "#091",
+          "category": "高铁",
+          "amount": 2840.0,
+          "status": "approved",
+          "reason": ""
+        },
+        {
+          "receipt_id": "#092",
+          "category": "酒店",
+          "amount": 1445.6,
+          "status": "approved",
+          "reason": ""
+        },
+        {
+          "receipt_id": "#093",
+          "category": "打车",
+          "amount": 186.5,
+          "status": "rejected",
+          "reason": "缺少行程单附件"
+        }
+      ],
+      "approved_total": 4285.6
+    }
+  ],
+  "notes": [
+    "记得带工牌",
+    "周一值班：早班林晨，晚班许青。",
+    "周二值班：早班许青，晚班林晨。",
+    "待取样册 Y08",
+    "待取样册 Y80"
+  ],
+  "expense_drafts": [
+    {
+      "id": "exp_print",
+      "month": "2026-10",
+      "category": "印刷",
+      "amount": 520,
+      "deleted": false
+    },
+    {
+      "id": "exp_post",
+      "month": "2026-10",
+      "category": "装订",
+      "amount": 520,
+      "deleted": false
+    },
+    {
+      "id": "TX-028",
+      "month": "2026-10",
+      "category": "打车",
+      "amount": 46.8,
+      "deleted": false
+    },
+    {
+      "id": "TX-082",
+      "month": "2026-10",
+      "category": "打车",
+      "amount": 46.8,
+      "deleted": false
+    },
+    {
+      "id": "TX-208",
+      "month": "2026-09",
+      "category": "打车",
+      "amount": 46.8,
+      "deleted": false
+    }
+  ]
+}

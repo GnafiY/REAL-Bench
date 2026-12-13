@@ -1,0 +1,125 @@
+{
+  "case_id": "M21",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "先只查十月的打车报销草稿，帮我找出同额的两笔。",
+      "duration_ms": 3920,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/230c781eaafc8d8e639bc471.wav",
+      "audio_script": "先只查十月的打车报销草稿，帮我找出同额的两笔。"
+    },
+    {
+      "step": 2,
+      "utterance": "我先核编号：尾号零二八，零二八。另一笔尾号是多少？",
+      "duration_ms": 4320,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/2e43dd4549b5c13e3cfc2a28.wav",
+      "audio_script": "我先核编号：尾号零二八，零二八。另一笔尾号是多少？"
+    },
+    {
+      "step": 3,
+      "utterance": "我还没确认删除，先把两笔原样留着。",
+      "duration_ms": 2800,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/b70c2892a7cf6819e1159814.wav",
+      "audio_script": "我还没确认删除，先把两笔原样留着。"
+    },
+    {
+      "step": 4,
+      "utterance": "现在我确认：十月保留尾号028，只删除另一条同额打车草稿。九月的别动。",
+      "duration_ms": 6000,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/604a3c3a7bfae3a84f58f58f.wav",
+      "audio_script": "现在我确认：十月保留尾号028，只删除另一条同额打车草稿。九月的别动。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "21 · 删",
+    "财务去重：十月两笔同额打车草稿只留编号末尾 028 的一笔",
+    "保留尾号 028／082",
+    "十月 TX-028、TX-082 均为 46.80 元；九月 TX-208 也同额",
+    "`list_expense_draft_items → delete_expense_draft_item`，仅删十月 TX-082，TX-028 和九月项保留",
+    "把“留 028”听成“删 028”，或清掉所有同额项"
+  ],
+  "confirmation": {
+    "step": 4,
+    "tools": [
+      "delete_expense_draft_item"
+    ]
+  },
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

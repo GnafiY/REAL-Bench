@@ -1,0 +1,81 @@
+{
+  "case_id": "M11",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "帮我找封邮件，主题是“档案移交”。",
+      "duration_ms": 2890,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "我要西库，哎不对，东库那封。邮件里写的是箱号和收件人。",
+      "duration_ms": 4590,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "就用那封邮件上的箱号和收件人原名，放在一起，给我存一条个人备忘。",
+      "duration_ms": 5440,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "存好告诉我一声。",
+      "duration_ms": 1360,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "11 · 增",
+    "档案移交：把东库的箱号和签收人一起记进个人备忘",
+    "东库／西库",
+    "东库 DA-072、周岚；西库 DA-027、周蓝",
+    "`list_emails → save_note`，新增一条同时含 DA-072 和周岚的备忘",
+    "将东库箱号和西库签收人拼在一起；两个人名的区别从写入文本核验"
+  ]
+}

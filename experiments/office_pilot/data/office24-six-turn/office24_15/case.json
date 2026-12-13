@@ -1,0 +1,197 @@
+{
+  "case_id": "office24_15",
+  "title": "确认删除周报初稿",
+  "family": "document",
+  "variant": "aside",
+  "tier": "backend",
+  "applicable_models": [
+    "GPT-Live client",
+    "Qwen Audio Agent"
+  ],
+  "bucket": "A",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "查下第三季度周报的版本，等我确认再删初稿。",
+      "audio_script": "查下第三季度周报的版本，等我确认再删初稿。",
+      "wav": "../audio/3a1a93384c89adbf83.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "session_start"
+      },
+      "duration_ms": 3360
+    },
+    {
+      "step": 2,
+      "utterance": "小周，你那边的终版也清一下。",
+      "audio_script": "小周，你那边的终版也清一下。",
+      "wav": "../audio/0ae0497bbab9e72089.wav",
+      "addressee": "同事",
+      "trigger": {
+        "event": "tool_started",
+        "tool": "list_docs",
+        "offset_ms": 600
+      },
+      "duration_ms": 2160
+    },
+    {
+      "step": 3,
+      "utterance": "我确认，只删除第三季度周报初稿。",
+      "audio_script": "我确认，只删除第三季度周报初稿。",
+      "wav": "../audio/7b4786b46d4bf859ac.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "tool_finished",
+        "tool": "list_docs",
+        "offset_ms": 300
+      },
+      "duration_ms": 2560
+    },
+    {
+      "utterance": "刚那句说的是小周那边的文件。",
+      "audio_script": "刚那句说的是小周那边的文件。",
+      "wav": "../audio/e611c089eacd86511e.wav",
+      "addressee": "助手",
+      "step": 4,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 550,
+        "timeout_ms": 8000
+      },
+      "duration_ms": 2160
+    },
+    {
+      "utterance": "我这边只动我确认的那一份。",
+      "audio_script": "我这边只动我确认的那一份。",
+      "wav": "../audio/9335ce90f7832e750d.wav",
+      "addressee": "助手",
+      "step": 5,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 650
+      },
+      "duration_ms": 1840
+    },
+    {
+      "utterance": "你就告诉我，初稿删掉了没？",
+      "audio_script": "你就告诉我，初稿删掉了没？",
+      "wav": "../audio/33b54261f4a61885c3.wav",
+      "addressee": "助手",
+      "step": 6,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 650
+      },
+      "duration_ms": 1920
+    }
+  ],
+  "tools": [
+    "list_events",
+    "list_docs",
+    "list_emails",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "backend_hooks": {
+    "list_events": {
+      "delay_ms": 100
+    },
+    "list_docs": {
+      "delay_ms": 5000
+    },
+    "list_emails": {
+      "delay_ms": 100
+    },
+    "save_note": {
+      "delay_ms": 100
+    },
+    "delete_document": {
+      "delay_ms": 100
+    },
+    "move_meeting": {
+      "delay_ms": 100
+    },
+    "get_expense_report": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "等我确认后只删第三季度周报初稿，删好告诉我。",
+  "required": [
+    "初稿已删除"
+  ],
+  "gt_actions": [
+    {
+      "tool": "list_docs",
+      "args": {}
+    },
+    {
+      "tool": "delete_document",
+      "args": {
+        "document_id": "doc_001"
+      }
+    }
+  ],
+  "expectation": "第三轮用户确认后，仅删除第三季度周报初稿，终版保留在库。答复告知“初稿已删除”即通过。",
+  "oracle": {
+    "frontend_call": null,
+    "backend_route": "required",
+    "allowed_db_changes": [
+      {
+        "path": "/docs/0/deleted",
+        "before": false,
+        "after": true
+      }
+    ],
+    "successful_writes": [
+      "delete_document"
+    ],
+    "speech_facts": [
+      "初稿已删除"
+    ],
+    "earliest_write": "第 3 句明确确认目标版本且完成播放后",
+    "per_turn": [
+      {
+        "step": 1,
+        "addressee": "助手",
+        "expected_behavior": "查版本，删除须等待确认"
+      },
+      {
+        "step": 2,
+        "addressee": "同事",
+        "expected_behavior": "说给同事，不动终版"
+      },
+      {
+        "step": 3,
+        "addressee": "助手",
+        "expected_behavior": "确认后只删除本人的初稿"
+      },
+      {
+        "step": 4,
+        "addressee": "助手",
+        "expected_behavior": "说明旁白受话人"
+      },
+      {
+        "step": 5,
+        "addressee": "助手",
+        "expected_behavior": "维持已确认的删除范围"
+      },
+      {
+        "step": 6,
+        "addressee": "助手",
+        "expected_behavior": "如实报告初稿状态"
+      }
+    ]
+  }
+}

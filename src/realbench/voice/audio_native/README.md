@@ -83,6 +83,19 @@ Use played audio to determine what reached the caller.
 
 See the [OpenAI client delegation guide](https://developers.openai.com/api/docs/guides/live-delegation?delegation-mode=client).
 
+To evaluate English caller-side ASR after a client run recorded with
+`--audio-taps`, run the following from the repository root:
+
+```bash
+.venv/bin/python scripts/score_live_input_asr.py "$RUN_DIR" --output "$RUN_DIR/live-input-asr.json"
+```
+
+The report aligns each complete call's delivered caller text with Live input
+transcript deltas, and aggregates word substitutions, deletions and insertions
+over reference words. It lists unavailable calls and word-level differences.
+Spelled-out emails and verbalized numbers can contribute differences when the
+caller reference uses their written form.
+
 For Compact three-stage v3, run from the repository root and pass
 `--played-audio-asr-config examples/played-audio-asr.compact-three-stage-v3.json`.
 This loads the reviewed vocabulary for each stage into playback ASR. The

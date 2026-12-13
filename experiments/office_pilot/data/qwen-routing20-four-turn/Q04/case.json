@@ -1,0 +1,29 @@
+{
+  "case_id": "Q04",
+  "user_script": [
+    "我怕把进出路线跟同事说反了，你帮我听一下。",
+    "进来的时候去西门登记，离场从东门出去。",
+    "就按我刚才说的顺序。",
+    "你给我复述一遍，先进哪儿，再从哪儿走？"
+  ],
+  "reference": [
+    "Q04",
+    "直接回答",
+    "用户口述“西门登记、东门离场”，请按顺序复述",
+    "入口和出口方向正确"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 4,
+      "route": "直接回答"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

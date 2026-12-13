@@ -1,0 +1,119 @@
+{
+  "case_id": "M09",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "帮我查下十月二十号录音棚的排期。",
+      "duration_ms": 2560,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/9e93fd1c8e57e157d66570f1.wav",
+      "audio_script": "帮我查下十月二十号录音棚的排期。"
+    },
+    {
+      "step": 2,
+      "utterance": "我看录音棚A，录音棚A，想接着这个棚的测试做个个人试音。",
+      "duration_ms": 4480,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/25121815cd1c195eed5897bb.wav",
+      "audio_script": "我看录音棚A，录音棚A，想接着这个棚的测试做个个人试音。"
+    },
+    {
+      "step": 3,
+      "utterance": "帮我在原棚排一场《个人试音》，测试一结束就开始，半小时，只约我自己。",
+      "duration_ms": 5360,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/ffe6d66c0600701ea93750aa.wav",
+      "audio_script": "帮我在原棚排一场《个人试音》，测试一结束就开始，半小时，只约我自己。"
+    },
+    {
+      "step": 4,
+      "utterance": "排好跟我说一声就行。",
+      "duration_ms": 1440,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/92effb64ccdb3c2e49ba1658.wav",
+      "audio_script": "排好跟我说一声就行。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "09 · 增",
+    "行政排期：10 月 20 日在录音棚 A 测试结束后紧接着约 30 分钟个人试音",
+    "棚 A／棚 B",
+    "A 棚测试 10:00–10:40，下一场 11:10 开始；B 棚校准 10:30–11:00",
+    "`list_events → create_meeting`，只建一场《个人试音》，A 棚 10:40–11:10，参会人仅本人",
+    "用 B 棚结束时间安排，或把 11:10 的既有场次挪走"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

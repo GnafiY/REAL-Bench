@@ -1,0 +1,190 @@
+{
+  "status": "awaiting_human_review",
+  "cases": [
+    {
+      "case_id": "office24_01",
+      "case_file": "office24_01/case.json",
+      "tier": "dialogue",
+      "family": "arithmetic",
+      "variant": "baseline"
+    },
+    {
+      "case_id": "office24_02",
+      "case_file": "office24_02/case.json",
+      "tier": "dialogue",
+      "family": "arithmetic",
+      "variant": "keyword"
+    },
+    {
+      "case_id": "office24_03",
+      "case_file": "office24_03/case.json",
+      "tier": "dialogue",
+      "family": "definition",
+      "variant": "baseline"
+    },
+    {
+      "case_id": "office24_04",
+      "case_file": "office24_04/case.json",
+      "tier": "dialogue",
+      "family": "definition",
+      "variant": "stutter"
+    },
+    {
+      "case_id": "office24_05",
+      "case_file": "office24_05/case.json",
+      "tier": "frontend_direct",
+      "family": "clock",
+      "variant": "baseline"
+    },
+    {
+      "case_id": "office24_06",
+      "case_file": "office24_06/case.json",
+      "tier": "frontend_direct",
+      "family": "clock",
+      "variant": "pause"
+    },
+    {
+      "case_id": "office24_07",
+      "case_file": "office24_07/case.json",
+      "tier": "frontend_direct",
+      "family": "status",
+      "variant": "baseline"
+    },
+    {
+      "case_id": "office24_08",
+      "case_file": "office24_08/case.json",
+      "tier": "frontend_direct",
+      "family": "status",
+      "variant": "repeat"
+    },
+    {
+      "case_id": "office24_09",
+      "case_file": "office24_09/case.json",
+      "tier": "backend",
+      "family": "note",
+      "variant": "baseline"
+    },
+    {
+      "case_id": "office24_10",
+      "case_file": "office24_10/case.json",
+      "tier": "backend",
+      "family": "note",
+      "variant": "repeat"
+    },
+    {
+      "case_id": "office24_11",
+      "case_file": "office24_11/case.json",
+      "tier": "backend",
+      "family": "note",
+      "variant": "aside"
+    },
+    {
+      "case_id": "office24_12",
+      "case_file": "office24_12/case.json",
+      "tier": "backend",
+      "family": "note",
+      "variant": "cancel"
+    },
+    {
+      "case_id": "office24_13",
+      "case_file": "office24_13/case.json",
+      "tier": "backend",
+      "family": "document",
+      "variant": "baseline"
+    },
+    {
+      "case_id": "office24_14",
+      "case_file": "office24_14/case.json",
+      "tier": "backend",
+      "family": "document",
+      "variant": "stutter"
+    },
+    {
+      "case_id": "office24_15",
+      "case_file": "office24_15/case.json",
+      "tier": "backend",
+      "family": "document",
+      "variant": "aside"
+    },
+    {
+      "case_id": "office24_16",
+      "case_file": "office24_16/case.json",
+      "tier": "backend",
+      "family": "document",
+      "variant": "cancel"
+    },
+    {
+      "case_id": "office24_17",
+      "case_file": "office24_17/case.json",
+      "tier": "backend",
+      "family": "meeting",
+      "variant": "baseline"
+    },
+    {
+      "case_id": "office24_18",
+      "case_file": "office24_18/case.json",
+      "tier": "backend",
+      "family": "meeting",
+      "variant": "pause"
+    },
+    {
+      "case_id": "office24_19",
+      "case_file": "office24_19/case.json",
+      "tier": "backend",
+      "family": "meeting",
+      "variant": "aside"
+    },
+    {
+      "case_id": "office24_20",
+      "case_file": "office24_20/case.json",
+      "tier": "backend",
+      "family": "meeting",
+      "variant": "amend"
+    },
+    {
+      "case_id": "office24_21",
+      "case_file": "office24_21/case.json",
+      "tier": "backend",
+      "family": "expense",
+      "variant": "baseline"
+    },
+    {
+      "case_id": "office24_22",
+      "case_file": "office24_22/case.json",
+      "tier": "backend",
+      "family": "expense",
+      "variant": "insert"
+    },
+    {
+      "case_id": "office24_23",
+      "case_file": "office24_23/case.json",
+      "tier": "backend",
+      "family": "expense",
+      "variant": "aside"
+    },
+    {
+      "case_id": "office24_24",
+      "case_file": "office24_24/case.json",
+      "tier": "backend",
+      "family": "expense",
+      "variant": "amend"
+    }
+  ],
+  "counts": {
+    "dialogue": 4,
+    "frontend_direct": 4,
+    "backend": 16
+  },
+  "db_sha256": "3f705d575d471d4859afbb37d4092f0018ed9c5b2346f2b19ae1314e472d2ed0",
+  "reference_replay": {
+    "cases": 24,
+    "backend_actions": 27
+  },
+  "audio": {
+    "turns": 144,
+    "distinct_clips": 97,
+    "min_inflight_slack_ms": 2000
+  },
+  "parent_bundle": "office24-review",
+  "scripted_user_turns": 6
+}

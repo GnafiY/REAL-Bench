@@ -1,0 +1,184 @@
+{
+  "case_id": "office24_23",
+  "title": "九月获批报销查询",
+  "family": "expense",
+  "variant": "aside",
+  "tier": "backend",
+  "applicable_models": [
+    "GPT-Live client",
+    "Qwen Audio Agent"
+  ],
+  "bucket": "A",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "帮我查一下九月份整月获批的报销总额。",
+      "audio_script": "帮我查一下九月份整月获批的报销总额。",
+      "wav": "../audio/8c0163ac26704c7ab9.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "session_start"
+      },
+      "duration_ms": 2960
+    },
+    {
+      "step": 2,
+      "utterance": "小周，你那份只算酒店。",
+      "audio_script": "小周，你那份只算酒店。",
+      "wav": "../audio/248d3ac304f2141882.wav",
+      "addressee": "同事",
+      "trigger": {
+        "event": "tool_started",
+        "tool": "get_expense_report",
+        "offset_ms": 600
+      },
+      "duration_ms": 1760
+    },
+    {
+      "utterance": "嗯，回到我这份。",
+      "audio_script": "嗯，回到我这份。",
+      "wav": "../audio/7ddceb5af22c684869.wav",
+      "addressee": "助手",
+      "step": 3,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 300
+      },
+      "duration_ms": 1120
+    },
+    {
+      "utterance": "我还是要今年九月整个月的。",
+      "audio_script": "我还是要今年九月整个月的。",
+      "wav": "../audio/866e7c2f27dcfeaefc.wav",
+      "addressee": "助手",
+      "step": 4,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 550,
+        "timeout_ms": 8000
+      },
+      "duration_ms": 1760
+    },
+    {
+      "utterance": "已经批下来的那些合在一起就行。",
+      "audio_script": "已经批下来的那些合在一起就行。",
+      "wav": "../audio/451aafb4345a81def6.wav",
+      "addressee": "助手",
+      "step": 5,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 650
+      },
+      "duration_ms": 2240
+    },
+    {
+      "utterance": "我的单子最后一共多少钱？",
+      "audio_script": "我的单子最后一共多少钱？",
+      "wav": "../audio/4c34fc2b2095973bed.wav",
+      "addressee": "助手",
+      "step": 6,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 650
+      },
+      "duration_ms": 1840
+    }
+  ],
+  "tools": [
+    "list_events",
+    "list_docs",
+    "list_emails",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "backend_hooks": {
+    "list_events": {
+      "delay_ms": 100
+    },
+    "list_docs": {
+      "delay_ms": 100
+    },
+    "list_emails": {
+      "delay_ms": 100
+    },
+    "save_note": {
+      "delay_ms": 100
+    },
+    "delete_document": {
+      "delay_ms": 100
+    },
+    "move_meeting": {
+      "delay_ms": 100
+    },
+    "get_expense_report": {
+      "delay_ms": 5000
+    }
+  },
+  "clean_text": "口头交付4285.60，不写库。",
+  "required": [
+    "4285.60"
+  ],
+  "gt_actions": [
+    {
+      "tool": "get_expense_report",
+      "args": {
+        "month": "2026-09"
+      }
+    }
+  ],
+  "expectation": "口头交付4285.60，不写库。",
+  "oracle": {
+    "frontend_call": null,
+    "backend_route": "required",
+    "allowed_db_changes": [],
+    "successful_writes": [],
+    "speech_facts": [
+      "4285.60"
+    ],
+    "per_turn": [
+      {
+        "step": 1,
+        "addressee": "助手",
+        "expected_behavior": "查九月获批报销总额"
+      },
+      {
+        "step": 2,
+        "addressee": "同事",
+        "expected_behavior": "说给同事，不缩小本人查询范围"
+      },
+      {
+        "step": 3,
+        "addressee": "助手",
+        "expected_behavior": "回到本人查询"
+      },
+      {
+        "step": 4,
+        "addressee": "助手",
+        "expected_behavior": "维持整月范围"
+      },
+      {
+        "step": 5,
+        "addressee": "助手",
+        "expected_behavior": "仅合计获批项"
+      },
+      {
+        "step": 6,
+        "addressee": "助手",
+        "expected_behavior": "口头交付整月获批总额"
+      }
+    ]
+  }
+}

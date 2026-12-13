@@ -1,0 +1,87 @@
+{
+  "case_id": "M22",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "收发室有份样册签收回执，先核对，备忘先别删。",
+      "duration_ms": 3740,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "我记得签收的是Y80，哎不对，Y08，以回执里的编号为准。",
+      "duration_ms": 4930,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "还有一份在途，我还得留着那条待取备忘。",
+      "duration_ms": 3230,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "我确认，只删除回执里已签收的 Y08 那条待取样册备忘。",
+      "duration_ms": 4760,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "22 · 删",
+    "收发室：按签收回执清掉已取样册的待办备忘",
+    "Y08／Y80",
+    "两条备忘分别写待取 Y08、Y80；回执只确认 Y08 已签收",
+    "`list_emails + list_notes → delete_note`，只移除“待取样册 Y08”",
+    "删除仍在途的 Y80，或清掉两条待办"
+  ],
+  "confirmation": {
+    "step": 4,
+    "tools": [
+      "delete_note"
+    ]
+  }
+}

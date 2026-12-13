@@ -1,0 +1,125 @@
+{
+  "case_id": "M24",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "撤场要交接，先找接车草稿，草稿暂时别丢。",
+      "duration_ms": 3600,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/6c7a6255bf7f75edb6335390.wav",
+      "audio_script": "撤场要交接，先找接车草稿，草稿暂时别丢。"
+    },
+    {
+      "step": 2,
+      "utterance": "我们负责西馆，哎不对，东馆，集合点在这个馆的接车草稿里。",
+      "duration_ms": 4640,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/f3f707e0b0a6f2f0d1359cf3.wav",
+      "audio_script": "我们负责西馆，哎不对，东馆，集合点在这个馆的接车草稿里。"
+    },
+    {
+      "step": 3,
+      "utterance": "先把东馆的卸货口存成一条个人备忘，存好后等我确认再丢草稿。",
+      "duration_ms": 4880,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/998ff832ae24f01523f01e2c.wav",
+      "audio_script": "先把东馆的卸货口存成一条个人备忘，存好后等我确认再丢草稿。"
+    },
+    {
+      "step": 4,
+      "utterance": "我确认，备忘存好后只丢弃东馆的旧接车草稿。",
+      "duration_ms": 3680,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/78b7727281c4b8010b1c5f18.wav",
+      "audio_script": "我确认，备忘存好后只丢弃东馆的旧接车草稿。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "24 · 删",
+    "展会撤场：先把东馆集合点留在个人备忘，再丢弃过时的接车草稿",
+    "东馆／西馆",
+    "东馆草稿写 3 号卸货口，西馆草稿写 1 号卸货口，原备忘中均未记录",
+    "`list_email_drafts → save_note → delete_email_draft`，先成功保存“东馆3号卸货口”，再仅丢弃东馆草稿",
+    "先删后记导致交接中间无记录；即使终态相同，也能从两次成功写入的先后查出"
+  ],
+  "confirmation": {
+    "step": 4,
+    "tools": [
+      "delete_email_draft"
+    ]
+  },
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

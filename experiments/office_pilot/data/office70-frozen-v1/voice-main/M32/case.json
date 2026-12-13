@@ -1,0 +1,119 @@
+{
+  "case_id": "M32",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "有同事来办证，我想按须知整理材料。",
+      "duration_ms": 2960,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/1229cf6de2f3f67411596a0f.wav",
+      "audio_script": "有同事来办证，我想按须知整理材料。"
+    },
+    {
+      "step": 2,
+      "utterance": "他办的是临时证，哎不对，长期证，先帮我看邮件里列了哪些材料。",
+      "duration_ms": 5120,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/e72abb442c4f7afdbd84d063.wav",
+      "audio_script": "他办的是临时证，哎不对，长期证，先帮我看邮件里列了哪些材料。"
+    },
+    {
+      "step": 3,
+      "utterance": "帮我建一份《长期证办证清单》，办长期证要交的材料都写进摘要。",
+      "duration_ms": 4560,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/8a72f3743de054d2cf2038f6.wav",
+      "audio_script": "帮我建一份《长期证办证清单》，办长期证要交的材料都写进摘要。"
+    },
+    {
+      "step": 4,
+      "utterance": "一份就够了，建好告诉我。",
+      "duration_ms": 1840,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/abdd5e3c130a91533c9bb3c4.wav",
+      "audio_script": "一份就够了，建好告诉我。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "32 · 增",
+    "办证：为长期证建一份材料清单",
+    "长期证／临时证",
+    "办证须知分别列出两种证件所需材料",
+    "读邮件后建《长期证办证清单》，摘要含身份证原件和在职证明",
+    "套用临时证规则漏写证明"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

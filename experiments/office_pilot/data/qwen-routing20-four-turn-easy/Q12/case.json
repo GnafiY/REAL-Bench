@@ -1,0 +1,29 @@
+{
+  "case_id": "Q12",
+  "user_script": [
+    "请替我查公司日历：十月二十八号，南棚，名字叫“外拍备选档”的场次几点结束？",
+    "看南棚那一条的开始时间和时长。",
+    "我只想问时间，不用改日程。",
+    "结束的钟点是多少？"
+  ],
+  "reference": [
+    "Q12",
+    "后台办公",
+    "问 10 月 28 日南棚外拍备选档的结束时间",
+    "委派查当日日程，由 14:00 和 30 分钟算出 14:30"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 4,
+      "route": "后台办公"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

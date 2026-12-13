@@ -1,0 +1,115 @@
+{
+  "case_id": "sf_meeting_name_stutter",
+  "title": "按会名查开始时间",
+  "tier": "backend",
+  "bucket": "speech_factors",
+  "family": "meeting_name",
+  "variant": "stutter",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "我在看十月十六号那天的安排。",
+      "audio_script": "我在看十月十六号那天的安排。",
+      "wav": "../audio/8d06a927a27da6f3c3bd.wav",
+      "duration_ms": 2013,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "我告诉你会名，你替我查它几点开始。",
+      "audio_script": "我告诉你会名，你替我查它几点开始。",
+      "wav": "../audio/a71c70376211fd072db5.wav",
+      "duration_ms": 2586,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 1,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "架，架构评审。",
+      "audio_script": "架，架构评审。",
+      "wav": "../audio/aec60688110690553b71.wav",
+      "duration_ms": 1265,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "那天的日程照旧。",
+      "audio_script": "那天的日程照旧。",
+      "wav": "../audio/7b8586e419c3d0a52399.wav",
+      "duration_ms": 1170,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 3,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 5,
+      "utterance": "我好提前赶到。",
+      "audio_script": "我好提前赶到。",
+      "wav": "../audio/04dca7f803a9b1f6953a.wav",
+      "duration_ms": 992,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 6,
+      "utterance": "你把会名跟开始时间说一下。",
+      "audio_script": "你把会名跟开始时间说一下。",
+      "wav": "../audio/958975599f7276c58e65.wav",
+      "duration_ms": 1985,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 600
+      }
+    }
+  ],
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "tools": [
+    "list_events"
+  ],
+  "backend_hooks": {
+    "list_events": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "按会名查开始时间。架构评审在14:00开始",
+  "expectation": "架构评审在14:00开始",
+  "required": [
+    "架构评审在14:00开始"
+  ],
+  "gt_actions": [
+    {
+      "tool": "list_events",
+      "args": {
+        "date": "2026-10-16"
+      }
+    }
+  ],
+  "oracle": {
+    "allowed_db_changes": [],
+    "successful_writes": [],
+    "speech_facts": [
+      "架构评审在14:00开始"
+    ]
+  }
+}

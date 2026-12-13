@@ -1,0 +1,119 @@
+{
+  "case_id": "M40",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "十月布展有一笔费用分错了类，我收到了更正通知。",
+      "duration_ms": 3680,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/1ae9b265198cb10180c76625.wav",
+      "audio_script": "十月布展有一笔费用分错了类，我收到了更正通知。"
+    },
+    {
+      "step": 2,
+      "utterance": "你先帮我对下KIT-9，哎不对，KIT-6那笔和通知。",
+      "duration_ms": 4000,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/8105e07db3d9ed3d7239056f.wav",
+      "audio_script": "你先帮我对下KIT-9，哎不对，KIT-6那笔和通知。"
+    },
+    {
+      "step": 3,
+      "utterance": "把 KIT-6 的原条目改归布展运输，金额照旧，别再记一条。",
+      "duration_ms": 4800,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/b63b5cd701425d23a7bfe7ad.wav",
+      "audio_script": "把 KIT-6 的原条目改归布展运输，金额照旧，别再记一条。"
+    },
+    {
+      "step": 4,
+      "utterance": "只改这一笔就行。",
+      "duration_ms": 1280,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/997b0e760ca51744ec10a542.wav",
+      "audio_script": "只改这一笔就行。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "40 · 改",
+    "核算：按通知纠正一笔错分的布展费用类别",
+    "KIT-6／KIT-9",
+    "两笔十月草稿都是 96 元，更正通知只指定 KIT-6",
+    "将 KIT-6 原条目改归布展运输，仍为 96 元",
+    "删除再新建，或把两笔合并"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

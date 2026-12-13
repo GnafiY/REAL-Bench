@@ -117,10 +117,17 @@ def score_caller(directory):
 
 def report(live, output, ids):
     """Pool edit counts and reference units over scored calls (corpus micro-average)."""
+    return report_directories({name: live / name for name in ids}, output)
+
+
+def report_directories(directories, output):
+    """Pool calls selected from one or more attempt directories."""
     calls = {}
-    for name in ids:
+    for name, directory in directories.items():
         try:
-            calls[name] = score_caller(live / name)
+            if directory is None:
+                raise ValueError("invalid_or_missing_evidence")
+            calls[name] = score_caller(directory)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             calls[name] = {"unavailable": str(exc)}
     result = {

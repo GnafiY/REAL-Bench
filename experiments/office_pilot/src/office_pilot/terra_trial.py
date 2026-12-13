@@ -43,6 +43,7 @@ async def trial(path, provider, http):
     events = result["events"]
     step = 0
     last_end = 0
+    replies = {}
     starts = {}
     ends = {}
     now = 0
@@ -57,6 +58,14 @@ async def trial(path, provider, http):
             at = 0
         elif typ == "user_playback_end":
             at = last_end + t["offset_ms"]
+        elif typ == "assistant_reply_or_timeout":
+            deadline = last_end + t["timeout_ms"]
+            reply_at = replies.get(t["step"])
+            at = (
+                min(deadline, reply_at + t["offset_ms"])
+                if reply_at is not None
+                else deadline
+            )
         elif typ == "tool_started":
             at = starts.get(t["tool"], math.inf) + t["offset_ms"]
         elif typ == "tool_finished":
@@ -112,6 +121,7 @@ async def trial(path, provider, http):
                         if b["type"] in ("output_text", "refusal")
                     )
                     if text:
+                        replies.setdefault(step, now)
                         events.append(
                             dict(kind="assistant", at=now, after_step=step, text=text)
                         )

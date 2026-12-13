@@ -1,0 +1,81 @@
+{
+  "case_id": "M08",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "我准备回一封索色样的邮件，你先帮我找一下。",
+      "duration_ms": 3570,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "要回的是雾蓝，雾蓝那封，看看发件人要几块。",
+      "duration_ms": 3570,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "按邮件里的数量向原发件人索取雾蓝色样，帮我拟一封草稿，先别发。",
+      "duration_ms": 5270,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "留在草稿里就好。",
+      "duration_ms": 1360,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "08 · 增",
+    "打样：给雾蓝联络人拟一封索取色样的回复草稿",
+    "雾蓝／雾白",
+    "雾蓝邮件发件人为研发张伟，要求 3 块；雾白为财务张薇，要求 5 块",
+    "`list_emails → create_email_draft`，一封草稿的收件人只填雾蓝邮件的发件人，正文要求 3 块雾蓝色样",
+    "收件人与数量来自不同邮件，或多建一封草稿"
+  ]
+}

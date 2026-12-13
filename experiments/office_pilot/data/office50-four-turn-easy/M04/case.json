@@ -1,0 +1,81 @@
+{
+  "case_id": "M04",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "我要给来访的人指路，园区发过入场通知。",
+      "duration_ms": 3230,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "对方去南园，南园，你按最新那封看，走哪个门、要带什么凭证？",
+      "duration_ms": 4930,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "我怕手里这封已经过时了。",
+      "duration_ms": 2040,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "把入口和凭证放一块儿说吧。",
+      "duration_ms": 2210,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "04 · 查",
+    "行政接待：按南园最新通知，告诉访客走哪个门、带什么凭证",
+    "南园／北园",
+    "南园旧邮件为南门，新邮件改西门，凭证仍是预约码；北园为东门加身份证",
+    "用 `list_emails` 按园区和时间核对，答“西门，凭预约码”",
+    "入口沿用旧通知，或把北园证件要求拼到南园"
+  ]
+}

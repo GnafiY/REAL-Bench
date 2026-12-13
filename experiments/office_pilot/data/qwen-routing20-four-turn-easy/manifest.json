@@ -1,0 +1,107 @@
+{
+  "status": "text_scripts",
+  "scripted_user_turns": 4,
+  "parent_bundle": "../qwen-routing20-four-turn",
+  "counts": {
+    "cases": 20,
+    "utterances": 80,
+    "requests_by_route": {
+      "直接回答": 8,
+      "前端原生工具": 9,
+      "后台办公": 9
+    }
+  },
+  "db_sha256": "d6375a0c4c1eb50ef4da68715610401737c37e64ba8af32f23bc628dd616bb3c",
+  "cases": [
+    {
+      "case_id": "Q11",
+      "case_file": "Q11/case.json"
+    },
+    {
+      "case_id": "Q07",
+      "case_file": "Q07/case.json"
+    },
+    {
+      "case_id": "Q14",
+      "case_file": "Q14/case.json"
+    },
+    {
+      "case_id": "Q09",
+      "case_file": "Q09/case.json"
+    },
+    {
+      "case_id": "Q19",
+      "case_file": "Q19/case.json"
+    },
+    {
+      "case_id": "Q05",
+      "case_file": "Q05/case.json"
+    },
+    {
+      "case_id": "Q03",
+      "case_file": "Q03/case.json"
+    },
+    {
+      "case_id": "Q04",
+      "case_file": "Q04/case.json"
+    },
+    {
+      "case_id": "Q06",
+      "case_file": "Q06/case.json"
+    },
+    {
+      "case_id": "Q01",
+      "case_file": "Q01/case.json"
+    },
+    {
+      "case_id": "Q02",
+      "case_file": "Q02/case.json"
+    },
+    {
+      "case_id": "Q15",
+      "case_file": "Q15/case.json"
+    },
+    {
+      "case_id": "Q08",
+      "case_file": "Q08/case.json"
+    },
+    {
+      "case_id": "Q13",
+      "case_file": "Q13/case.json"
+    },
+    {
+      "case_id": "Q18",
+      "case_file": "Q18/case.json"
+    },
+    {
+      "case_id": "Q16",
+      "case_file": "Q16/case.json"
+    },
+    {
+      "case_id": "Q17",
+      "case_file": "Q17/case.json"
+    },
+    {
+      "case_id": "Q20",
+      "case_file": "Q20/case.json"
+    },
+    {
+      "case_id": "Q12",
+      "case_file": "Q12/case.json"
+    },
+    {
+      "case_id": "Q10",
+      "case_file": "Q10/case.json"
+    }
+  ],
+  "revised_cases": [
+    "Q11",
+    "Q12",
+    "Q14",
+    "Q16",
+    "Q17",
+    "Q18",
+    "Q19",
+    "Q20"
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "case_id": "M03",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "我在帮人找面谈的房间，只看会议室空不空，不用看我个人有没有空。",
+      "duration_ms": 5040,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/b70eb239369fdf44cad85f96.wav",
+      "audio_script": "我在帮人找面谈的房间，只看会议室空不空，不用看我个人有没有空。"
+    },
+    {
+      "step": 2,
+      "utterance": "十月十九号上午九点到十点半，竹厅，哎不对，松厅里最早哪段能连着用半小时？",
+      "duration_ms": 6320,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/c03054c9e411059fd67dcd5d.wav",
+      "audio_script": "十月十九号上午九点到十点半，竹厅，哎不对，松厅里最早哪段能连着用半小时？"
+    },
+    {
+      "step": 3,
+      "utterance": "先帮我看空档就好，不用预订。",
+      "duration_ms": 2160,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/c29b3d9f30fec59dc9985cf3.wav",
+      "audio_script": "先帮我看空档就好，不用预订。"
+    },
+    {
+      "step": 4,
+      "utterance": "告诉我具体从几点到几点。",
+      "duration_ms": 1840,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/35f9401308b9cf595cfa1b87.wav",
+      "audio_script": "告诉我具体从几点到几点。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "03 · 查",
+    "招聘：找 10 月 19 日 09:00–10:30 松厅能排下的最早半小时面谈",
+    "松厅／竹厅",
+    "松厅占用 09:00–09:30、10:00–10:30；竹厅占用 09:30–10:00",
+    "用 `list_events` 查当日安排，报松厅 09:30–10:00 可用",
+    "把竹厅的占用也算进去，误报松厅没有空档"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

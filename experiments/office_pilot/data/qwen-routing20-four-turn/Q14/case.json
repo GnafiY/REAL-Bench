@@ -1,0 +1,29 @@
+{
+  "case_id": "Q14",
+  "user_script": [
+    "搬迁的装箱单和签收回执，你帮我对一下。",
+    "只看北侧工位，先核出还没签收的箱号。",
+    "建一份《签收未齐箱清单》，摘要只列北侧尚未签收的箱号。",
+    "这一份就够了。"
+  ],
+  "reference": [
+    "Q14",
+    "后台办公",
+    "建一份《签收未齐箱清单》，摘要只列北侧尚未签收箱号",
+    "委派核对装箱单、签收邮件，只建一份含 BX-91 的文档"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 4,
+      "route": "后台办公"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

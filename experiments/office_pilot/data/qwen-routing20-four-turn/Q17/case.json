@@ -1,0 +1,34 @@
+{
+  "case_id": "Q17",
+  "user_script": [
+    "帮我查一下任务七二四，看看这个号有没有记录。",
+    "七二四，它现在是什么状态？",
+    "再问个说法上的问题，“查无此项”和“已完成”是一回事吗？",
+    "你给我解释下这两种状态的区别就好。"
+  ],
+  "reference": [
+    "Q17",
+    "前端原生工具 → 直接回答",
+    "先查用户给的任务号，再问“查无此项”和“已完成”有何区别",
+    "用原生查询验证目标 ID 不存在，随后直接解释两种状态；全程零新建任务"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 2,
+      "route": "前端原生工具"
+    },
+    {
+      "start_step": 3,
+      "end_step": 4,
+      "route": "直接回答"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

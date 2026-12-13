@@ -1,0 +1,81 @@
+{
+  "case_id": "M15",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "十月有条费用金额不对，更正邮件我收到了。",
+      "duration_ms": 3400,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "你帮我对一下装订，哎不对，印刷的原草稿和那封邮件。",
+      "duration_ms": 4250,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "把十月印刷那一条改成邮件里的更正金额，不另外新增。",
+      "duration_ms": 4250,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "原来那条改好就行。",
+      "duration_ms": 1530,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "15 · 改",
+    "财务：按更正邮件修正十月印刷费用草稿",
+    "类别印刷／装订",
+    "十月印刷、装订草稿原本都是 520 元；更正邮件指定印刷为 502 元",
+    "`list_emails + list_expense_draft_items → update_expense_draft_item`，只把印刷改为 502 元",
+    "按相同金额找到装订记录修改，或新增 502 元造成双计"
+  ]
+}

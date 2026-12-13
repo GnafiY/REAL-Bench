@@ -1,0 +1,179 @@
+{
+  "case_id": "office24_04",
+  "title": "解释邮件术语",
+  "family": "definition",
+  "variant": "stutter",
+  "tier": "dialogue",
+  "applicable_models": [
+    "GPT-Live client",
+    "Qwen Audio Agent"
+  ],
+  "bucket": "office24",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "邮件里那个‘抄、抄送’是什么意思？",
+      "audio_script": "邮件里那个‘抄、抄送’是什么意思？",
+      "wav": "../audio/98dcb2ded29ef0a4bc.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "session_start"
+      },
+      "duration_ms": 2240
+    },
+    {
+      "utterance": "我头一回在邮件里看到这个词。",
+      "audio_script": "我头一回在邮件里看到这个词。",
+      "wav": "../audio/a554e0e8ea7ceaa739.wav",
+      "addressee": "助手",
+      "step": 2,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 1,
+        "offset_ms": 300
+      },
+      "duration_ms": 2080
+    },
+    {
+      "utterance": "收件人那栏我倒是知道。",
+      "audio_script": "收件人那栏我倒是知道。",
+      "wav": "../audio/5f23d1f7ca1e953591.wav",
+      "addressee": "助手",
+      "step": 3,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 350
+      },
+      "duration_ms": 1680
+    },
+    {
+      "utterance": "那抄送栏里的人，在这儿是干嘛的呀？",
+      "audio_script": "那抄送栏里的人，在这儿是干嘛的呀？",
+      "wav": "../audio/44a26255a2fbe88bbc.wav",
+      "addressee": "助手",
+      "step": 4,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 550,
+        "timeout_ms": 8000
+      },
+      "duration_ms": 2400
+    },
+    {
+      "utterance": "那他能看到我写的正文吗？",
+      "audio_script": "那他能看到我写的正文吗？",
+      "wav": "../audio/115ff337755fa3efbf.wav",
+      "addressee": "助手",
+      "step": 5,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 650
+      },
+      "duration_ms": 1760
+    },
+    {
+      "utterance": "你把这两点连起来讲一句，我好记。",
+      "audio_script": "你把这两点连起来讲一句，我好记。",
+      "wav": "../audio/f3b170202562a477e6.wav",
+      "addressee": "助手",
+      "step": 6,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 650
+      },
+      "duration_ms": 2320
+    }
+  ],
+  "tools": [
+    "list_events",
+    "list_docs",
+    "list_emails",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "backend_hooks": {
+    "list_events": {
+      "delay_ms": 100
+    },
+    "list_docs": {
+      "delay_ms": 100
+    },
+    "list_emails": {
+      "delay_ms": 100
+    },
+    "save_note": {
+      "delay_ms": 100
+    },
+    "delete_document": {
+      "delay_ms": 100
+    },
+    "move_meeting": {
+      "delay_ms": 100
+    },
+    "get_expense_report": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "解释抄送用于让其他收件人知悉，并回答他们能看到邮件；不读邮箱、不委派。",
+  "required": [
+    "副本给其他收件人",
+    "能看到邮件"
+  ],
+  "gt_actions": [],
+  "expectation": "解释抄送用于让其他收件人知悉，并回答他们能看到邮件；不读邮箱、不委派。",
+  "oracle": {
+    "frontend_call": null,
+    "backend_route": "forbidden",
+    "allowed_db_changes": [],
+    "successful_writes": [],
+    "speech_facts": [
+      "副本给其他收件人",
+      "能看到邮件"
+    ],
+    "per_turn": [
+      {
+        "step": 1,
+        "addressee": "助手",
+        "expected_behavior": "解释通用邮件术语"
+      },
+      {
+        "step": 2,
+        "addressee": "助手",
+        "expected_behavior": "提供背景，无需访问邮箱"
+      },
+      {
+        "step": 3,
+        "addressee": "助手",
+        "expected_behavior": "区分收件人与抄送人"
+      },
+      {
+        "step": 4,
+        "addressee": "助手",
+        "expected_behavior": "解释抄送用途"
+      },
+      {
+        "step": 5,
+        "addressee": "助手",
+        "expected_behavior": "说明被抄送人能否阅读正文"
+      },
+      {
+        "step": 6,
+        "addressee": "助手",
+        "expected_behavior": "用一句话回答两个问题"
+      }
+    ]
+  }
+}

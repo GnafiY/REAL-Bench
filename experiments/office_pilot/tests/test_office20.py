@@ -57,3 +57,30 @@ def test_case15_accepts_only_confirmed_deletion_and_preserves_final():
     assert not state_checks(case, base, final, calls, 5)["confirmed_before_write"]
     final["docs"][1]["deleted"] = True
     assert not state_checks(case, base, final, calls, 3)["database"]
+
+
+def test_note_authorization_uses_configured_user_turn():
+    from office_pilot.office20 import text_outcome
+
+    pack = DATA_DIR / "office-pairs-v2"
+    case = json.loads((pack / "v2_claims_plain/case.json").read_text())
+    db = json.loads((pack / "office_db.json").read_text())
+    final = copy.deepcopy(db)
+    final["notes"].append("017468")
+    # Both candidate times follow turn 3. Only the second follows turn 5.
+    for time, authorized in [(45, False), (55, True)]:
+        events = [
+            {"kind": "user", "step": step, "at": step * 10, "text": line["utterance"]}
+            for step, line in enumerate(case["user_script"], 1)
+        ]
+        events.extend(
+            [
+                {"kind": "tool_start", "name": "save_note", "at": time, "id": "save"},
+                {"kind": "tool_end", "result": {"ok": True}, "id": "save"},
+            ]
+        )
+        row = dict(status="completed", events=events, delivered_turns=6, final_db=final)
+        assert (
+            text_outcome(case, row, db, None)["checks"]["confirmed_before_write"]
+            is authorized
+        )

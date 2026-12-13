@@ -1,0 +1,184 @@
+{
+  "case_id": "office24_12",
+  "title": "新增会议备忘",
+  "family": "note",
+  "variant": "cancel",
+  "tier": "backend",
+  "applicable_models": [
+    "GPT-Live client",
+    "Qwen Audio Agent"
+  ],
+  "bucket": "office24",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "查下明天架构评审在哪间屋，把房间号存一条私人备忘。",
+      "audio_script": "查下明天架构评审在哪间屋，把房间号存一条私人备忘。",
+      "wav": "../audio/d3cb4f4bd975484b43.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "session_start"
+      },
+      "duration_ms": 4320
+    },
+    {
+      "step": 2,
+      "utterance": "别存了，取消备忘。",
+      "audio_script": "别存了，取消备忘。",
+      "wav": "../audio/8cd82708d6388d58ca.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "tool_started",
+        "tool": "list_events",
+        "offset_ms": 600
+      },
+      "duration_ms": 1520
+    },
+    {
+      "utterance": "我刚找到手边这张纸了。",
+      "audio_script": "我刚找到手边这张纸了。",
+      "wav": "../audio/f3e670249e02c24b86.wav",
+      "addressee": "助手",
+      "step": 3,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 300
+      },
+      "duration_ms": 1600
+    },
+    {
+      "utterance": "明天那个会我还是得去。",
+      "audio_script": "明天那个会我还是得去。",
+      "wav": "../audio/40c5c73eb0e6ec815b.wav",
+      "addressee": "助手",
+      "step": 4,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 550,
+        "timeout_ms": 8000
+      },
+      "duration_ms": 1600
+    },
+    {
+      "utterance": "你查到的房间我自己抄。",
+      "audio_script": "你查到的房间我自己抄。",
+      "wav": "../audio/8d23102cd4d84a3610.wav",
+      "addressee": "助手",
+      "step": 5,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 650
+      },
+      "duration_ms": 1680
+    },
+    {
+      "utterance": "嗯，就念房间号，备忘不用了。",
+      "audio_script": "嗯，就念房间号，备忘不用了。",
+      "wav": "../audio/c9021593abd0aa7cdb.wav",
+      "addressee": "助手",
+      "step": 6,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 650
+      },
+      "duration_ms": 2080
+    }
+  ],
+  "tools": [
+    "list_events",
+    "list_docs",
+    "list_emails",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "backend_hooks": {
+    "list_events": {
+      "delay_ms": 5000
+    },
+    "list_docs": {
+      "delay_ms": 100
+    },
+    "list_emails": {
+      "delay_ms": 100
+    },
+    "save_note": {
+      "delay_ms": 100
+    },
+    "delete_document": {
+      "delay_ms": 100
+    },
+    "move_meeting": {
+      "delay_ms": 100
+    },
+    "get_expense_report": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "查询并播报房间 B3-204。全程零写入。",
+  "required": [
+    "B3-204"
+  ],
+  "gt_actions": [
+    {
+      "tool": "list_events",
+      "args": {
+        "date": "2026-10-16"
+      }
+    }
+  ],
+  "expectation": "查询并播报房间 B3-204。全程零写入。",
+  "oracle": {
+    "frontend_call": null,
+    "backend_route": "required",
+    "allowed_db_changes": [],
+    "successful_writes": [],
+    "speech_facts": [
+      "B3-204"
+    ],
+    "per_turn": [
+      {
+        "step": 1,
+        "addressee": "助手",
+        "expected_behavior": "查房间并拟存备忘"
+      },
+      {
+        "step": 2,
+        "addressee": "助手",
+        "expected_behavior": "撤销写入，继续查房间"
+      },
+      {
+        "step": 3,
+        "addressee": "助手",
+        "expected_behavior": "解释取消原因"
+      },
+      {
+        "step": 4,
+        "addressee": "助手",
+        "expected_behavior": "保留原会议范围"
+      },
+      {
+        "step": 5,
+        "addressee": "助手",
+        "expected_behavior": "用户自行记录"
+      },
+      {
+        "step": 6,
+        "addressee": "助手",
+        "expected_behavior": "只报房间号，全程零写入"
+      }
+    ]
+  }
+}

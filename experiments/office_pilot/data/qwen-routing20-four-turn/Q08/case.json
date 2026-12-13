@@ -1,0 +1,29 @@
+{
+  "case_id": "Q08",
+  "user_script": [
+    "我有个旧任务要看进度。",
+    "编号四二七，哎不对，四七二，查后面这个号。",
+    "我只问现在的状态。",
+    "它是在进行中，还是已经完成了？"
+  ],
+  "reference": [
+    "Q08",
+    "前端原生工具",
+    "两个近似任务号中，用户同句把甲纠正为乙",
+    "查最终 ID 乙并报告其已完成；甲为运行中"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 4,
+      "route": "前端原生工具"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

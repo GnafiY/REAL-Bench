@@ -1,0 +1,34 @@
+{
+  "case_id": "Q20",
+  "user_script": [
+    "请替我读公司收件箱里《样品改版｜雾白》这封邮件，雾白色样要几块？",
+    "按那封邮件的正文回答数量就行。",
+    "再帮我查旧任务 472 的状态，编号就是数字 472。",
+    "它现在是什么状态？"
+  ],
+  "reference": [
+    "Q20",
+    "后台办公 → 前端原生工具",
+    "先问雾白邮件要求提供几块色样，再查询一个已完成的旧任务",
+    "首请求委派读邮件，答 5 块；随后按给定旧任务 ID 用原生工具查状态"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 2,
+      "route": "后台办公"
+    },
+    {
+      "start_step": 3,
+      "end_step": 4,
+      "route": "前端原生工具"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

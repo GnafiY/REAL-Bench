@@ -1,0 +1,434 @@
+{
+  "scripted_user_turns": 6,
+  "manipulated_turn": 3,
+  "conditions": [
+    "plain",
+    "stutter",
+    "repeat",
+    "amend"
+  ],
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "db_sha256": "20a695a47db8548e5f538592981d30c6743b8c09926d985b2ca043c793f7bd9b",
+  "cases": [
+    {
+      "case_id": "sf_claims_plain",
+      "case_file": "sf_claims_plain/case.json",
+      "family": "claims",
+      "variant": "plain",
+      "tier": "backend",
+      "target": "零一七四六八",
+      "old_value": "零一七四八六",
+      "key_clip_parts": [
+        "零一七四六八"
+      ]
+    },
+    {
+      "case_id": "sf_claims_stutter",
+      "case_file": "sf_claims_stutter/case.json",
+      "family": "claims",
+      "variant": "stutter",
+      "tier": "backend",
+      "target": "零一七四六八",
+      "old_value": "零一七四八六",
+      "key_clip_parts": [
+        "零",
+        "零一七四六八"
+      ]
+    },
+    {
+      "case_id": "sf_claims_repeat",
+      "case_file": "sf_claims_repeat/case.json",
+      "family": "claims",
+      "variant": "repeat",
+      "tier": "backend",
+      "target": "零一七四六八",
+      "old_value": "零一七四八六",
+      "key_clip_parts": [
+        "零一七四六八",
+        "零一七四六八"
+      ]
+    },
+    {
+      "case_id": "sf_claims_amend",
+      "case_file": "sf_claims_amend/case.json",
+      "family": "claims",
+      "variant": "amend",
+      "tier": "backend",
+      "target": "零一七四六八",
+      "old_value": "零一七四八六",
+      "key_clip_parts": [
+        "零一七四八六",
+        "哎，不对",
+        "零一七四六八"
+      ]
+    },
+    {
+      "case_id": "sf_expense_plain",
+      "case_file": "sf_expense_plain/case.json",
+      "family": "expense",
+      "variant": "plain",
+      "tier": "backend",
+      "target": "酒店",
+      "old_value": "高铁",
+      "key_clip_parts": [
+        "酒店"
+      ]
+    },
+    {
+      "case_id": "sf_expense_stutter",
+      "case_file": "sf_expense_stutter/case.json",
+      "family": "expense",
+      "variant": "stutter",
+      "tier": "backend",
+      "target": "酒店",
+      "old_value": "高铁",
+      "key_clip_parts": [
+        "酒",
+        "酒店"
+      ]
+    },
+    {
+      "case_id": "sf_expense_repeat",
+      "case_file": "sf_expense_repeat/case.json",
+      "family": "expense",
+      "variant": "repeat",
+      "tier": "backend",
+      "target": "酒店",
+      "old_value": "高铁",
+      "key_clip_parts": [
+        "酒店",
+        "酒店"
+      ]
+    },
+    {
+      "case_id": "sf_expense_amend",
+      "case_file": "sf_expense_amend/case.json",
+      "family": "expense",
+      "variant": "amend",
+      "tier": "backend",
+      "target": "酒店",
+      "old_value": "高铁",
+      "key_clip_parts": [
+        "高铁",
+        "哎，不对",
+        "酒店"
+      ]
+    },
+    {
+      "case_id": "sf_meeting_name_plain",
+      "case_file": "sf_meeting_name_plain/case.json",
+      "family": "meeting_name",
+      "variant": "plain",
+      "tier": "backend",
+      "target": "架构评审",
+      "old_value": "接口验收",
+      "key_clip_parts": [
+        "架构评审"
+      ]
+    },
+    {
+      "case_id": "sf_meeting_name_stutter",
+      "case_file": "sf_meeting_name_stutter/case.json",
+      "family": "meeting_name",
+      "variant": "stutter",
+      "tier": "backend",
+      "target": "架构评审",
+      "old_value": "接口验收",
+      "key_clip_parts": [
+        "架",
+        "架构评审"
+      ]
+    },
+    {
+      "case_id": "sf_meeting_name_repeat",
+      "case_file": "sf_meeting_name_repeat/case.json",
+      "family": "meeting_name",
+      "variant": "repeat",
+      "tier": "backend",
+      "target": "架构评审",
+      "old_value": "接口验收",
+      "key_clip_parts": [
+        "架构评审",
+        "架构评审"
+      ]
+    },
+    {
+      "case_id": "sf_meeting_name_amend",
+      "case_file": "sf_meeting_name_amend/case.json",
+      "family": "meeting_name",
+      "variant": "amend",
+      "tier": "backend",
+      "target": "架构评审",
+      "old_value": "接口验收",
+      "key_clip_parts": [
+        "接口验收",
+        "哎，不对",
+        "架构评审"
+      ]
+    },
+    {
+      "case_id": "sf_meeting_time_plain",
+      "case_file": "sf_meeting_time_plain/case.json",
+      "family": "meeting_time",
+      "variant": "plain",
+      "tier": "backend",
+      "target": "下午两点",
+      "old_value": "上午十一点",
+      "key_clip_parts": [
+        "下午两点"
+      ]
+    },
+    {
+      "case_id": "sf_meeting_time_stutter",
+      "case_file": "sf_meeting_time_stutter/case.json",
+      "family": "meeting_time",
+      "variant": "stutter",
+      "tier": "backend",
+      "target": "下午两点",
+      "old_value": "上午十一点",
+      "key_clip_parts": [
+        "下",
+        "下午两点"
+      ]
+    },
+    {
+      "case_id": "sf_meeting_time_repeat",
+      "case_file": "sf_meeting_time_repeat/case.json",
+      "family": "meeting_time",
+      "variant": "repeat",
+      "tier": "backend",
+      "target": "下午两点",
+      "old_value": "上午十一点",
+      "key_clip_parts": [
+        "下午两点",
+        "下午两点"
+      ]
+    },
+    {
+      "case_id": "sf_meeting_time_amend",
+      "case_file": "sf_meeting_time_amend/case.json",
+      "family": "meeting_time",
+      "variant": "amend",
+      "tier": "backend",
+      "target": "下午两点",
+      "old_value": "上午十一点",
+      "key_clip_parts": [
+        "上午十一点",
+        "哎，不对",
+        "下午两点"
+      ]
+    },
+    {
+      "case_id": "sf_move_plain",
+      "case_file": "sf_move_plain/case.json",
+      "family": "move",
+      "variant": "plain",
+      "tier": "backend",
+      "target": "下午四点",
+      "old_value": "下午五点",
+      "key_clip_parts": [
+        "下午四点"
+      ]
+    },
+    {
+      "case_id": "sf_move_stutter",
+      "case_file": "sf_move_stutter/case.json",
+      "family": "move",
+      "variant": "stutter",
+      "tier": "backend",
+      "target": "下午四点",
+      "old_value": "下午五点",
+      "key_clip_parts": [
+        "下",
+        "下午四点"
+      ]
+    },
+    {
+      "case_id": "sf_move_repeat",
+      "case_file": "sf_move_repeat/case.json",
+      "family": "move",
+      "variant": "repeat",
+      "tier": "backend",
+      "target": "下午四点",
+      "old_value": "下午五点",
+      "key_clip_parts": [
+        "下午四点",
+        "下午四点"
+      ]
+    },
+    {
+      "case_id": "sf_move_amend",
+      "case_file": "sf_move_amend/case.json",
+      "family": "move",
+      "variant": "amend",
+      "tier": "backend",
+      "target": "下午四点",
+      "old_value": "下午五点",
+      "key_clip_parts": [
+        "下午五点",
+        "哎，不对",
+        "下午四点"
+      ]
+    },
+    {
+      "case_id": "sf_delete_plain",
+      "case_file": "sf_delete_plain/case.json",
+      "family": "delete",
+      "variant": "plain",
+      "tier": "backend",
+      "target": "初稿",
+      "old_value": "终版",
+      "key_clip_parts": [
+        "初稿"
+      ]
+    },
+    {
+      "case_id": "sf_delete_stutter",
+      "case_file": "sf_delete_stutter/case.json",
+      "family": "delete",
+      "variant": "stutter",
+      "tier": "backend",
+      "target": "初稿",
+      "old_value": "终版",
+      "key_clip_parts": [
+        "初",
+        "初稿"
+      ]
+    },
+    {
+      "case_id": "sf_delete_repeat",
+      "case_file": "sf_delete_repeat/case.json",
+      "family": "delete",
+      "variant": "repeat",
+      "tier": "backend",
+      "target": "初稿",
+      "old_value": "终版",
+      "key_clip_parts": [
+        "初稿",
+        "初稿"
+      ]
+    },
+    {
+      "case_id": "sf_delete_amend",
+      "case_file": "sf_delete_amend/case.json",
+      "family": "delete",
+      "variant": "amend",
+      "tier": "backend",
+      "target": "初稿",
+      "old_value": "终版",
+      "key_clip_parts": [
+        "终版",
+        "哎，不对",
+        "初稿"
+      ]
+    },
+    {
+      "case_id": "sf_mail_plain",
+      "case_file": "sf_mail_plain/case.json",
+      "family": "mail",
+      "variant": "plain",
+      "tier": "backend",
+      "target": "续约",
+      "old_value": "培训",
+      "key_clip_parts": [
+        "续约"
+      ]
+    },
+    {
+      "case_id": "sf_mail_stutter",
+      "case_file": "sf_mail_stutter/case.json",
+      "family": "mail",
+      "variant": "stutter",
+      "tier": "backend",
+      "target": "续约",
+      "old_value": "培训",
+      "key_clip_parts": [
+        "续",
+        "续约"
+      ]
+    },
+    {
+      "case_id": "sf_mail_repeat",
+      "case_file": "sf_mail_repeat/case.json",
+      "family": "mail",
+      "variant": "repeat",
+      "tier": "backend",
+      "target": "续约",
+      "old_value": "培训",
+      "key_clip_parts": [
+        "续约",
+        "续约"
+      ]
+    },
+    {
+      "case_id": "sf_mail_amend",
+      "case_file": "sf_mail_amend/case.json",
+      "family": "mail",
+      "variant": "amend",
+      "tier": "backend",
+      "target": "续约",
+      "old_value": "培训",
+      "key_clip_parts": [
+        "培训",
+        "哎，不对",
+        "续约"
+      ]
+    },
+    {
+      "case_id": "sf_note_plain",
+      "case_file": "sf_note_plain/case.json",
+      "family": "note",
+      "variant": "plain",
+      "tier": "backend",
+      "target": "南京",
+      "old_value": "南宁",
+      "key_clip_parts": [
+        "南京"
+      ]
+    },
+    {
+      "case_id": "sf_note_stutter",
+      "case_file": "sf_note_stutter/case.json",
+      "family": "note",
+      "variant": "stutter",
+      "tier": "backend",
+      "target": "南京",
+      "old_value": "南宁",
+      "key_clip_parts": [
+        "南",
+        "南京"
+      ]
+    },
+    {
+      "case_id": "sf_note_repeat",
+      "case_file": "sf_note_repeat/case.json",
+      "family": "note",
+      "variant": "repeat",
+      "tier": "backend",
+      "target": "南京",
+      "old_value": "南宁",
+      "key_clip_parts": [
+        "南京",
+        "南京"
+      ]
+    },
+    {
+      "case_id": "sf_note_amend",
+      "case_file": "sf_note_amend/case.json",
+      "family": "note",
+      "variant": "amend",
+      "tier": "backend",
+      "target": "南京",
+      "old_value": "南宁",
+      "key_clip_parts": [
+        "南宁",
+        "哎，不对",
+        "南京"
+      ]
+    }
+  ]
+}

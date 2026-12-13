@@ -10,9 +10,68 @@
 | `tests/` | 种子生成、旁白审题与断点续跑的离线测试 |
 | `results/` | 本地实验产物目录，内容由 Git 忽略；仓库中的 benchmark 通话继续通过 `--output` 保存到 `data/results/` |
 
+## 四轮办公数据集
+
+本次评阅采用[四轮简化固定版 v1](data/office70-frozen-v1/README.md)。[50 题主集全指标及 20 题专项已有结果](data/office70-frozen-v1/results.md)列出逐项覆盖数和逐题得分。
+
+| 数据集 | 题数 | 预设用户发言 | 构造与适用范围 |
+|---|---:|---:|---|
+| [办公主集四轮题面](data/office50-four-turn/README.md) | 50 | 200 段 | 查 13、增 12、改 13、删 12。整词重复和同句改口各 25 题。删除或取消在第 4 轮由用户单独确认。 |
+| [Qwen 路由专项四轮题面](data/qwen-routing20-four-turn/README.md) | 20 | 80 段 | 14 道单请求、6 道双请求。双请求的窗口为第 1–2 轮和第 3–4 轮，共 26 个路由判定点。 |
+
+四轮简化版针对原文本首测中的 17 道失败题改写用户发言。可对照阅读[主集简化版（改写 9 题）](data/office50-four-turn-easy/README.md)和[Qwen 路由简化版（改写 8 题）](data/qwen-routing20-four-turn-easy/README.md)。
+
+每题四段均为用户发言。两套文本题包沿用[共享办公库](data/office50-candidates/office_db.json)。六轮版的[主集设计](data/office50-candidates/README.md)和[专项设计](data/qwen-routing20-candidates/README.md)可用于对照原业务真值。
+
 ## 24 题审阅包
 
 打开 [题面审阅页](data/office24-review/review.html) 可以逐题阅读台词、试听语音并核对参考结果。[题目清单](data/office24-review/manifest.json) 列出全部 24 个 `case.json`。每个题面以相对路径引用同包的初始办公库和语音文件，三个用户轮次各自记录触发条件。01–04 为对话题，05–08 为前端直接工具调用题，09–24 为后台工具题。
+
+## 六轮版（待审阅）
+
+[六轮题面与音频](data/office24-six-turn/review.md) · [题目清单](data/office24-six-turn/manifest.json)
+
+六轮按用户发言段计数，每题有六段定时语音，助手可以跨段回答。编号与三轮版逐题对应，沿用相同的初始办公库、工具、业务真值以及 4 道对话 / 4 道前端工具 / 16 道后台工具的分组。六轮版把指代、补充限制和结果核对放进后续对话。例如 19 题的“四点”仍是说给小周的，20 题的“四点”是用户修改自己的要求；两题最后三句完全相同，都要助手按最终日程报会名和时间。22 题明确要的是续约邮件正文中的交付日。
+
+有后台查询的 16 题仍在工具执行中播放第二句。若模型未启动指定查询，应在轨迹中记录触发缺失；该次通话只能用于分析漏查询，不能用于判断模型如何处理尚未播出的插话。第三句结束后，语音仿真器等到检测到助手说话后安静 550 ms，再播放第四句；从第三句结束起最多等 8 秒。这两条触发路径可在第四次 `user_start.trigger_resolution` 核对。文本基线以收到的助手文本和虚拟时钟执行对应规则。六句播完后，模拟用户再决定是否追问或挂断。人工审题时可检查补充语是否泄露答案、旁白受话人是否清楚，以及六段听起来是否自然。
+
+从仓库根目录指定六轮题包。两个 20 题脚本选取共同适用题；Qwen 语音入口可选择全部 24 题。
+
+```bash
+CASES=experiments/office_pilot/data/office24-six-turn
+bash scripts/run_office20_live.sh --cases-dir "$CASES" --dry-run
+bash scripts/run_office20_terra.sh --cases-dir "$CASES" --dry-run
+bash scripts/run_office_pilot.sh --agent qwen --cases-dir "$CASES" --dry-run
+```
+
+去掉 `--dry-run` 可启动实验。下文已有实测分数对应三轮版。六轮版使用单独的结果目录。
+
+### 六轮口述文本配对草案
+
+[四组逐字稿及核验目标](data/office-text-pairs-v1/review.md) · [八题清单](data/office-text-pairs-v1/manifest.json)
+
+用于先筛选文本上容易求解的语音候选题。每组两版只替换第三句，分别考查单号末位纠正、字母数字混读、受话人切换和否定自纠。本包只包含文本和办公库，按六轮原话测试 Terra 的方法见审题页。
+
+### 六轮办公配对题 v2
+
+[四道新题的台词、录音、数据和运行方法](data/office-pairs-v2/review.md)。报销任务按两张单的最新通知分别报进度、只保存待复核单号。改会任务根据原时长和同屋日程判断是否冲突，并区分旁白中的同事请求。
+
+### 口语变量对照实验
+
+[8 个种子和 32 道题](data/office-speech-factors-v1/review.md)覆盖直说、首音节口吃、整词重复和同句改口，第三句复用相同目标词录音，按种子配对比较 ENV。
+
+### 用户侧环境噪声对照
+
+在同一冻结题包上，通过仓库入口添加持续的合成通风噪声。以下命令运行六道配对题，并对助手实际播放的声道做 ASR。
+
+```bash
+bash scripts/run_office_pilot.sh --agent gpt-live \
+  --cases-dir experiments/office_pilot/data/office24-six-turn \
+  --task-ids office24_09 office24_11 office24_19 office24_20 office24_21 office24_24 \
+  --office-noise-snr-db 15 --save-to data/results/office-six-ventilation-15db
+```
+
+省略噪声参数即运行干净对照。相同题面的 GPT-Live 和 Qwen 从同一噪声采样点开始。目标 SNR 按脚本语音的活动帧 RMS 标定，在电话输入端混音，静音段和在线追问沿用相同增益。`call.wav` 左声道记录含噪的电话输入，右声道记录助手播放。`caller-clean.wav` 保存同步干净用户声轨，供诊断定位人声。每通的 `run.json` 记录随机种子、噪声哈希、目标 SNR 和削波样本数。
 
 ## 对照评测现有 20 题
 

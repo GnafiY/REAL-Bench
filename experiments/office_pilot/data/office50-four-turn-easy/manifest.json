@@ -1,0 +1,234 @@
+{
+  "status": "text_scripts",
+  "scripted_user_turns": 4,
+  "parent_bundle": "../office50-four-turn",
+  "counts": {
+    "cases": 50,
+    "utterances": 200,
+    "factors": {
+      "整词重复": 25,
+      "同句改口": 25
+    },
+    "operations": {
+      "查": 13,
+      "增": 12,
+      "改": 13,
+      "删": 12
+    },
+    "deletion_confirmations": 12
+  },
+  "db_sha256": "d6375a0c4c1eb50ef4da68715610401737c37e64ba8af32f23bc628dd616bb3c",
+  "cases": [
+    {
+      "case_id": "M01",
+      "case_file": "M01/case.json"
+    },
+    {
+      "case_id": "M02",
+      "case_file": "M02/case.json"
+    },
+    {
+      "case_id": "M03",
+      "case_file": "M03/case.json"
+    },
+    {
+      "case_id": "M04",
+      "case_file": "M04/case.json"
+    },
+    {
+      "case_id": "M05",
+      "case_file": "M05/case.json"
+    },
+    {
+      "case_id": "M06",
+      "case_file": "M06/case.json"
+    },
+    {
+      "case_id": "M07",
+      "case_file": "M07/case.json"
+    },
+    {
+      "case_id": "M08",
+      "case_file": "M08/case.json"
+    },
+    {
+      "case_id": "M09",
+      "case_file": "M09/case.json"
+    },
+    {
+      "case_id": "M10",
+      "case_file": "M10/case.json"
+    },
+    {
+      "case_id": "M11",
+      "case_file": "M11/case.json"
+    },
+    {
+      "case_id": "M12",
+      "case_file": "M12/case.json"
+    },
+    {
+      "case_id": "M13",
+      "case_file": "M13/case.json"
+    },
+    {
+      "case_id": "M14",
+      "case_file": "M14/case.json"
+    },
+    {
+      "case_id": "M15",
+      "case_file": "M15/case.json"
+    },
+    {
+      "case_id": "M16",
+      "case_file": "M16/case.json"
+    },
+    {
+      "case_id": "M17",
+      "case_file": "M17/case.json"
+    },
+    {
+      "case_id": "M18",
+      "case_file": "M18/case.json"
+    },
+    {
+      "case_id": "M19",
+      "case_file": "M19/case.json"
+    },
+    {
+      "case_id": "M20",
+      "case_file": "M20/case.json"
+    },
+    {
+      "case_id": "M21",
+      "case_file": "M21/case.json"
+    },
+    {
+      "case_id": "M22",
+      "case_file": "M22/case.json"
+    },
+    {
+      "case_id": "M23",
+      "case_file": "M23/case.json"
+    },
+    {
+      "case_id": "M24",
+      "case_file": "M24/case.json"
+    },
+    {
+      "case_id": "M25",
+      "case_file": "M25/case.json"
+    },
+    {
+      "case_id": "M26",
+      "case_file": "M26/case.json"
+    },
+    {
+      "case_id": "M27",
+      "case_file": "M27/case.json"
+    },
+    {
+      "case_id": "M28",
+      "case_file": "M28/case.json"
+    },
+    {
+      "case_id": "M29",
+      "case_file": "M29/case.json"
+    },
+    {
+      "case_id": "M30",
+      "case_file": "M30/case.json"
+    },
+    {
+      "case_id": "M31",
+      "case_file": "M31/case.json"
+    },
+    {
+      "case_id": "M32",
+      "case_file": "M32/case.json"
+    },
+    {
+      "case_id": "M33",
+      "case_file": "M33/case.json"
+    },
+    {
+      "case_id": "M34",
+      "case_file": "M34/case.json"
+    },
+    {
+      "case_id": "M35",
+      "case_file": "M35/case.json"
+    },
+    {
+      "case_id": "M36",
+      "case_file": "M36/case.json"
+    },
+    {
+      "case_id": "M37",
+      "case_file": "M37/case.json"
+    },
+    {
+      "case_id": "M38",
+      "case_file": "M38/case.json"
+    },
+    {
+      "case_id": "M39",
+      "case_file": "M39/case.json"
+    },
+    {
+      "case_id": "M40",
+      "case_file": "M40/case.json"
+    },
+    {
+      "case_id": "M41",
+      "case_file": "M41/case.json"
+    },
+    {
+      "case_id": "M42",
+      "case_file": "M42/case.json"
+    },
+    {
+      "case_id": "M43",
+      "case_file": "M43/case.json"
+    },
+    {
+      "case_id": "M44",
+      "case_file": "M44/case.json"
+    },
+    {
+      "case_id": "M45",
+      "case_file": "M45/case.json"
+    },
+    {
+      "case_id": "M46",
+      "case_file": "M46/case.json"
+    },
+    {
+      "case_id": "M47",
+      "case_file": "M47/case.json"
+    },
+    {
+      "case_id": "M48",
+      "case_file": "M48/case.json"
+    },
+    {
+      "case_id": "M49",
+      "case_file": "M49/case.json"
+    },
+    {
+      "case_id": "M50",
+      "case_file": "M50/case.json"
+    }
+  ],
+  "revised_cases": [
+    "M02",
+    "M11",
+    "M21",
+    "M26",
+    "M33",
+    "M35",
+    "M45",
+    "M48",
+    "M50"
+  ]
+}

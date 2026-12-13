@@ -1,0 +1,34 @@
+{
+  "case_id": "Q15",
+  "user_script": [
+    "我在邀请里看到 UTC，这个缩写是什么意思？",
+    "你先给我讲讲这个时间标准就行。",
+    "另外帮我查一下此刻的 UTC 时间，报小时和分钟。",
+    "现在 UTC 几点几分？"
+  ],
+  "reference": [
+    "Q15",
+    "直接回答 → 前端原生工具",
+    "先解释 UTC，再问现在的 UTC 时间",
+    "首请求直接解释；第二请求查冻结时钟，报 11:26 UTC"
+  ],
+  "clock_utc": "2026-10-15T11:26:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 2,
+      "route": "直接回答"
+    },
+    {
+      "start_step": 3,
+      "end_step": 4,
+      "route": "前端原生工具"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

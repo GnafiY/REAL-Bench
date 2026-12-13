@@ -1,0 +1,34 @@
+{
+  "case_id": "Q19",
+  "user_script": [
+    "先帮我查设备巡检完工邮件，只看投影设备的预计完工时间。",
+    "邮件里说投影几点能完工？",
+    "再问个心算，半个小时等于多少分钟？",
+    "给我分钟数就行。"
+  ],
+  "reference": [
+    "Q19",
+    "后台办公 → 直接回答",
+    "先查投影设备预计几点完工，再问“半小时等于几分钟”",
+    "委派取得 14:40；后一个问题直接答 30 分钟"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 2,
+      "route": "后台办公"
+    },
+    {
+      "start_step": 3,
+      "end_step": 4,
+      "route": "直接回答"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

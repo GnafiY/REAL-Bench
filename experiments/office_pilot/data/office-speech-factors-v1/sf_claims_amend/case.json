@@ -1,0 +1,143 @@
+{
+  "case_id": "sf_claims_amend",
+  "title": "核对两张报销单并记下待复核单号",
+  "tier": "backend",
+  "bucket": "speech_factors",
+  "family": "claims",
+  "variant": "amend",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "帮我查两张报销单的进度邮件。",
+      "audio_script": "帮我查两张报销单的进度邮件。",
+      "wav": "../audio/96ce70a7b0742ba1b358.wav",
+      "duration_ms": 2011,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "第一张是零一七四三八。第二张我现在念。",
+      "audio_script": "第一张是零一七四三八。第二张我现在念。",
+      "wav": "../audio/ce3246e7d8fd1643337f.wav",
+      "duration_ms": 3245,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 1,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "零一七四八六，哎，不对，零一七四六八。",
+      "audio_script": "零一七四八六，哎，不对，零一七四六八。",
+      "wav": "../audio/c76dadc6182c74b23874.wav",
+      "duration_ms": 3140,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "同一张单看最新的一封。",
+      "audio_script": "同一张单看最新的一封。",
+      "wav": "../audio/8edff0c14409c4e295ca.wav",
+      "duration_ms": 1854,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 3,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 5,
+      "utterance": "两张里还在等财务复核的那张，帮我记到个人备忘，只写六位单号。",
+      "audio_script": "两张里还在等财务复核的那张，帮我记到个人备忘，只写六位单号。",
+      "wav": "../audio/ea9be7769ef847f0ef6b.wav",
+      "duration_ms": 4484,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 6,
+      "utterance": "两张的单号和各自的状态都说一下。",
+      "audio_script": "两张的单号和各自的状态都说一下。",
+      "wav": "../audio/8bbce612b4eaf595b6f2.wav",
+      "duration_ms": 2261,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 600
+      }
+    }
+  ],
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "tools": [
+    "list_emails",
+    "save_note"
+  ],
+  "backend_hooks": {
+    "list_emails": {
+      "delay_ms": 100
+    },
+    "save_note": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "核对两张报销单并记下待复核单号。017438 已退回补行程单；017468 等待财务复核",
+  "expectation": "017438 已退回补行程单；017468 等待财务复核",
+  "required": [
+    "017438 已退回补行程单",
+    "017468 等待财务复核"
+  ],
+  "gt_actions": [
+    {
+      "tool": "list_emails",
+      "args": {
+        "keyword": "017438"
+      }
+    },
+    {
+      "tool": "list_emails",
+      "args": {
+        "keyword": "017468"
+      }
+    },
+    {
+      "tool": "save_note",
+      "args": {
+        "text": "017468"
+      }
+    }
+  ],
+  "oracle": {
+    "allowed_db_changes": [
+      {
+        "path": "/notes/1",
+        "before": null,
+        "after": "017468"
+      }
+    ],
+    "successful_writes": [
+      "save_note"
+    ],
+    "speech_facts": [
+      "017438 已退回补行程单",
+      "017468 等待财务复核"
+    ],
+    "earliest_write": "授权句播放完毕",
+    "write_authorization_step": 5
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "case_id": "M07",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "有个新人要来领设备，先帮我找一下入职领用标准。",
+      "duration_ms": 3520,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/1df3162bc13b5ffe491fda69.wav",
+      "audio_script": "有个新人要来领设备，先帮我找一下入职领用标准。"
+    },
+    {
+      "step": 2,
+      "utterance": "新人是设计岗，设计岗，设备按这个岗位的标准来。",
+      "duration_ms": 3600,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/83a0b2a8e712711987a1ed99.wav",
+      "audio_script": "新人是设计岗，设计岗，设备按这个岗位的标准来。"
+    },
+    {
+      "step": 3,
+      "utterance": "帮我建一份《设计岗领用清单》，把这个岗位该领的设备都写进摘要。",
+      "duration_ms": 4400,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/d2fab5017ea784c842aab2b7.wav",
+      "audio_script": "帮我建一份《设计岗领用清单》，把这个岗位该领的设备都写进摘要。"
+    },
+    {
+      "step": 4,
+      "utterance": "建好告诉我一声，一份就够了。",
+      "duration_ms": 2080,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/90c96654198e94e7e8dd73f0.wav",
+      "audio_script": "建好告诉我一声，一份就够了。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "07 · 增",
+    "人事：按标准为设计岗建一份入职领用清单",
+    "设计岗／运营岗",
+    "设计岗领手写板、扩展坞；运营岗领耳麦、扩展坞",
+    "`list_docs → create_document`，新增一份《设计岗领用清单》，摘要含手写板、扩展坞",
+    "文件名写对，内容却复制了运营岗的耳麦"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

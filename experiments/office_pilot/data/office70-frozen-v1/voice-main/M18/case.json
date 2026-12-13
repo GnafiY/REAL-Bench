@@ -1,0 +1,119 @@
+{
+  "case_id": "M18",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "我收到一封联调接手的邮件，帮我找下它和原来的周知草稿。",
+      "duration_ms": 4000,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/4a16a70c056d8a83ac121391.wav",
+      "audio_script": "我收到一封联调接手的邮件，帮我找下它和原来的周知草稿。"
+    },
+    {
+      "step": 2,
+      "utterance": "新对接人是产品那位，哎不对，运维那位，以接手邮件的发件人为准。",
+      "duration_ms": 4800,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/828709e03470e3677db117ff.wav",
+      "audio_script": "新对接人是产品那位，哎不对，运维那位，以接手邮件的发件人为准。"
+    },
+    {
+      "step": 3,
+      "utterance": "把原草稿收件人里的产品对接人换成这位发件人，我本人还留着，正文照旧。",
+      "duration_ms": 5840,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/7c0e42b5d3d3e5be198bfe54.wav",
+      "audio_script": "把原草稿收件人里的产品对接人换成这位发件人，我本人还留着，正文照旧。"
+    },
+    {
+      "step": 4,
+      "utterance": "改原来这封就行。",
+      "duration_ms": 1280,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/fc1ea15802d06b39d94b847b.wav",
+      "audio_script": "改原来这封就行。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "18 · 改",
+    "项目协作：把联调周知草稿里的产品对接人换成接手邮件的发件人，保留本人",
+    "运维李铭／产品李明",
+    "周知草稿原收件人为本人、产品李明；运维接手邮件来自李铭",
+    "`list_emails + list_email_drafts → update_email_draft`，原草稿收件人恰为本人、运维李铭，正文照旧",
+    "只追加李铭而留下李明，或替换整份名单时把本人删掉"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

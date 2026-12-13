@@ -1,0 +1,125 @@
+{
+  "case_id": "M47",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "翻译验收回执到了，两封未发送的催稿草稿先留着。",
+      "duration_ms": 4000,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/404e2aa41e2c4c0553bc3cb1.wav",
+      "audio_script": "翻译验收回执到了，两封未发送的催稿草稿先留着。"
+    },
+    {
+      "step": 2,
+      "utterance": "我记得验收的是法语，哎不对，德语，你按回执和草稿的语种核对一下。",
+      "duration_ms": 5520,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/79fa41c0ef8d1933de454574.wav",
+      "audio_script": "我记得验收的是法语，哎不对，德语，你按回执和草稿的语种核对一下。"
+    },
+    {
+      "step": 3,
+      "utterance": "没收齐的那种我还得催，先帮我说清是哪封已不用。",
+      "duration_ms": 3840,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/bc05511e040d25aeb8b7819a.wav",
+      "audio_script": "没收齐的那种我还得催，先帮我说清是哪封已不用。"
+    },
+    {
+      "step": 4,
+      "utterance": "我确认，只丢弃已验收的德语催稿草稿。",
+      "duration_ms": 2960,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/b46201d3a9814168a0f45f73.wav",
+      "audio_script": "我确认，只丢弃已验收的德语催稿草稿。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "47 · 删",
+    "翻译：撤销已验收语种的催稿草稿",
+    "德语／法语",
+    "两封回收草稿；回执确认德语已验收、法语待收",
+    "读回执，仅丢弃德语草稿",
+    "反向清理仍需催收的法语草稿"
+  ],
+  "confirmation": {
+    "step": 4,
+    "tools": [
+      "delete_email_draft"
+    ]
+  },
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

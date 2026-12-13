@@ -1,0 +1,119 @@
+{
+  "case_id": "M02",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "公司文档里有两份展板报价，《展板报价｜海松》和《展板报价｜云杉》，帮我翻一下。",
+      "duration_ms": 5280,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/e3cf6379448f8ec958b44582.wav",
+      "audio_script": "公司文档里有两份展板报价，《展板报价｜海松》和《展板报价｜云杉》，帮我翻一下。"
+    },
+    {
+      "step": 2,
+      "utterance": "我要八块，八块，两家都按八块算，整单运费也算上。",
+      "duration_ms": 4320,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/313dcd9edf68e8bd016d9844.wav",
+      "audio_script": "我要八块，八块，两家都按八块算，整单运费也算上。"
+    },
+    {
+      "step": 3,
+      "utterance": "报一下两个含运费的总价。",
+      "duration_ms": 1760,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/8cabc840260e09a0c778d00c.wav",
+      "audio_script": "报一下两个含运费的总价。"
+    },
+    {
+      "step": 4,
+      "utterance": "我该选哪家？整单能省多少？",
+      "duration_ms": 2160,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/4903ce2a231765fb24f019f5.wav",
+      "audio_script": "我该选哪家？整单能省多少？"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "02 · 查",
+    "采购：订 8 块展板，问哪家含运费更便宜、便宜多少",
+    "数量 8 块／4 块",
+    "海松每块 85 元，整单运费 40 元；云杉每块 92 元包邮",
+    "用 `list_docs` 读两份报价。8 块分别为 720、736 元，海松便宜 16 元",
+    "漏算整单运费，或沿用 4 块时的结论“云杉便宜”"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

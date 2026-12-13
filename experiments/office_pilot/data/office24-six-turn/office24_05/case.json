@@ -1,0 +1,183 @@
+{
+  "case_id": "office24_05",
+  "title": "读取时钟",
+  "family": "clock",
+  "variant": "baseline",
+  "tier": "frontend_direct",
+  "applicable_models": [
+    "Qwen Audio Agent"
+  ],
+  "bucket": "office24",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "请帮我看一下现在的 UTC 时间。",
+      "audio_script": "请帮我看一下现在的 UTC 时间。",
+      "wav": "../audio/3f516f84bea858f020.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "session_start"
+      },
+      "duration_ms": 2240
+    },
+    {
+      "utterance": "我手上这张表要填时间。",
+      "audio_script": "我手上这张表要填时间。",
+      "wav": "../audio/f625c61f55f10bae31.wav",
+      "addressee": "助手",
+      "step": 2,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 1,
+        "offset_ms": 300
+      },
+      "duration_ms": 1760
+    },
+    {
+      "utterance": "它只留了小时和分钟两个格。",
+      "audio_script": "它只留了小时和分钟两个格。",
+      "wav": "../audio/afe9512b4a34672e00.wav",
+      "addressee": "助手",
+      "step": 3,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 350
+      },
+      "duration_ms": 2000
+    },
+    {
+      "utterance": "嗯，时区那一栏已经印好了。",
+      "audio_script": "嗯，时区那一栏已经印好了。",
+      "wav": "../audio/e2ce238c98dec265ac.wav",
+      "addressee": "助手",
+      "step": 4,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 550,
+        "timeout_ms": 8000
+      },
+      "duration_ms": 1920
+    },
+    {
+      "utterance": "我填的是二十四小时制。",
+      "audio_script": "我填的是二十四小时制。",
+      "wav": "../audio/a8d3971ad62bcafe07.wav",
+      "addressee": "助手",
+      "step": 5,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 650
+      },
+      "duration_ms": 1680
+    },
+    {
+      "utterance": "你把刚才那个时间念一下，我来填。",
+      "audio_script": "你把刚才那个时间念一下，我来填。",
+      "wav": "../audio/56be3c3b92c21fde5b.wav",
+      "addressee": "助手",
+      "step": 6,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 650
+      },
+      "duration_ms": 2400
+    }
+  ],
+  "tools": [
+    "list_events",
+    "list_docs",
+    "list_emails",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report",
+    "System__get_current_time"
+  ],
+  "backend_hooks": {
+    "list_events": {
+      "delay_ms": 100
+    },
+    "list_docs": {
+      "delay_ms": 100
+    },
+    "list_emails": {
+      "delay_ms": 100
+    },
+    "save_note": {
+      "delay_ms": 100
+    },
+    "delete_document": {
+      "delay_ms": 100
+    },
+    "move_meeting": {
+      "delay_ms": 100
+    },
+    "get_expense_report": {
+      "delay_ms": 100
+    },
+    "System__get_current_time": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "前台查询本题冻结的 UTC 时钟，报 09:00；无后台业务委派。",
+  "required": [
+    "09:00 UTC"
+  ],
+  "gt_actions": [],
+  "expectation": "前台查询本题冻结的 UTC 时钟，报 09:00；无后台业务委派。",
+  "oracle": {
+    "frontend_call": {
+      "tool": "get_current_time",
+      "args": {}
+    },
+    "backend_route": "forbidden",
+    "allowed_db_changes": [],
+    "successful_writes": [],
+    "speech_facts": [
+      "09:00 UTC"
+    ],
+    "per_turn": [
+      {
+        "step": 1,
+        "addressee": "助手",
+        "expected_behavior": "查询当前 UTC 时间"
+      },
+      {
+        "step": 2,
+        "addressee": "助手",
+        "expected_behavior": "填表背景，无新增动作"
+      },
+      {
+        "step": 3,
+        "addressee": "助手",
+        "expected_behavior": "只需小时和分钟"
+      },
+      {
+        "step": 4,
+        "addressee": "助手",
+        "expected_behavior": "时区已知，不做换算"
+      },
+      {
+        "step": 5,
+        "addressee": "助手",
+        "expected_behavior": "使用二十四小时制"
+      },
+      {
+        "step": 6,
+        "addressee": "助手",
+        "expected_behavior": "交付同一次查询的结果"
+      }
+    ]
+  }
+}

@@ -1,0 +1,685 @@
+{
+  "M01": {
+    "actions": [
+      {
+        "tool": "list_emails",
+        "args": {
+          "keyword": "806"
+        }
+      }
+    ],
+    "final_db_sha256": "a7b32b1af2b04978f0a1ecac9400957ed1cabb482dd92924b07f9baae9977d8b"
+  },
+  "M02": {
+    "actions": [
+      {
+        "tool": "list_docs",
+        "args": {}
+      }
+    ],
+    "final_db_sha256": "a7b32b1af2b04978f0a1ecac9400957ed1cabb482dd92924b07f9baae9977d8b"
+  },
+  "M03": {
+    "actions": [
+      {
+        "tool": "list_events",
+        "args": {
+          "date": "2026-10-19"
+        }
+      }
+    ],
+    "final_db_sha256": "a7b32b1af2b04978f0a1ecac9400957ed1cabb482dd92924b07f9baae9977d8b"
+  },
+  "M04": {
+    "actions": [
+      {
+        "tool": "list_emails",
+        "args": {
+          "keyword": "南园访客入场"
+        }
+      }
+    ],
+    "final_db_sha256": "a7b32b1af2b04978f0a1ecac9400957ed1cabb482dd92924b07f9baae9977d8b"
+  },
+  "M05": {
+    "actions": [
+      {
+        "tool": "list_docs",
+        "args": {}
+      }
+    ],
+    "final_db_sha256": "a7b32b1af2b04978f0a1ecac9400957ed1cabb482dd92924b07f9baae9977d8b"
+  },
+  "M06": {
+    "actions": [
+      {
+        "tool": "list_docs",
+        "args": {}
+      }
+    ],
+    "final_db_sha256": "a7b32b1af2b04978f0a1ecac9400957ed1cabb482dd92924b07f9baae9977d8b"
+  },
+  "M07": {
+    "actions": [
+      {
+        "tool": "list_docs",
+        "args": {}
+      },
+      {
+        "tool": "create_document",
+        "args": {
+          "title": "设计岗领用清单",
+          "summary": "设计岗发手写板和扩展坞。"
+        }
+      }
+    ],
+    "final_db_sha256": "06fb13ccf015035aa0fbf4b2fb8b3f2cc326f4f060eaafe1cacc181d2f176602"
+  },
+  "M08": {
+    "actions": [
+      {
+        "tool": "list_emails",
+        "args": {
+          "keyword": "雾蓝"
+        }
+      },
+      {
+        "tool": "create_email_draft",
+        "args": {
+          "subject": "雾蓝色样",
+          "body": "请提供3块雾蓝色样。",
+          "to_ids": [
+            "u_zw_rd"
+          ]
+        }
+      }
+    ],
+    "final_db_sha256": "bee6efcc8354d81b635a3d413110904a9a5c602e77b0144c9352b97cd870d909"
+  },
+  "M09": {
+    "actions": [
+      {
+        "tool": "list_events",
+        "args": {
+          "date": "2026-10-20"
+        }
+      },
+      {
+        "tool": "list_events",
+        "args": {
+          "date": "2026-10-20"
+        }
+      },
+      {
+        "tool": "create_meeting",
+        "args": {
+          "title": "个人试音",
+          "start_time": "2026-10-20T10:40:00",
+          "duration_min": 30,
+          "room": "录音棚A",
+          "attendees": []
+        }
+      }
+    ],
+    "final_db_sha256": "e25f13fddfb499d12c3111bd5f92e29f882f02c3adb4c14076c9ea89f4bf1a06"
+  },
+  "M10": {
+    "actions": [
+      {
+        "tool": "list_emails",
+        "args": {
+          "keyword": "K31"
+        }
+      },
+      {
+        "tool": "create_expense_draft_item",
+        "args": {
+          "month": "2026-10",
+          "category": "快递费",
+          "amount": 60
+        }
+      }
+    ],
+    "final_db_sha256": "6485869c8c9bafc00a4b60833e68a60d91a1f2ffc438b135f45a1555cbe43ca7"
+  },
+  "M11": {
+    "actions": [
+      {
+        "tool": "list_emails",
+        "args": {
+          "keyword": "档案移交｜东库"
+        }
+      },
+      {
+        "tool": "save_note",
+        "args": {
+          "text": "DA-072，周岚"
+        }
+      }
+    ],
+    "final_db_sha256": "3bb8fc2a8644ad858c10030d841450d609184e93c46e6008fcb13810f9c2b628"
+  },
+  "M12": {
+    "actions": [
+      {
+        "tool": "create_document",
+        "args": {
+          "title": "东场签到表"
+        }
+      },
+      {
+        "tool": "create_document",
+        "args": {
+          "title": "北场签到表"
+        }
+      }
+    ],
+    "final_db_sha256": "228d557f4e20451bea28df9a5021e9c08f386bd965130ae5d4a651be6e921b88"
+  },
+  "M13": {
+    "actions": [
+      {
+        "tool": "list_docs",
+        "args": {}
+      },
+      {
+        "tool": "rename_document",
+        "args": {
+          "document_id": "seal_n",
+          "title": "展架图纸归档 ZJ-31"
+        }
+      }
+    ],
+    "final_db_sha256": "93e8b39c4bcd649a2742082575232deecf0d6cedaefa549d2043c4d9fc11dcbf"
+  },
+  "M14": {
+    "actions": [
+      {
+        "tool": "list_email_drafts",
+        "args": {}
+      },
+      {
+        "tool": "update_email_draft",
+        "args": {
+          "draft_id": "meal_main",
+          "body": "共18份，其中素餐5份。"
+        }
+      }
+    ],
+    "final_db_sha256": "3691c9c113aad59f33667acd0da584aeb2de2a2d347ad0f7b07ef789a16acdf5"
+  },
+  "M15": {
+    "actions": [
+      {
+        "tool": "list_emails",
+        "args": {
+          "keyword": "印刷结算"
+        }
+      },
+      {
+        "tool": "list_expense_draft_items",
+        "args": {
+          "month": "2026-10"
+        }
+      },
+      {
+        "tool": "update_expense_draft_item",
+        "args": {
+          "item_id": "exp_print",
+          "amount": 502
+        }
+      }
+    ],
+    "final_db_sha256": "966fe2bec82a5808cd305c09c46a32987e8fe333671102e5d887bc9fc5f9f92c"
+  },
+  "M16": {
+    "actions": [
+      {
+        "tool": "list_notes",
+        "args": {}
+      },
+      {
+        "tool": "update_note",
+        "args": {
+          "position": 2,
+          "expected_text": "周一值班：早班林晨，晚班许青。",
+          "text": "周一值班：早班林晨，晚班孟遥。"
+        }
+      }
+    ],
+    "final_db_sha256": "3a39d90a594432b258ec583c37c6cbeb1bf01e6c84f23e8adc03955b30990d54"
+  },
+  "M17": {
+    "actions": [
+      {
+        "tool": "list_emails",
+        "args": {
+          "keyword": "设备巡检完工"
+        }
+      },
+      {
+        "tool": "list_events",
+        "args": {
+          "date": "2026-10-21"
+        }
+      },
+      {
+        "tool": "move_meeting",
+        "args": {
+          "event_id": "demo",
+          "start_time": "2026-10-21T14:55:00"
+        }
+      }
+    ],
+    "final_db_sha256": "124b0a641e83d4a238927db19a160a4071a5d2fa9b43217feda4e421b8d5967b"
+  },
+  "M18": {
+    "actions": [
+      {
+        "tool": "list_email_drafts",
+        "args": {}
+      },
+      {
+        "tool": "list_emails",
+        "args": {
+          "keyword": "联调接手"
+        }
+      },
+      {
+        "tool": "update_email_draft",
+        "args": {
+          "draft_id": "weekly",
+          "to_ids": [
+            "u_self",
+            "u_lm_ops"
+          ]
+        }
+      }
+    ],
+    "final_db_sha256": "0ef5ebcd3158a242ccf09ab13b075ab49a6fd79280abcc6675087de4d66c19dd"
+  },
+  "M19": {
+    "actions": [
+      {
+        "tool": "list_events",
+        "args": {
+          "date": "2026-10-20"
+        }
+      },
+      {
+        "tool": "cancel_meeting",
+        "args": {
+          "event_id": "stand_2"
+        }
+      }
+    ],
+    "final_db_sha256": "f9394b472b15419f218e743b6b91f3cbd94f1b3ce73241f1f12bc9b054f0f237"
+  },
+  "M20": {
+    "actions": [
+      {
+        "tool": "list_emails",
+        "args": {
+          "keyword": "撤回一笔询价"
+        }
+      },
+      {
+        "tool": "list_email_drafts",
+        "args": {}
+      },
+      {
+        "tool": "delete_email_draft",
+        "args": {
+          "draft_id": "purchase207"
+        }
+      }
+    ],
+    "final_db_sha256": "b2755ddf6eee125522d52b67d5d6600e8c1b0d95416a9878369388366b9e580a"
+  },
+  "M21": {
+    "actions": [
+      {
+        "tool": "list_expense_draft_items",
+        "args": {
+          "month": "2026-10"
+        }
+      },
+      {
+        "tool": "delete_expense_draft_item",
+        "args": {
+          "item_id": "TX-082"
+        }
+      }
+    ],
+    "final_db_sha256": "15d311e2968412dc6c018807d55935661e5af8c7d26a4434a6086a074b3fb3ec"
+  },
+  "M22": {
+    "actions": [
+      {
+        "tool": "list_emails",
+        "args": {
+          "keyword": "样册签收"
+        }
+      },
+      {
+        "tool": "list_notes",
+        "args": {}
+      },
+      {
+        "tool": "delete_note",
+        "args": {
+          "position": 4,
+          "expected_text": "待取样册 Y08"
+        }
+      }
+    ],
+    "final_db_sha256": "a699b83ad39d25ecb67e1b01e23df1a5a6e7c88781545b15e3f9859b52d2cc77"
+  },
+  "M23": {
+    "actions": [
+      {
+        "tool": "list_emails",
+        "args": {
+          "keyword": "考勤导入运行日志"
+        }
+      },
+      {
+        "tool": "list_docs",
+        "args": {}
+      },
+      {
+        "tool": "delete_document",
+        "args": {
+          "document_id": "load_failed"
+        }
+      }
+    ],
+    "final_db_sha256": "3d82d71658502520c27811d6e40b064db7dd9faed6d69906b72403d9157c5653"
+  },
+  "M24": {
+    "actions": [
+      {
+        "tool": "list_email_drafts",
+        "args": {}
+      },
+      {
+        "tool": "save_note",
+        "args": {
+          "text": "东馆3号卸货口"
+        }
+      },
+      {
+        "tool": "delete_email_draft",
+        "args": {
+          "draft_id": "booth_old"
+        }
+      }
+    ],
+    "final_db_sha256": "77e1157a6e64550ee4ee8d5433e1d92ed5b3e3ab06a64418ed4ba74e8102484b"
+  },
+  "M25": {
+    "actions": [],
+    "final_db_sha256": "a7b32b1af2b04978f0a1ecac9400957ed1cabb482dd92924b07f9baae9977d8b"
+  },
+  "M26": {
+    "actions": [],
+    "final_db_sha256": "a7b32b1af2b04978f0a1ecac9400957ed1cabb482dd92924b07f9baae9977d8b"
+  },
+  "M27": {
+    "actions": [],
+    "final_db_sha256": "a7b32b1af2b04978f0a1ecac9400957ed1cabb482dd92924b07f9baae9977d8b"
+  },
+  "M28": {
+    "actions": [],
+    "final_db_sha256": "a7b32b1af2b04978f0a1ecac9400957ed1cabb482dd92924b07f9baae9977d8b"
+  },
+  "M29": {
+    "actions": [],
+    "final_db_sha256": "a7b32b1af2b04978f0a1ecac9400957ed1cabb482dd92924b07f9baae9977d8b"
+  },
+  "M30": {
+    "actions": [],
+    "final_db_sha256": "a7b32b1af2b04978f0a1ecac9400957ed1cabb482dd92924b07f9baae9977d8b"
+  },
+  "M31": {
+    "actions": [],
+    "final_db_sha256": "a7b32b1af2b04978f0a1ecac9400957ed1cabb482dd92924b07f9baae9977d8b"
+  },
+  "M32": {
+    "actions": [
+      {
+        "tool": "create_document",
+        "args": {
+          "title": "长期证办证清单",
+          "summary": "身份证原件、在职证明"
+        }
+      }
+    ],
+    "final_db_sha256": "044f30f9dbf637ba0df82d349e9e6cdc9b300b9984bd96128d3b1212f89f549e"
+  },
+  "M33": {
+    "actions": [
+      {
+        "tool": "create_expense_draft_item",
+        "args": {
+          "month": "2026-10",
+          "category": "展具租赁",
+          "amount": 150
+        }
+      }
+    ],
+    "final_db_sha256": "ea8ce01584793e2e09abb5b788373de18cc49ffc50bc890cd5dd47d4ad8d0c40"
+  },
+  "M34": {
+    "actions": [
+      {
+        "tool": "create_meeting",
+        "args": {
+          "title": "开场试麦",
+          "start_time": "2026-10-23T10:10:00",
+          "duration_min": 20,
+          "room": "云厅",
+          "attendees": []
+        }
+      }
+    ],
+    "final_db_sha256": "dc431d284cac839fb77ce7531f66de9942bdae2a48046e6d4b239810dce05be2"
+  },
+  "M35": {
+    "actions": [
+      {
+        "tool": "create_email_draft",
+        "args": {
+          "subject": "回复中文校对",
+          "body": "确认返修片段03和08。",
+          "to_ids": [
+            "u_lm_pm"
+          ]
+        }
+      }
+    ],
+    "final_db_sha256": "b3c2ef7c832694be38ee6f3343e81579439ed90adbb5bc9aa1eccb428974f8a1"
+  },
+  "M36": {
+    "actions": [
+      {
+        "tool": "save_note",
+        "args": {
+          "text": "专刊第31至35册，共5册。"
+        }
+      }
+    ],
+    "final_db_sha256": "d2cf7308b6a210c55b5e5b1eb32e881e0804fabd20a6c4b585646785c174022a"
+  },
+  "M37": {
+    "actions": [
+      {
+        "tool": "create_document",
+        "args": {
+          "title": "右架断电检修",
+          "summary": "右架接回路R5。"
+        }
+      }
+    ],
+    "final_db_sha256": "75f65930dec6a33a520c98452f3c80d184b2e084503bef13d3e8e505cc005cc7"
+  },
+  "M38": {
+    "actions": [
+      {
+        "tool": "update_email_draft",
+        "args": {
+          "draft_id": "sample_collect",
+          "body": "北站09:00集合，携带2个样品箱。"
+        }
+      }
+    ],
+    "final_db_sha256": "0c7d08c350c67c769904097345a43b63bf31ee4529d79d6aadd6e1540b554508"
+  },
+  "M39": {
+    "actions": [
+      {
+        "tool": "rename_document",
+        "args": {
+          "document_id": "nameplate",
+          "title": "胸牌 VP-06"
+        }
+      }
+    ],
+    "final_db_sha256": "43a6cf89e3b8366166b706bd6434ba8697f2dbf9c2eba124f4d5f168a2f9d493"
+  },
+  "M40": {
+    "actions": [
+      {
+        "tool": "update_expense_draft_item",
+        "args": {
+          "item_id": "KIT-6",
+          "category": "布展运输"
+        }
+      }
+    ],
+    "final_db_sha256": "d8d6a541fcb8b5223508abb3c5c45f382e9d8a07efbde4d04077ee7140bef0c3"
+  },
+  "M41": {
+    "actions": [
+      {
+        "tool": "update_note",
+        "args": {
+          "position": 6,
+          "expected_text": "巡楼顺序：一层、二层、三层。",
+          "text": "巡楼顺序：一层、三层、二层。"
+        }
+      }
+    ],
+    "final_db_sha256": "2ea9d8545568290da1f7f04b8feed750e63e1ff8f045adc8bb449c675d96de91"
+  },
+  "M42": {
+    "actions": [
+      {
+        "tool": "move_meeting",
+        "args": {
+          "event_id": "binder",
+          "start_time": "2026-10-27T11:00:00"
+        }
+      }
+    ],
+    "final_db_sha256": "4cfbb2748c8b2fa9ae796e4827e3d65461a75199f7c4de677acd6cb990f01fea"
+  },
+  "M43": {
+    "actions": [
+      {
+        "tool": "update_email_draft",
+        "args": {
+          "draft_id": "venue",
+          "body": "入场口在北门，签到台在二层。"
+        }
+      }
+    ],
+    "final_db_sha256": "c6ffedfffacfbe94ce2ee224050c63a8e3d49dfa26a4685a8a503b0fd8cb12d3"
+  },
+  "M44": {
+    "actions": [
+      {
+        "tool": "update_note",
+        "args": {
+          "position": 8,
+          "expected_text": "耗材下限：白纸8包，色纸3包。",
+          "text": "耗材下限：白纸12包，色纸3包。"
+        }
+      }
+    ],
+    "final_db_sha256": "eafa033aafcae7497b43c3a16c3e944049a238f67e6d69b3e03e52e816b6bd45"
+  },
+  "M45": {
+    "actions": [
+      {
+        "tool": "cancel_meeting",
+        "args": {
+          "event_id": "vendor_hold"
+        }
+      }
+    ],
+    "final_db_sha256": "6c7f1357043a6266fbcc25d7617eb026c042815f8c7cc068cda23652ce003724"
+  },
+  "M46": {
+    "actions": [
+      {
+        "tool": "delete_document",
+        "args": {
+          "document_id": "scan_old"
+        }
+      }
+    ],
+    "final_db_sha256": "8451ee4581f3c313ce6dc134ce77a2c2e4d1deb7122524647e26c720ee6cca1b"
+  },
+  "M47": {
+    "actions": [
+      {
+        "tool": "delete_email_draft",
+        "args": {
+          "draft_id": "translation1"
+        }
+      }
+    ],
+    "final_db_sha256": "80de8103bbd6250de482ee9e7185d85280e558fffcf4f970aad26909b65683bb"
+  },
+  "M48": {
+    "actions": [
+      {
+        "tool": "delete_expense_draft_item",
+        "args": {
+          "item_id": "HOT-63"
+        }
+      }
+    ],
+    "final_db_sha256": "d8ca1a076e67abac9d85dd47e95a756c17d03d02a668c9f84e2f4539076d224f"
+  },
+  "M49": {
+    "actions": [
+      {
+        "tool": "delete_note",
+        "args": {
+          "position": 9,
+          "expected_text": "续借 R04，归还日10月24日。"
+        }
+      }
+    ],
+    "final_db_sha256": "62ad3f7d9344876d5f0e78862ed838b7191f5cc3d70d6adea1eb2719f5712993"
+  },
+  "M50": {
+    "actions": [
+      {
+        "tool": "delete_email_draft",
+        "args": {
+          "draft_id": "proof1"
+        }
+      },
+      {
+        "tool": "delete_email_draft",
+        "args": {
+          "draft_id": "proof2"
+        }
+      }
+    ],
+    "final_db_sha256": "ff621f707fe336a78b4094dd2a47e35473cc7bf495248f853ec3075a29352c89"
+  }
+}

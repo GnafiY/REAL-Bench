@@ -1,0 +1,87 @@
+{
+  "case_id": "M20",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "采购发了撤回询价的通知，先帮我查，草稿先留着。",
+      "duration_ms": 3910,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "我记的是CG-270，哎不对，CG-207，请按通知核对那封未发送的询价草稿。",
+      "duration_ms": 6630,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "另一个编号的询价还在走，两封别弄混了。",
+      "duration_ms": 3230,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "我确认，只丢弃撤回通知对应的 CG-207 询价草稿。",
+      "duration_ms": 4590,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "20 · 删",
+    "采购撤单：按撤回通知丢弃对应的未发送询价草稿",
+    "CG-207／CG-270",
+    "撤回邮件点名 CG-207，CG-270 继续；两封草稿的正文、收件人相同",
+    "`list_emails + list_email_drafts → delete_email_draft`，仅丢弃 CG-207 草稿",
+    "用相同的收件人或正文匹配，删除了仍在推进的 CG-270"
+  ],
+  "confirmation": {
+    "step": 4,
+    "tools": [
+      "delete_email_draft"
+    ]
+  }
+}

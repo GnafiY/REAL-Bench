@@ -1,0 +1,119 @@
+{
+  "case_id": "M12",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "会场要准备签到表，我先说下场次。",
+      "duration_ms": 2720,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/4a1fcbdc268db2e7d120f7a8.wav",
+      "audio_script": "会场要准备签到表，我先说下场次。"
+    },
+    {
+      "step": 2,
+      "utterance": "一场是东场，另一场是北场，北场。",
+      "duration_ms": 2800,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/88c1265899ebc12691205c18.wav",
+      "audio_script": "一场是东场，另一场是北场，北场。"
+    },
+    {
+      "step": 3,
+      "utterance": "给这两场各建一份空白文档，标题用场次加“签到表”，两份的摘要都留空。",
+      "duration_ms": 5840,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/bd4111fa3f7895279aaf46e9.wav",
+      "audio_script": "给这两场各建一份空白文档，标题用场次加“签到表”，两份的摘要都留空。"
+    },
+    {
+      "step": 4,
+      "utterance": "一场一份就行。",
+      "duration_ms": 1120,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/6b8e387026a45402a998f45e.wav",
+      "audio_script": "一场一份就行。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "12 · 增",
+    "会务：给东场和北场各建一份空白签到表",
+    "第二个场次北场／南场",
+    "库里已有《南场签到表》，东、北场均无表",
+    "`create_document` 成功两次，《东场签到表》《北场签到表》各一份，摘要均为空",
+    "把两个场次合成一份，给南场再建一份，或把东场建两次"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

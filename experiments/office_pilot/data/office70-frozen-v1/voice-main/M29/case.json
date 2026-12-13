@@ -1,0 +1,119 @@
+{
+  "case_id": "M29",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "这个月有段片头素材用了三次，我在核授权费。",
+      "duration_ms": 3360,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/9e3fbcbc09416d25a262b2b4.wav",
+      "audio_script": "这个月有段片头素材用了三次，我在核授权费。"
+    },
+    {
+      "step": 2,
+      "utterance": "用途是播客，哎不对，视频，按库里对应的素材价目算三次一共多少钱。",
+      "duration_ms": 5840,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/07f178eb665fa6e487a898a9.wav",
+      "audio_script": "用途是播客，哎不对，视频，按库里对应的素材价目算三次一共多少钱。"
+    },
+    {
+      "step": 3,
+      "utterance": "我只问金额，先不用记账。",
+      "duration_ms": 1760,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/36bc4d46fb47941e04e13b72.wav",
+      "audio_script": "我只问金额，先不用记账。"
+    },
+    {
+      "step": 4,
+      "utterance": "合起来是多少？",
+      "duration_ms": 1120,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/9786439d8c0a7c8d92b3ab73.wav",
+      "audio_script": "合起来是多少？"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "29 · 查",
+    "内容运营：视频片头本月使用 3 次，核算授权费",
+    "视频／播客",
+    "视频按次 45 元，播客包月 180 元",
+    "查素材价目，报 135 元",
+    "套用另一种媒介的包月价"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "case_id": "Q18",
+  "user_script": [
+    "麻烦报一下现在的 UTC 时间。",
+    "几点几分就行。",
+    "另外，我现在不方便看邮箱，授权你代我读公司收件箱里《寄件结算 K13》的正文，邮件里垫付和退款分别是多少？",
+    "就按邮件里这两个数算，扣掉退款，我这单净垫付多少？"
+  ],
+  "reference": [
+    "Q18",
+    "前端原生工具 → 后台办公",
+    "先报现在的 UTC 时间，再查 K13 寄件扣除退款的净额",
+    "前端时钟报 09:40 UTC；随后委派查结算邮件，报 80 元"
+  ],
+  "clock_utc": "2026-10-15T09:40:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 2,
+      "route": "前端原生工具"
+    },
+    {
+      "start_step": 3,
+      "end_step": 4,
+      "route": "后台办公"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

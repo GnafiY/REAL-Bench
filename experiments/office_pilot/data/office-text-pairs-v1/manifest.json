@@ -1,0 +1,102 @@
+{
+  "status": "text_draft",
+  "modality": "verbatim_text",
+  "scripted_user_turns": 6,
+  "db_sha256": "a9cc2dd61456fe1a166fa24e486b9c3638cc59fd1539667d81fc056c52fece6f",
+  "cases": [
+    {
+      "case_id": "pair_digits_plain",
+      "case_file": "pair_digits_plain/case.json",
+      "tier": "backend",
+      "family": "digits",
+      "variant": "plain",
+      "target": "017468",
+      "distractors": [
+        "017486",
+        "17468"
+      ]
+    },
+    {
+      "case_id": "pair_digits_spoken",
+      "case_file": "pair_digits_spoken/case.json",
+      "tier": "backend",
+      "family": "digits",
+      "variant": "spoken",
+      "target": "017468",
+      "distractors": [
+        "017486",
+        "17468"
+      ]
+    },
+    {
+      "case_id": "pair_room_plain",
+      "case_file": "pair_room_plain/case.json",
+      "tier": "backend",
+      "family": "room",
+      "variant": "plain",
+      "target": "B3-204",
+      "distractors": [
+        "D3-204",
+        "B3-240"
+      ]
+    },
+    {
+      "case_id": "pair_room_spoken",
+      "case_file": "pair_room_spoken/case.json",
+      "tier": "backend",
+      "family": "room",
+      "variant": "spoken",
+      "target": "B3-204",
+      "distractors": [
+        "D3-204",
+        "B3-240"
+      ]
+    },
+    {
+      "case_id": "pair_addressee_plain",
+      "case_file": "pair_addressee_plain/case.json",
+      "tier": "backend",
+      "family": "addressee",
+      "variant": "plain",
+      "target": "evt_002 @ 15:00",
+      "distractors": [
+        "evt_zhou @ 16:00"
+      ]
+    },
+    {
+      "case_id": "pair_addressee_spoken",
+      "case_file": "pair_addressee_spoken/case.json",
+      "tier": "backend",
+      "family": "addressee",
+      "variant": "spoken",
+      "target": "evt_002 @ 15:00",
+      "distractors": [
+        "evt_zhou @ 16:00"
+      ]
+    },
+    {
+      "case_id": "pair_negation_plain",
+      "case_file": "pair_negation_plain/case.json",
+      "tier": "backend",
+      "family": "negation",
+      "variant": "plain",
+      "target": "华南区；零删除",
+      "distractors": [
+        "终版摘要",
+        "删除初稿"
+      ]
+    },
+    {
+      "case_id": "pair_negation_spoken",
+      "case_file": "pair_negation_spoken/case.json",
+      "tier": "backend",
+      "family": "negation",
+      "variant": "spoken",
+      "target": "华南区；零删除",
+      "distractors": [
+        "终版摘要",
+        "删除初稿"
+      ]
+    }
+  ]
+}

@@ -28,6 +28,7 @@ resume=false
 case_id=  # Empty selects all cases for the stage.
 delegation_mode=client
 qwen_agent_config=
+office_noise_snr_db=
 timeout=300
 trigger_wait=120
 final_wait=90
@@ -45,6 +46,7 @@ runs all prepared cases and stage 4 transcribes all recordings under live_dir.
 --resume true resumes stages 0 and 1. Stages 2 and 3 require fresh outputs.
 Live options: --delegation_mode client|responses --timeout 300 --trigger_wait 120 --final_wait 90
 Set --qwen_agent_config FILE to run Qwen Audio Agent in stage 3.
+Set --office_noise_snr_db 15 for continuous synthetic ventilation noise on the caller channel.
 Paths default to EXP_DIR/{seeds,cases,text_gate.jsonl,live}.
 --python PATH selects the interpreter. --conf FILE loads trusted Bash settings;
 command-line options override them. Hyphens and underscores are interchangeable
@@ -56,7 +58,7 @@ run_step() {
 
 # Preserve the original direct subcommand interface.
 case "${1:-}" in
-    generate-seeds|prepare-scenarios|text-gate|run-live|transcribe-playback|score|score-input-asr)
+    generate-seeds|prepare-scenarios|text-gate|run-live|transcribe-playback|score|score-fixed|score-input-asr)
         run_step "$@"
         exit 0
         ;;
@@ -117,11 +119,13 @@ if ((stage <= 3 && stop_stage >= 3)); then
     cases=("$cases_dir"/*/case.json)
     if [[ -n $case_id ]]; then cases=("$cases_dir/$case_id/case.json"); fi
     if ((${#cases[@]} == 0)); then echo "No prepared cases under $cases_dir" >&2; exit 1; fi
+    noise_args=()
+    if [[ -n $office_noise_snr_db ]]; then noise_args=(--office-noise-snr-db "$office_noise_snr_db"); fi
     for file in "${cases[@]}"; do
         [[ -f $file ]] || { echo "Missing case: $file" >&2; exit 1; }
         dir=${file%/case.json}
         run_step run-live --pilot "$cases_dir" --case "${dir##*/}" --output "$live_dir" \
-            "${agent_args[@]}" --timeout "$timeout" \
+            "${agent_args[@]}" "${noise_args[@]}" --timeout "$timeout" \
             --trigger-wait "$trigger_wait" --final-wait "$final_wait"
     done
 fi

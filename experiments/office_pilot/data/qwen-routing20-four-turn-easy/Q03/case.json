@@ -1,0 +1,29 @@
+{
+  "case_id": "Q03",
+  "user_script": [
+    "我要给三个组印空白表。",
+    "每组四个人，每人一张，不留备用，一共要几张？",
+    "三组都是一样的人数。",
+    "跟我说总张数就行。"
+  ],
+  "reference": [
+    "Q03",
+    "直接回答",
+    "已知有 3 组每组 4 人，问应准备多少张空白表",
+    "答 12 张"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 4,
+      "route": "直接回答"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

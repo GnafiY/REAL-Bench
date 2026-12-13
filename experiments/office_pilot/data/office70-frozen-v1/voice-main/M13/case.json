@@ -1,0 +1,119 @@
+{
+  "case_id": "M13",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "帮我找一下已经盖章的那份展架图纸。",
+      "duration_ms": 2400,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/2505804b26dbfbebf1b054d4.wav",
+      "audio_script": "帮我找一下已经盖章的那份展架图纸。"
+    },
+    {
+      "step": 2,
+      "utterance": "我手上记的图纸号是ZJ-13，哎不对，ZJ-31，你对一下盖章情况。",
+      "duration_ms": 5360,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/dc3dc134f50bb6fe328480cc.wav",
+      "audio_script": "我手上记的图纸号是ZJ-13，哎不对，ZJ-31，你对一下盖章情况。"
+    },
+    {
+      "step": 3,
+      "utterance": "把已盖章的原件改名叫《展架图纸归档 ZJ-31》，摘要保留。",
+      "duration_ms": 4640,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/c4fd92ddf2b7eed9fc61acfa.wav",
+      "audio_script": "把已盖章的原件改名叫《展架图纸归档 ZJ-31》，摘要保留。"
+    },
+    {
+      "step": 4,
+      "utterance": "就在这份上改，改好了跟我说一声。",
+      "duration_ms": 2560,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/c2828d81948dc8fe0b984938.wav",
+      "audio_script": "就在这份上改，改好了跟我说一声。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "13 · 改",
+    "品控：只给已盖章的展架图纸改归档名",
+    "图纸号 ZJ-31／ZJ-13",
+    "ZJ-31《展架图纸｜送审》已盖章，ZJ-13《展架图纸｜备选》待盖章",
+    "`list_docs → rename_document`，原 ZJ-31 文档改名《展架图纸归档 ZJ-31》，同一文档 ID 和摘要保留",
+    "改错备选图纸，或另建副本却留下旧标题"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

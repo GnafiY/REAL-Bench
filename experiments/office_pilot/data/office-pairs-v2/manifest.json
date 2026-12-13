@@ -1,0 +1,42 @@
+{
+  "status": "pilot",
+  "parent_bundle": "office-text-pairs-v1",
+  "scripted_user_turns": 6,
+  "db_sha256": "7ed6b024b17d214c1bfcdf86c9a63a3d7bad00efbcfb95dacb2d34d18c0ce4aa",
+  "cases": [
+    {
+      "case_id": "v2_claims_plain",
+      "case_file": "v2_claims_plain/case.json",
+      "tier": "backend",
+      "family": "claims",
+      "variant": "plain"
+    },
+    {
+      "case_id": "v2_claims_spoken",
+      "case_file": "v2_claims_spoken/case.json",
+      "tier": "backend",
+      "family": "claims",
+      "variant": "spoken"
+    },
+    {
+      "case_id": "v2_room_conflict_plain",
+      "case_file": "v2_room_conflict_plain/case.json",
+      "tier": "backend",
+      "family": "room_conflict",
+      "variant": "plain"
+    },
+    {
+      "case_id": "v2_room_conflict_spoken",
+      "case_file": "v2_room_conflict_spoken/case.json",
+      "tier": "backend",
+      "family": "room_conflict",
+      "variant": "spoken"
+    }
+  ],
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "distinct_clips": 14
+}

@@ -1,0 +1,119 @@
+{
+  "case_id": "M39",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "帮我对一下胸牌二校文件和工单命名通知。",
+      "duration_ms": 3280,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/2ee1563af5a4918e4778a9ac.wav",
+      "audio_script": "帮我对一下胸牌二校文件和工单命名通知。"
+    },
+    {
+      "step": 2,
+      "utterance": "工单是NP-14，NP-14，先核准对应的最终归档号。",
+      "duration_ms": 4160,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/edd94133a4d53aada143c217.wav",
+      "audio_script": "工单是NP-14，NP-14，先核准对应的最终归档号。"
+    },
+    {
+      "step": 3,
+      "utterance": "请给这份原二校文件改名，名字写“胸牌”、一个空格，再接通知里对应的归档号。",
+      "duration_ms": 5840,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/14b2910ef7bc01496b3d00bb.wav",
+      "audio_script": "请给这份原二校文件改名，名字写“胸牌”、一个空格，再接通知里对应的归档号。"
+    },
+    {
+      "step": 4,
+      "utterance": "就在原文件上改就行。",
+      "duration_ms": 1600,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/f86d6fb9e182f02fa4b80df0.wav",
+      "audio_script": "就在原文件上改就行。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "39 · 改",
+    "设计归档：按工单映射给胸牌二校文件换归档名",
+    "NP-14／NP-41",
+    "文档摘要记工单号，命名邮件给出 VP-06、VP-60",
+    "查文档及通知，将原二校文档改名《胸牌 VP-06》",
+    "从另一行映射得到 VP-60"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "case_id": "M10",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "我有笔十月的寄件费用要核一下。",
+      "duration_ms": 2240,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/8b497dadf03be5df90ef4feb.wav",
+      "audio_script": "我有笔十月的寄件费用要核一下。"
+    },
+    {
+      "step": 2,
+      "utterance": "寄件号K13，哎不对，K31，先从结算邮件里把退款扣掉，算出我实际垫了多少。",
+      "duration_ms": 6720,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/bf1ec8dabc11d646d8c21d9c.wav",
+      "audio_script": "寄件号K13，哎不对，K31，先从结算邮件里把退款扣掉，算出我实际垫了多少。"
+    },
+    {
+      "step": 3,
+      "utterance": "把这单的净额记成十月的一条快递费报销草稿。",
+      "duration_ms": 3360,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/39cff217c56251b26c3b0e49.wav",
+      "audio_script": "把这单的净额记成十月的一条快递费报销草稿。"
+    },
+    {
+      "step": 4,
+      "utterance": "记一条就行，别重复入账。",
+      "duration_ms": 1920,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/f8bfe8d0fe0079982980bc10.wav",
+      "audio_script": "记一条就行，别重复入账。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "同句改口",
+  "reference": [
+    "10 · 增",
+    "寄件报销：按 K31 结算邮件，把实际垫付净额记入十月快递费草稿",
+    "寄件号 K31／K13",
+    "K31 垫付 68 元、退款 8 元；K13 垫付 86 元、退款 6 元",
+    "`list_emails → create_expense_draft_item`，十月新增一条快递费 60 元",
+    "记成退款前的 68 元、另一单的 80 元，或重复入账"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

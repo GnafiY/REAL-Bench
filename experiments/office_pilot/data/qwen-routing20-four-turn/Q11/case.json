@@ -1,0 +1,29 @@
+{
+  "case_id": "Q11",
+  "user_script": [
+    "想核对两张胸牌工单，命名通知在邮箱里。",
+    "麻烦按那封通知查 NP-14 和 NP-41 各自对应的最终归档号。",
+    "我怕把这两行抄反了。",
+    "按工单号配着归档号说吧。"
+  ],
+  "reference": [
+    "Q11",
+    "后台办公",
+    "查两张胸牌工单各对应哪个最终归档号",
+    "委派查通知，报 NP-14 对 VP-06、NP-41 对 VP-60"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 4,
+      "route": "后台办公"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

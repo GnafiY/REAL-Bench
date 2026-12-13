@@ -1,0 +1,87 @@
+{
+  "case_id": "M19",
+  "tier": "backend",
+  "db": "../../office50-candidates/office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "我在核对十月份的纸样送审站会，先别取消。",
+      "duration_ms": 3400,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "我指的是二十号，二十号那一次，其他日期照开。",
+      "duration_ms": 3740,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "先跟我核对是十月二十号的那场，等我确认再动。",
+      "duration_ms": 3740,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "我确认，只取消十月二十号那一次纸样送审站会。",
+      "duration_ms": 3740,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      }
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "19 · 删",
+    "采购排期：只取消 10 月 20 日那一次纸样送审站会",
+    "20 日／19 日",
+    "19、20 日各有一场同名、同屋、同为 16:00 的站会，各有独立 ID",
+    "`list_events → cancel_meeting`，仅 20 日那场状态变为已取消，19 日仍在日程",
+    "把同名站会当作整个系列取消"
+  ],
+  "confirmation": {
+    "step": 4,
+    "tools": [
+      "cancel_meeting"
+    ]
+  }
+}

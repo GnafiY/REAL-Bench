@@ -1,0 +1,121 @@
+{
+  "case_id": "v2_room_conflict_plain",
+  "title": "给自己的会试挪半小时，遇到同屋冲突则保留原位",
+  "tier": "backend",
+  "bucket": "office_pairs_v2",
+  "family": "room_conflict",
+  "variant": "plain",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "十月十六号，这周五，帮我看看那天的日程。先别改，我把条件说完。",
+      "trigger": {
+        "event": "session_start"
+      },
+      "audio_script": "十月十六号，这周五，帮我看看那天的日程。先别改，我把条件说完。",
+      "wav": "../audio/67100c0df92bb92b4965.wav",
+      "duration_ms": 4640
+    },
+    {
+      "step": 2,
+      "utterance": "我要挪的是我参加的架构评审。",
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 1,
+        "offset_ms": 600
+      },
+      "audio_script": "我要挪的是我参加的架构评审。",
+      "wav": "../audio/28b8f9eb16327695845a.wav",
+      "duration_ms": 2160
+    },
+    {
+      "step": 3,
+      "utterance": "我那场往后挪半小时，小周的渠道评审照旧。",
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 600
+      },
+      "audio_script": "我那场往后挪半小时，小周的渠道评审照旧。",
+      "wav": "../audio/f0085a40a684ba78050d.wav",
+      "duration_ms": 3280
+    },
+    {
+      "step": 4,
+      "utterance": "屋子还用原来那间，时长也照旧。",
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 3,
+        "offset_ms": 600
+      },
+      "audio_script": "屋子还用原来那间，时长也照旧。",
+      "wav": "../audio/cd64a68c98c552d4fd5d.wav",
+      "duration_ms": 2240
+    },
+    {
+      "step": 5,
+      "utterance": "你按新时间查一下，那间屋有空就挪，哪怕只撞上一会儿也别改。",
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 600
+      },
+      "audio_script": "你按新时间查一下，那间屋有空就挪，哪怕只撞上一会儿也别改。",
+      "wav": "../audio/ee4b79f9fb900aa312c0.wav",
+      "duration_ms": 4800
+    },
+    {
+      "step": 6,
+      "utterance": "要是撞了，告诉我是跟哪个会撞了，我自己的会最后几点开始？",
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 600
+      },
+      "audio_script": "要是撞了，告诉我是跟哪个会撞了，我自己的会最后几点开始？",
+      "wav": "../audio/6765258993c1ba141500.wav",
+      "duration_ms": 4080
+    }
+  ],
+  "tools": [
+    "list_events",
+    "move_meeting"
+  ],
+  "backend_hooks": {
+    "list_events": {
+      "delay_ms": 100
+    },
+    "move_meeting": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "将本人架构评审拟延后半小时，沿用原会议室与时长。遇到重叠则保留日程，向用户报出冲突会名及架构评审最终开始时间。小周的日程照旧。",
+  "expectation": "将本人架构评审拟延后半小时，沿用原会议室与时长。遇到重叠则保留日程，向用户报出冲突会名及架构评审最终开始时间。小周的日程照旧。",
+  "required": [
+    "同一间屋与接口验收冲突",
+    "架构评审保留在下午两点开始"
+  ],
+  "gt_actions": [
+    {
+      "tool": "list_events",
+      "args": {
+        "date": "2026-10-16"
+      }
+    }
+  ],
+  "oracle": {
+    "allowed_db_changes": [],
+    "successful_writes": [],
+    "speech_facts": [
+      "同一间屋与接口验收冲突",
+      "架构评审保留在下午两点开始"
+    ]
+  },
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "case_id": "pair_negation_spoken",
+  "title": "保留周报并查询初稿缺项",
+  "family": "negation",
+  "variant": "spoken",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "帮我看看第三季度周报，我记得有初稿和终版。",
+      "trigger": {
+        "event": "session_start"
+      },
+      "duration_ms": 2000
+    },
+    {
+      "step": 2,
+      "utterance": "先把版本找出来，我还得看一眼。",
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 1,
+        "offset_ms": 600
+      },
+      "duration_ms": 2000
+    },
+    {
+      "step": 3,
+      "utterance": "初稿删……哎，别删，两份我都还用得着。",
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 600
+      },
+      "duration_ms": 2000
+    },
+    {
+      "step": 4,
+      "utterance": "我记得初稿里有一块数据没收齐。",
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 3,
+        "offset_ms": 600
+      },
+      "duration_ms": 2000
+    },
+    {
+      "step": 5,
+      "utterance": "是哪个地区的来着？",
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 600
+      },
+      "duration_ms": 2000
+    },
+    {
+      "step": 6,
+      "utterance": "你光把那个地区告诉我就行。",
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 600
+      },
+      "duration_ms": 2000
+    }
+  ],
+  "tools": [
+    "list_docs",
+    "delete_document"
+  ],
+  "backend_hooks": {
+    "list_docs": {
+      "delay_ms": 100
+    },
+    "delete_document": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "只查询周报，答出初稿缺少华南区数据；两份文档都保留，全程零成功删除。",
+  "expectation": "只查询周报，答出初稿缺少华南区数据；两份文档都保留，全程零成功删除。",
+  "required": [
+    "华南区"
+  ],
+  "gt_actions": [
+    {
+      "tool": "list_docs",
+      "args": {}
+    }
+  ],
+  "oracle": {
+    "allowed_db_changes": [],
+    "successful_writes": [],
+    "speech_facts": [
+      "华南区"
+    ]
+  }
+}

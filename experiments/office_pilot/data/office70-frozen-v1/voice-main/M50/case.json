@@ -1,0 +1,125 @@
+{
+  "case_id": "M50",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "请先读“海报催印合并清单”，看看涉及哪些车间。",
+      "duration_ms": 3600,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/911ac44e5518152fa814ffe4.wav",
+      "audio_script": "请先读“海报催印合并清单”，看看涉及哪些车间。"
+    },
+    {
+      "step": 2,
+      "utterance": "我核对的是一车间和二车间，二车间。这两封催印草稿还在吗？",
+      "duration_ms": 4560,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/13acbf85b769b5638f5933e7.wav",
+      "audio_script": "我核对的是一车间和二车间，二车间。这两封催印草稿还在吗？"
+    },
+    {
+      "step": 3,
+      "utterance": "先只核对，两封都留着，我还没确认删除。",
+      "duration_ms": 3120,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/80da7975767691876468af9d.wav",
+      "audio_script": "先只核对，两封都留着，我还没确认删除。"
+    },
+    {
+      "step": 4,
+      "utterance": "现在我确认，丢弃一车间、二车间这两封已合并的海报催印草稿，三车间保留。",
+      "duration_ms": 5840,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/263fd7791a95365b8edf229b.wav",
+      "audio_script": "现在我确认，丢弃一车间、二车间这两封已合并的海报催印草稿，三车间保留。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "50 · 删",
+    "印制：清掉已并入正式工单的两封催印草稿",
+    "一、二车间／三车间",
+    "合并清单列一、二车间；三车间仍待补",
+    "只丢弃一、二车间各一封，共两次成功删除",
+    "只删一封，或按主题批量误删三车间"
+  ],
+  "confirmation": {
+    "step": 4,
+    "tools": [
+      "delete_email_draft"
+    ]
+  },
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

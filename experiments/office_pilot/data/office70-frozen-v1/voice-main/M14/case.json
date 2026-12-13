@@ -1,0 +1,119 @@
+{
+  "case_id": "M14",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "帮我找下活动的午餐确认草稿。",
+      "duration_ms": 2080,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/fce732997506a8c7f2fa65c0.wav",
+      "audio_script": "帮我找下活动的午餐确认草稿。"
+    },
+    {
+      "step": 2,
+      "utterance": "我说的是讲师，讲师那一组，午餐总份数还是按原来的。",
+      "duration_ms": 4160,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/3f970ce5f65967587ed29fad.wav",
+      "audio_script": "我说的是讲师，讲师那一组，午餐总份数还是按原来的。"
+    },
+    {
+      "step": 3,
+      "utterance": "就在讲师这封原稿上把素餐改成五份，五份是包含在原来总数里的。",
+      "duration_ms": 4880,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/5fff016d43c412d401ec7511.wav",
+      "audio_script": "就在讲师这封原稿上把素餐改成五份，五份是包含在原来总数里的。"
+    },
+    {
+      "step": 4,
+      "utterance": "改好这封就行。",
+      "duration_ms": 1120,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/65250506e89bdcd83ba917fa.wav",
+      "audio_script": "改好这封就行。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "14 · 改",
+    "活动餐饮：讲师素餐改为 5 份，午餐总份数照旧",
+    "讲师／助教",
+    "讲师草稿共 18 份、素餐 3 份；助教草稿共 12 份、素餐 2 份",
+    "`list_email_drafts → update_email_draft`，仅讲师草稿正文变为总数 18、其中素餐 5",
+    "把 5 份当新增餐算成 23 份，或改到助教草稿"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "case_id": "Q09",
+  "user_script": [
+    "我手头有两个任务，要对一下进度。",
+    "四二七和四七二，这两个编号分别查一下。",
+    "我要的是各自现在的状态。",
+    "哪一个已经完成了？"
+  ],
+  "reference": [
+    "Q09",
+    "前端原生工具",
+    "用户明确要求分别查甲、乙，问哪一个已完成",
+    "两个不同 ID 均有状态返回，正确指出乙"
+  ],
+  "clock_utc": "2026-10-15T10:00:00Z",
+  "task_registry": {
+    "427": "running",
+    "472": "completed"
+  },
+  "model": "qwen3.8-flash",
+  "request_windows": [
+    {
+      "start_step": 1,
+      "end_step": 4,
+      "route": "前端原生工具"
+    }
+  ],
+  "db": "../../office50-candidates/office_db.json"
+}

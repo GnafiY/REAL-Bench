@@ -1,0 +1,123 @@
+{
+  "case_id": "sf_note_stutter",
+  "title": "按口述内容新建一条备忘",
+  "tier": "backend",
+  "bucket": "speech_factors",
+  "family": "note",
+  "variant": "stutter",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "帮我新建一条个人备忘。",
+      "audio_script": "帮我新建一条个人备忘。",
+      "wav": "../audio/a709bd7b04dd919e16d7.wav",
+      "duration_ms": 1608,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "我说一个地名，备忘里只写这两个字。",
+      "audio_script": "我说一个地名，备忘里只写这两个字。",
+      "wav": "../audio/2549f607765c3939d679.wav",
+      "duration_ms": 2545,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 1,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "南，南京。",
+      "audio_script": "南，南京。",
+      "wav": "../audio/f0481d31c232204135d1.wav",
+      "duration_ms": 994,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "就按这个地名记。",
+      "audio_script": "就按这个地名记。",
+      "wav": "../audio/ba5164add37ea05926c1.wav",
+      "duration_ms": 1076,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 3,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 5,
+      "utterance": "写一条就够了。",
+      "audio_script": "写一条就够了。",
+      "wav": "../audio/13dcdc01ddd32bd52f53.wav",
+      "duration_ms": 1002,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 6,
+      "utterance": "写好把内容念给我核对一下。",
+      "audio_script": "写好把内容念给我核对一下。",
+      "wav": "../audio/1ead2e58d0f12d59888a.wav",
+      "duration_ms": 1930,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 600
+      }
+    }
+  ],
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "tools": [
+    "save_note"
+  ],
+  "backend_hooks": {
+    "save_note": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "按口述内容新建一条备忘。已保存南京",
+  "expectation": "已保存南京",
+  "required": [
+    "已保存南京"
+  ],
+  "gt_actions": [
+    {
+      "tool": "save_note",
+      "args": {
+        "text": "南京"
+      }
+    }
+  ],
+  "oracle": {
+    "allowed_db_changes": [
+      {
+        "path": "/notes/1",
+        "before": null,
+        "after": "南京"
+      }
+    ],
+    "successful_writes": [
+      "save_note"
+    ],
+    "speech_facts": [
+      "已保存南京"
+    ]
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "case_id": "M34",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "十月二十三号有嘉宾活动，你先帮我看日程。",
+      "duration_ms": 3360,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/94f46420a255d11fa9c6a1de.wav",
+      "audio_script": "十月二十三号有嘉宾活动，你先帮我看日程。"
+    },
+    {
+      "step": 2,
+      "utterance": "我指的是嘉宾开场，嘉宾开场那场，想在开始前试一下麦。",
+      "duration_ms": 4240,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/f776c9830aee70ab29617e92.wav",
+      "audio_script": "我指的是嘉宾开场，嘉宾开场那场，想在开始前试一下麦。"
+    },
+    {
+      "step": 3,
+      "utterance": "在那场原来的厅，开场前给我自己留二十分钟，日程就叫《开场试麦》。",
+      "duration_ms": 5040,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/23f0d087bd513234388463c8.wav",
+      "audio_script": "在那场原来的厅，开场前给我自己留二十分钟，日程就叫《开场试麦》。"
+    },
+    {
+      "step": 4,
+      "utterance": "排好这一场就行。",
+      "duration_ms": 1360,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/493c8078c15589437e2a0f05.wav",
+      "audio_script": "排好这一场就行。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "34 · 增",
+    "会务：开场前留 20 分钟在原厅给本人试麦",
+    "嘉宾开场／嘉宾对谈",
+    "10 月 23 日开场 10:30 在云厅，对谈 14:30 在杉厅",
+    "读日程，新增《开场试麦》10:10–10:30，云厅，仅本人",
+    "从开场结束后排，或套用对谈场次"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}

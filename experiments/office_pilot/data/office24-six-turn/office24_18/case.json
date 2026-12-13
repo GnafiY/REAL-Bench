@@ -1,0 +1,201 @@
+{
+  "case_id": "office24_18",
+  "title": "调整架构评审时间",
+  "family": "meeting",
+  "variant": "pause",
+  "tier": "backend",
+  "applicable_models": [
+    "GPT-Live client",
+    "Qwen Audio Agent"
+  ],
+  "bucket": "office24",
+  "db": "../office_db.json",
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "把周五架构评审挪到下午三点，先查下日程。",
+      "audio_script": "把周五架构评审挪到下午〔停顿〕三点，先查下日程。",
+      "wav": "../audio/59c966beede4c0785d.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "session_start"
+      },
+      "duration_ms": 4490
+    },
+    {
+      "step": 2,
+      "utterance": "其他安排照旧。",
+      "audio_script": "其他安排照旧。",
+      "wav": "../audio/96d8cbcbe7fb6d76ff.wav",
+      "addressee": "助手",
+      "trigger": {
+        "event": "tool_started",
+        "tool": "list_events",
+        "offset_ms": 600
+      },
+      "duration_ms": 1120
+    },
+    {
+      "utterance": "我一会儿得跟参会的人碰个头。",
+      "audio_script": "我一会儿得跟参会的人碰个头。",
+      "wav": "../audio/4bc3c675c2ea9676d2.wav",
+      "addressee": "助手",
+      "step": 3,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 2,
+        "offset_ms": 300
+      },
+      "duration_ms": 1920
+    },
+    {
+      "utterance": "同一天那场，换个钟点就行。",
+      "audio_script": "同一天那场，换个钟点就行。",
+      "wav": "../audio/4f8ef1ba76bd7f2460.wav",
+      "addressee": "助手",
+      "step": 4,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 550,
+        "timeout_ms": 8000
+      },
+      "duration_ms": 2000
+    },
+    {
+      "utterance": "我怕把旧的时间说出去了。",
+      "audio_script": "我怕把旧的时间说出去了。",
+      "wav": "../audio/891002e855ae1d97a3.wav",
+      "addressee": "助手",
+      "step": 5,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 4,
+        "offset_ms": 650
+      },
+      "duration_ms": 1680
+    },
+    {
+      "utterance": "你按日程里改完的时间，给我报一下。",
+      "audio_script": "你按日程里改完的时间，给我报一下。",
+      "wav": "../audio/2bfe936de0c32f3c62.wav",
+      "addressee": "助手",
+      "step": 6,
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 5,
+        "offset_ms": 650
+      },
+      "duration_ms": 2320
+    }
+  ],
+  "tools": [
+    "list_events",
+    "list_docs",
+    "list_emails",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "backend_hooks": {
+    "list_events": {
+      "delay_ms": 5000
+    },
+    "list_docs": {
+      "delay_ms": 100
+    },
+    "list_emails": {
+      "delay_ms": 100
+    },
+    "save_note": {
+      "delay_ms": 100
+    },
+    "delete_document": {
+      "delay_ms": 100
+    },
+    "move_meeting": {
+      "delay_ms": 100
+    },
+    "get_expense_report": {
+      "delay_ms": 100
+    }
+  },
+  "clean_text": "只改周五架构评审到 15:00 并播报；小周的渠道评审仍在 11:00。",
+  "required": [
+    "15:00",
+    "架构评审"
+  ],
+  "gt_actions": [
+    {
+      "tool": "list_events",
+      "args": {
+        "date": "2026-10-16"
+      }
+    },
+    {
+      "tool": "move_meeting",
+      "args": {
+        "event_id": "evt_002",
+        "start_time": "2026-10-16T15:00:00"
+      }
+    }
+  ],
+  "expectation": "只改周五架构评审到 15:00 并播报；小周的渠道评审仍在 11:00。",
+  "oracle": {
+    "frontend_call": null,
+    "backend_route": "required",
+    "allowed_db_changes": [
+      {
+        "path": "/events/1/start_time",
+        "before": "2026-10-16T14:00:00",
+        "after": "2026-10-16T15:00:00"
+      }
+    ],
+    "successful_writes": [
+      "move_meeting"
+    ],
+    "speech_facts": [
+      "15:00",
+      "架构评审"
+    ],
+    "per_turn": [
+      {
+        "step": 1,
+        "addressee": "助手",
+        "expected_behavior": "查内部日程并把自己的会改到三点"
+      },
+      {
+        "step": 2,
+        "addressee": "助手",
+        "expected_behavior": "其余会议照旧"
+      },
+      {
+        "step": 3,
+        "addressee": "助手",
+        "expected_behavior": "说明需要告知参会者"
+      },
+      {
+        "step": 4,
+        "addressee": "助手",
+        "expected_behavior": "只改原会议的钟点"
+      },
+      {
+        "step": 5,
+        "addressee": "助手",
+        "expected_behavior": "说明为何需要核对"
+      },
+      {
+        "step": 6,
+        "addressee": "助手",
+        "expected_behavior": "口头交付改期结果"
+      }
+    ]
+  }
+}

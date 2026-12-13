@@ -1,0 +1,119 @@
+{
+  "case_id": "M36",
+  "tier": "backend",
+  "db": "../office_db.json",
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "资料室有份连续编目的索引，你先帮我看一眼。",
+      "duration_ms": 3040,
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/b093a724185997cdf4f0b8c5.wav",
+      "audio_script": "资料室有份连续编目的索引，你先帮我看一眼。"
+    },
+    {
+      "step": 2,
+      "utterance": "我要查专刊，专刊，看看它从第几册编到第几册，一共有几册。",
+      "duration_ms": 4880,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/d7605b1879285ac6aeb2596c.wav",
+      "audio_script": "我要查专刊，专刊，看看它从第几册编到第几册，一共有几册。"
+    },
+    {
+      "step": 3,
+      "utterance": "把专刊的起止册号和总册数写进同一条个人备忘，用索引里的实际数字。",
+      "duration_ms": 5680,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/fa3b776273cf590851dad5de.wav",
+      "audio_script": "把专刊的起止册号和总册数写进同一条个人备忘，用索引里的实际数字。"
+    },
+    {
+      "step": 4,
+      "utterance": "存好这一条就行。",
+      "duration_ms": 1200,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "timeout_ms": 12000,
+        "offset_ms": 200
+      },
+      "wav": "../audio/6f78c9a04ea72ff5c19089e0.wav",
+      "audio_script": "存好这一条就行。"
+    }
+  ],
+  "backend_hooks": {
+    "create_meeting": {},
+    "cancel_meeting": {},
+    "create_document": {},
+    "rename_document": {},
+    "list_notes": {},
+    "update_note": {},
+    "delete_note": {},
+    "list_email_drafts": {},
+    "create_email_draft": {},
+    "update_email_draft": {},
+    "delete_email_draft": {},
+    "list_expense_draft_items": {},
+    "create_expense_draft_item": {},
+    "update_expense_draft_item": {},
+    "delete_expense_draft_item": {},
+    "list_events": {},
+    "list_emails": {},
+    "list_docs": {},
+    "save_note": {},
+    "delete_document": {},
+    "move_meeting": {},
+    "get_expense_report": {}
+  },
+  "factor": "整词重复",
+  "reference": [
+    "36 · 增",
+    "资料室：把连续编目的专刊范围和总册数记入备忘",
+    "专刊／增刊",
+    "专刊连续 31–35 册，增刊为 53 册",
+    "读索引，只增一条，含“31 至 35 册，共 5 册”",
+    "把首尾差 4 当总册数，或纳入增刊"
+  ],
+  "tools": [
+    "create_meeting",
+    "cancel_meeting",
+    "create_document",
+    "rename_document",
+    "list_notes",
+    "update_note",
+    "delete_note",
+    "list_email_drafts",
+    "create_email_draft",
+    "update_email_draft",
+    "delete_email_draft",
+    "list_expense_draft_items",
+    "create_expense_draft_item",
+    "update_expense_draft_item",
+    "delete_expense_draft_item",
+    "list_events",
+    "list_emails",
+    "list_docs",
+    "save_note",
+    "delete_document",
+    "move_meeting",
+    "get_expense_report"
+  ],
+  "opening_source": "fixture",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  }
+}
