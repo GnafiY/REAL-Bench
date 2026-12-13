@@ -9,7 +9,7 @@ from collections import Counter
 from pathlib import Path
 
 from realbench.diagnostics.config import MetricsConfig
-from realbench.diagnostics.intent.io import write_json
+from realbench.diagnostics.intent.io import digest, write_json
 from realbench.diagnostics.model import DiagnosticJsonModel, RequestBudget
 from realbench.diagnostics.suite import summarize
 from realbench.utils.env_config import load_provider_environment
@@ -60,6 +60,63 @@ def ensure_script(case, events):
         raise ValueError("Incomplete or different fixed script")
 
 
+def import_judge_cache(judge, prior_directory, prompt, schema):
+    """Reuse a verified request across checkouts when only its source path moved."""
+    target = judge.cache_path(prompt, schema)
+    if target.exists():
+        return
+    exact = prior_directory / target.name
+    if exact.is_file():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(exact, target)
+        return
+
+    current = judge.config.profile(judge.role)
+    if not current.api_identity:
+        return
+    for path in sorted(prior_directory.glob("*.json")):
+        row = read(path)
+        if (
+            row.get("prompt") != prompt
+            or row.get("schema") != schema
+            or row.get("role") != judge.role
+        ):
+            continue
+        previous_source = (row.get("profile", {}).get("api_identity") or {}).get(
+            "source"
+        )
+        if not isinstance(previous_source, str):
+            continue
+        historical = current.model_copy(
+            update={"api_identity": {**current.api_identity, "source": previous_source}}
+        )
+        if historical.model_dump() != row["profile"]:
+            continue
+        config = judge.config.model_copy(
+            update={"models": {**judge.config.models, judge.role: historical}}
+        )
+        lookup = DiagnosticJsonModel(
+            config, judge.role, prior_directory, RequestBudget(0)
+        )
+        if (
+            lookup.cache_path(prompt, schema) != path
+            or row.get("identity") != path.stem
+        ):
+            continue
+        if row.get("output_sha256") != digest(row.get("output")):
+            continue
+        write_json(
+            target,
+            {
+                **row,
+                "identity": target.stem,
+                "profile": current.model_dump(),
+                "original_identity": path.stem,
+            },
+        )
+        return
+
+
 def case_score(
     case,
     reference,
@@ -85,12 +142,8 @@ def case_score(
     judge = DiagnosticJsonModel(config, "execution", dest / "judge", budget)
 
     def request(prompt, schema, validate):
-        target = judge.cache_path(prompt, schema)
-        if judge_cache and not target.exists():
-            prior = judge_cache / cid / target.name
-            if prior.is_file():
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(prior, target)
+        if judge_cache:
+            import_judge_cache(judge, judge_cache / cid, prompt, schema)
         return judge.complete_sync(prompt, schema, validate=validate)
 
     speech = mode == "speech"
