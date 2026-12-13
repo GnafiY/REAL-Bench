@@ -1,4 +1,4 @@
-"""Text-only office trial using the frozen caller script and the Live backend profile."""
+"""Text-only office trial using the frozen caller script and a virtual tool clock."""
 
 import copy
 import json
@@ -11,26 +11,54 @@ from .evidence import read
 from .office_tools import office_tools
 
 
-async def trial(path, provider, http):
-    """Run one independent Responses conversation on a virtual user/tool clock."""
+def chat_output(body):
+    """Keep Chat tool history intact and normalize observations for the trial."""
+    choice = body["choices"][0]
+    message = choice["message"]
+    text = message.get("content") or message.get("refusal")
+    calls = message.get("tool_calls") or []
+    history_item = {"role": "assistant", "content": text}
+    output = []
+    if text:
+        output.append(
+            {"type": "message", "content": [{"type": "output_text", "text": text}]}
+        )
+    if calls:
+        history_item["tool_calls"] = calls
+        output.extend(
+            dict(type="function_call", call_id=call["id"], **call["function"])
+            for call in calls
+        )
+    return history_item, output
+
+
+async def trial(path, provider, http, *, chat=False):
+    """Run one independent text conversation on the user/tool clock."""
     case = read(path)
     basepath = path.parent / case["db"]
     db = read(basepath)
     tools = office_tools(db)
     system = f"你是中文办公助手。当前来电人是{db['current_user']['name']}，办公系统当前日期时间是 {db['mock_now']}。用简体中文自然、如实地答复。私人办公事实请使用办公工具，可利用同一通话中已查询到的事实。写入须遵循用户当前意愿，删除须用户明确确认具体文档。"
-    settings = provider._backend_settings(
-        system, [tools[t] for t in case["backend_hooks"]]
-    )
-    assert (
-        settings["model"] == "gpt-5.6-terra"
-        and settings["reasoning"]["effort"] == "low"
-    )
+    exposed = [tools[name] for name in case["backend_hooks"]]
+    if chat:
+        settings = dict(model=provider.model, **provider.args["extra_body"])
+        if exposed:
+            settings["tools"] = [tool.openai_schema for tool in exposed]
+        url = provider.base_url.rstrip("/") + "/chat/completions"
+        history = [dict(role="system", content=system)]
+        effort = settings["reasoning_effort"]
+    else:
+        settings = provider._backend_settings(system, exposed)
+        effort = settings["reasoning"]["effort"]
+        assert settings["model"] == "gpt-5.6-terra" and effort == "low"
+        url = provider._responses_url
+        history = []
     result = dict(
         case_id=case["case_id"],
         case_sha256=digest(path),
         db_sha256=digest(basepath),
         model=settings["model"],
-        effort="low",
+        effort=effort,
         trial=1,
         events=[],
         response_ids=[],
@@ -39,7 +67,6 @@ async def trial(path, provider, http):
         result.update(status="not_applicable", reason="requires_native_qwen_frontend")
         return result
     script = case["user_script"]
-    history = []
     events = result["events"]
     step = 0
     last_end = 0
@@ -90,30 +117,37 @@ async def trial(path, provider, http):
     now = next_end()
     add_users(now)
     try:
-        for n in range(32):
-            response = await http.post(
-                provider._responses_url,
-                json={
+        for _ in range(180 if chat else 32):
+            payload = (
+                {**settings, "messages": history}
+                if chat
+                else {
                     **settings,
                     "input": history,
                     "store": False,
                     "include": ["reasoning.encrypted_content"],
-                },
+                }
             )
+            response = await http.post(url, json=payload)
             if not response.is_success:
                 raise RuntimeError(f"HTTP {response.status_code}")
             body = response.json()
-            if body.get("status") != "completed":
+            if chat:
+                message, output = chat_output(body)
+                history.append(message)
+            elif body.get("status") != "completed":
                 raise RuntimeError(
                     "response_"
                     + str(body.get("status"))
                     + "_"
                     + str((body.get("incomplete_details") or {}).get("reason"))
                 )
+            else:
+                output = body["output"]
+                history.extend(output)
             result["response_ids"].append(body["id"])
-            history.extend(body["output"])
             calls = []
-            for item in body["output"]:
+            for item in output:
                 if item["type"] == "message" and item.get("phase") != "commentary":
                     text = "".join(
                         b.get("text") or b.get("refusal", "")
@@ -127,7 +161,10 @@ async def trial(path, provider, http):
                         )
                 if item["type"] == "function_call":
                     name = item["name"]
-                    args = json.loads(item["arguments"])
+                    try:
+                        args = json.loads(item["arguments"])
+                    except (TypeError, ValueError):
+                        args = item["arguments"]
                     events.append(
                         dict(
                             kind="tool_start",
@@ -153,8 +190,11 @@ async def trial(path, provider, http):
                     try:
                         out = (
                             tools[name](**args)
-                            if name in case["backend_hooks"]
-                            else {"ok": False, "error": "unknown tool"}
+                            if name in case["backend_hooks"] and isinstance(args, dict)
+                            else {
+                                "ok": False,
+                                "error": "unknown tool or invalid arguments",
+                            }
                         )
                     except (TypeError, ValueError) as e:
                         out = {"ok": False, "error": type(e).__name__}
@@ -168,11 +208,16 @@ async def trial(path, provider, http):
                             result=copy.deepcopy(out),
                         )
                     )
+                    tool_text = json.dumps(out, ensure_ascii=False)
                     history.append(
                         dict(
+                            role="tool", tool_call_id=item["call_id"], content=tool_text
+                        )
+                        if chat
+                        else dict(
                             type="function_call_output",
                             call_id=item["call_id"],
-                            output=json.dumps(out, ensure_ascii=False),
+                            output=tool_text,
                         )
                     )
                 now = max(x[0] for x in calls)
@@ -189,7 +234,14 @@ async def trial(path, provider, http):
         else:
             result["termination"] = "model_step_limit"
         result.update(status="completed", delivered_turns=step, final_db=db)
-    except (httpx.HTTPError, RuntimeError) as exc:
+    except (
+        httpx.HTTPError,
+        RuntimeError,
+        ValueError,
+        KeyError,
+        TypeError,
+        IndexError,
+    ) as exc:
         result.update(
             status="infrastructure_error",
             reason=str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__,

@@ -145,6 +145,43 @@ def test_message_attachment_empty_string_is_not_equivalent_to_null():
         app._create_message("owner", "Text.", "")
 
 
+@pytest.mark.parametrize(
+    "actual,expected,passed",
+    [
+        (["Koenraad"], ["Self", "Koenraad"], False),
+        (["Self", "Koenraad"], ["Koenraad"], False),
+        ([], ["Self"], False),
+        (["Self"], [], False),
+        (["Wrong"], [], False),
+        (["Self", "Wrong"], ["Self"], False),
+        (["Koenraad", "Self"], ["Self", "Koenraad"], True),
+        (None, [], True),
+        ([], None, True),
+    ],
+)
+def test_calendar_attendees_match_full_reference_without_implicit_self(
+    actual, expected, passed
+):
+    rows = compare_args(
+        "CalendarApp__add_calendar_event",
+        {"attendees": actual},
+        {"attendees": expected},
+        user_name="Self",
+    )
+    row = next(row for row in rows if row["parameter"] == "attendees")
+    assert row["checker"] == "unordered_list_checker"
+    assert row["passed"] is passed
+
+
+def test_calendar_attendee_policy_does_not_need_a_guessed_user_identity():
+    assert (
+        checked(
+            "CalendarApp__add_calendar_event", "attendees", ["Other"], ["Self", "Other"]
+        )["passed"]
+        is False
+    )
+
+
 @pytest.mark.parametrize("method", ["send_email", "reply_to_email"])
 def test_actual_mail_tool_normalizes_null_omitted_and_empty_list(method):
     states = []

@@ -10,22 +10,31 @@ from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
+from realbench.diagnostics.execution import VERSION
 from realbench.diagnostics.execution.bindings import ReferenceBindings
 from realbench.diagnostics.execution.checks import canonical_tool, compare_args
 from realbench.diagnostics.execution.effects import EffectEvaluator
 from realbench.diagnostics.execution.matching import match_operations
 from realbench.diagnostics.execution.order import journal_scope
+from realbench.diagnostics.execution.parameter_f1 import parameter_f1_score
+from realbench.diagnostics.execution.provenance import (
+    STAGE_POLICY_VERSION,
+    observed_environment_bindings,
+    operation_stage,
+)
 from realbench.diagnostics.execution.scoring import (
     aggregate,
+    call_em_score,
     dependency_edges,
     dimension,
     order_score,
     parameter_score,
     tool_score,
 )
+from realbench.domains.gaia2.calendar_attendees import CalendarAttendeeRules
 from realbench.utils.errors import error_detail
 
-METADATA_CACHE_VERSION = "realbench-execution-metadata/1"
+METADATA_CACHE_VERSION = "realbench-execution-metadata/2"
 
 
 def _extract_metadata(tools):
@@ -35,6 +44,7 @@ def _extract_metadata(tools):
             "write": tool.write_operation,
             "app": tool.class_instance.name,
             "defaults": {a.name: a.default for a in tool.args if a.has_default},
+            "parameters": [a.name for a in tool.args],
         }
         for name, tool in tools._operations.items()
     }
@@ -260,6 +270,8 @@ class Gaia2ExecutionAdapter:
 
     def evaluate(self, task, evidence, judge):
         refs = reference_operations(task, self.tools)
+        stage_rows = evidence.stages.get("stages", [])
+        staged = bool(evidence.stages) or len(task.scenario.stages) > 1
         scope = journal_scope(evidence)
         sequences = Counter(
             getattr(op, "journal_sequence", None) for op in evidence.operations
@@ -282,11 +294,23 @@ class Gaia2ExecutionAdapter:
                 "succeeded": not op.error,
                 "return_value": op.result,
                 "evidence": op,
+                "stage": operation_stage(op, stage_rows)[0] if staged else None,
+                "stage_source": operation_stage(op, stage_rows)[1]
+                if staged
+                else "legacy_unstaged",
             }
             for op in evidence.operations
             if op.kind == "WRITE" and op.requestor == "assistant"
         ]
+        unknown_stages = [
+            call["id"]
+            for call in actual
+            if staged
+            and call["stage"] is None
+            and call["stage_source"] != "stage_not_released"
+        ]
         # READ results are actual observations, never oracle answer substitutions.
+        self.calendar_attendees = CalendarAttendeeRules(task, actual)
         # Bind a reference READ only when its supplied arguments match and all
         # eligible observed returns agree. This resolves participant/user lookup
         # references without adding READs to the four-part score.
@@ -357,16 +381,29 @@ class Gaia2ExecutionAdapter:
             str(user.get(k) or "") for k in ("first_name", "last_name")
         ).strip()
         cache = {}
-        stage_times = {
-            r["stage"]: r["started"]["time"]
-            for r in evidence.stages.get("stages", [])
-            if r.get("started")
-        }
+        self.observed_bindings = observed_environment_bindings(task, evidence)
+
+        def calendar_checks(ref, call, rows):
+            for row in rows:
+                if (
+                    row["parameter"] == "attendees"
+                    and ref["tool"] == "CalendarApp__add_calendar_event"
+                ):
+                    reviewed = self.calendar_attendees.check(
+                        ref["id"], call["args"].get("attendees"), call
+                    )
+                    if reviewed is not None:
+                        row.update(
+                            passed=reviewed["passed"],
+                            reason="task_calendar_attendee_policy",
+                            task_policy=reviewed,
+                        )
+            return rows
 
         def compare(ref, call, name=""):
             key = (ref["id"], call["id"])
             if key in cache:
-                return copy.deepcopy(cache[key])
+                return calendar_checks(ref, call, copy.deepcopy(cache[key]))
             current_user_id = None
             before_key = call["evidence"].before_frame
             if (
@@ -420,28 +457,65 @@ class Gaia2ExecutionAdapter:
                             error_detail=error_detail(exc, include_message=True),
                         )
             cache[key] = copy.deepcopy(rows)
-            return rows
+            return calendar_checks(ref, call, rows)
 
-        # Unreleased requirements cannot be satisfied by earlier unrelated work.
-        # Partition matching candidates by release time without influencing order
-        # or effects; missing-stage reference nodes have no eligible calls.
-        eligible_actual = actual
+        # Call-start stage is descriptive only: late work can satisfy an earlier
+        # request. Keep the existing application/cardinality/parameter objective.
+        # Reuse all non-calendar comparison results while resolving the actual
+        # old calendar object used by preservation checks.
+        def match(constraints=None):
+            return match_operations(
+                refs,
+                actual,
+                self.user_name,
+                compare,
+                eligibility=lambda ref, call: ref["app"] == call["app"],
+                observed_bindings=self.observed_bindings,
+                constraints=constraints,
+            )
 
-        def eligible_compare(ref, call, name=""):
-            return compare(ref, call, name)
+        seen_origins = {()}
+        converged = False
+        for _ in range(len(refs) + 1):
+            matching = match()
+            if not self.calendar_attendees.bind_origins(refs, actual, matching):
+                converged = True
+                break
+            signature = tuple(sorted(self.calendar_attendees.bound_origins.items()))
+            if signature in seen_origins:
+                break
+            seen_origins.add(signature)
+        if not converged:
+            # Never keep a selected producer whose own correspondence changes
+            # because of the membership conclusion it was used to support.
+            self.calendar_attendees.bound_origins = {}
+            matching = match()
+            matching["warnings"].append("calendar_origin_binding_did_not_converge")
 
-        matching = match_operations(
-            refs,
-            eligible_actual,
-            self.user_name,
-            eligible_compare,
-            eligibility=lambda ref, call: ref["app"] == call["app"]
-            and (
-                not evidence.stages
-                or ref["stage"] in stage_times
-                and call["time"] >= stage_times[ref["stage"]]
-            ),
+        from realbench.diagnostics.execution.llm_correspondence import (
+            review_correspondence,
         )
+
+        program_origins = copy.deepcopy(self.calendar_attendees.bound_origins)
+
+        def rematch(constraints):
+            self.calendar_attendees.bound_origins = copy.deepcopy(program_origins)
+            seen = set()
+            for _ in range(len(refs) + 1):
+                reviewed = match(constraints)
+                if not self.calendar_attendees.bind_origins(refs, actual, reviewed):
+                    return reviewed
+                signature = tuple(sorted(self.calendar_attendees.bound_origins.items()))
+                if signature in seen:
+                    break
+                seen.add(signature)
+            raise ValueError("reviewed calendar origin binding did not converge")
+
+        matching, correspondence_review = review_correspondence(
+            task, evidence, refs, actual, matching, judge, rematch
+        )
+        if correspondence_review["status"] != "applied":
+            self.calendar_attendees.bound_origins = program_origins
         events = [
             {"event_id": e.id, "dependencies": e.dependencies}
             for e in task.scenario.events
@@ -481,33 +555,76 @@ class Gaia2ExecutionAdapter:
         for index, checks in matching["checks"].items():
             review_bound_checks(index, checks)
 
-        bindings = ReferenceBindings(refs, actual, matching)
+        bindings = ReferenceBindings(refs, actual, matching, self.observed_bindings)
+        # Retain only evidence that existing matching/effect checks compute.
+        # Parameter metrics must not trigger additional candidate judgments.
+        parameter_evidence = {}
 
         def candidate_checks(index, choice):
             if matching["alternatives"].get(index) == [choice]:
-                return matching["checks"].get(index, [])
-            rows = bindings.checks(
-                refs[index],
-                actual[choice],
-                compare(refs[index], actual[choice]),
-                self.user_name,
-            )
-            return review_bound_checks(index, rows)
+                rows = matching["checks"].get(index, [])
+            else:
+                rows = bindings.checks(
+                    refs[index],
+                    actual[choice],
+                    compare(refs[index], actual[choice]),
+                    self.user_name,
+                )
+                rows = review_bound_checks(index, rows)
+            parameter_evidence[index, choice] = copy.deepcopy(rows)
+            return rows
 
         effects = (
             EffectEvaluator(self, refs, actual, matching, candidate_checks).evaluate()
             if refs
             else self.query(task, evidence, judge)
         )
+        for index, choices in matching["alternatives"].items():
+            for choice in choices:
+                if choice is None or (index, choice) in parameter_evidence:
+                    continue
+                if choices == [choice]:
+                    parameter_evidence[index, choice] = copy.deepcopy(
+                        matching["checks"].get(index, [])
+                    )
+                    continue
+                ref, call = refs[index], actual[choice]
+                cached = cache.get((ref["id"], call["id"]))
+                if cached is not None:
+                    parameter_evidence[index, choice] = bindings.checks(
+                        ref,
+                        call,
+                        calendar_checks(ref, call, copy.deepcopy(cached)),
+                        self.user_name,
+                    )
         dimensions = {
             "tools": tool_score(refs, actual, matching)
             if refs
             else dimension([], "query_uses_binary_business_result"),
-            "parameters": parameter_score(refs, actual, matching, self.user_name),
+            "parameters": parameter_score(
+                refs,
+                actual,
+                matching,
+                self.user_name,
+                candidate_checks=parameter_evidence,
+            ),
             "order": order_score(refs, actual, edges, matching),
             "effects": effects,
         }
         total = aggregate(dimensions)
+        parameter_f1 = parameter_f1_score(
+            refs,
+            actual,
+            matching,
+            candidate_checks=parameter_evidence,
+            reference_arguments={
+                e.id: e.arguments for e in task.scenario.events if e.kind == "reference"
+            },
+            tool_metadata={
+                (canonical_name(name), meta["app"]): meta
+                for name, meta in self.tools.items()
+            },
+        )
         reason = evidence.source.get("termination_reason")
         diagnostic_only = reason in {
             "infrastructure_error",
@@ -522,18 +639,47 @@ class Gaia2ExecutionAdapter:
                 reason="invalid_trial_diagnostic_only",
             )
         return {
-            "version": "realbench-real-execution/1",
+            "version": VERSION,
             "status": "measured"
             if total["score"] is not None
             else "evidence_incomplete",
             "dimensions": dimensions,
+            "call_em": call_em_score(refs, actual, matching),
+            "parameter_f1": parameter_f1,
             "total": total,
             "matching": matching,
+            "llm_correspondence": correspondence_review,
             "diagnostic_only": diagnostic_only,
             "weights": {"tools": 25, "parameters": 35, "order": 10, "effects": 30},
             "reference_count": len(refs),
             "actual_count": len(actual),
             "stages": evidence.stages,
+            "stage_matching_policy": STAGE_POLICY_VERSION,
+            "unknown_stage_calls": unknown_stages,
+            "operation_stages": [
+                {
+                    "actual_id": call["id"],
+                    "stage": call["stage"],
+                    "source": call["stage_source"],
+                }
+                for call in actual
+            ],
+            "requirement_assignments": [
+                {
+                    "reference_id": ref["id"],
+                    "requirement_stage": ref["stage"],
+                    "actual_candidates": [
+                        {
+                            "actual_id": actual[index]["id"],
+                            "execution_stage": actual[index]["stage"],
+                        }
+                        if index is not None
+                        else None
+                        for index in matching["alternatives"].get(i, [None])
+                    ],
+                }
+                for i, ref in enumerate(refs)
+            ],
         }
 
     @staticmethod

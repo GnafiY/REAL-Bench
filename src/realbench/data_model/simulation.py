@@ -34,6 +34,7 @@ from realbench.data_model.language import (
 )
 from realbench.data_model.message import Message, Tick
 from realbench.data_model.persona import PersonaConfig
+from realbench.data_model.r05 import R05Report
 from realbench.data_model.run_config import (
     AudioNativeConfig,
     RunSettings,
@@ -213,10 +214,8 @@ class BaseRunConfig(RunSettings):
             derived.add("transcription_language")
         if audio.transcription_language is not None and audio.provider != "openai":
             raise ValueError("transcription_language applies only to OpenAI Realtime")
-        if audio.voice is not None and audio.provider != "openai":
-            raise ValueError(
-                "voice override is supported for openai; Live uses live_config.voice"
-            )
+        if audio.voice is not None and audio.provider not in {"openai", "openai_live"}:
+            raise ValueError("voice override is supported for openai and openai_live")
         if audio.provider == "livekit":
             from realbench.data_model.cascaded import CascadedConfigRequest
 
@@ -354,6 +353,21 @@ class VoiceRunConfig(BaseRunConfig, VoiceRunSettings):
     agent and a voice streaming user simulator, with a FullDuplexOrchestrator
     managing the tick-based simulation.
     """
+
+    @model_validator(mode="before")
+    @classmethod
+    def default_live_run_settings(cls, value):
+        """Enable Live recording and make retries explicit for Live runs."""
+        if isinstance(value, dict):
+            audio = value.get("audio_native_config")
+            provider = (
+                audio.get("provider")
+                if isinstance(audio, dict)
+                else getattr(audio, "provider", None)
+            )
+            if provider == "openai_live":
+                return {"audio_taps": True, "max_retries": 0, **value}
+        return value
 
     # ---- Properties ----
 
@@ -1351,12 +1365,22 @@ class Results(BaseModel):
     simulations: list[SimulationRun] = Field(
         description="The list of simulations.", default_factory=list
     )
+    r05: R05Report | None = Field(
+        default=None, description="Batch-level Qwen foreground/background latency."
+    )
     simulation_index: list[SimulationIndexEntry] | None = Field(
         default=None,
         description="Lightweight simulation summaries for dir format. "
         "Populated on save (dir format) and used for integrity validation "
         "on load and by the web frontend.",
     )
+
+    @model_serializer(mode="wrap")
+    def serialize_r05(self, handler):
+        data = handler(self)
+        if self.r05 is None:
+            data.pop("r05", None)
+        return data
 
     # ---- Format detection and path resolution ----
 

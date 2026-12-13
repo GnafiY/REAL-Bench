@@ -35,7 +35,7 @@ DATASETS = REPO / "data/datasets"
 DOMAIN_PATH = Path("realbench/domains/gaia2")
 REWRITES = Path(__file__).with_name("compact_three_stage.tsv")
 SOURCE_SHA256 = "703d244a7437235ab7814a4993f4147847b881ce253ddaaf48520eed593c1810"
-REVISION = "compact-100-three-stage-ascii-v3"
+REVISION = "compact-100-three-stage-ascii-v4"
 ASCII_PUNCTUATION = str.maketrans(
     {"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "--"}
 )
@@ -1045,7 +1045,7 @@ def main() -> None:
         help="Root of the archived single-stage dataset (or COMPACT_STAGE1_DATA_DIR)",
     )
     parser.add_argument(
-        "--output", type=Path, default=DATASETS / "compact-100-three-stage"
+        "--output", type=Path, default=DATASETS / "compact-100-three-stage-v4"
     )
     parser.add_argument(
         "--saasr-config",

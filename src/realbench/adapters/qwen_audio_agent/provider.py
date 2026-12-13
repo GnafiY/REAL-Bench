@@ -44,6 +44,7 @@ class QwenAgentProvider:
         self.reader = None
         self.failure = None
         self.metadata = {}
+        self._delegation_ids: set[str] = set()
         self.input_sample_rate = None
         self.diagnostics_enabled = False
         self.backend_inputs = {}
@@ -74,6 +75,22 @@ class QwenAgentProvider:
             and self.failure is None
             and getattr(self.ws, "state", State.OPEN) == State.OPEN
         )
+
+    @property
+    def observed_delegation_count(self) -> int | None:
+        """Count confirmed top-level prompts from either bridge event format."""
+        if self.failure is not None:
+            return None
+        if self.metadata.get("backend_delegation_observation") is True:
+            return len(self._delegation_ids)
+        if self.backend_observer_ready:
+            return sum(
+                row.get("role") == "prompt"
+                and row.get("accepted") is True
+                and not row.get("internal")
+                for row in self.backend_inputs.values()
+            )
+        return None
 
     def _failed(self, error, operation):
         if self.failure is None:
@@ -178,6 +195,10 @@ class QwenAgentProvider:
 
     def record(self, event):
         """Persist diagnostic events without copying raw media or credentials."""
+        if event.get("type") == "backend_delegation_started":
+            delegation_id = event.get("id")
+            if isinstance(delegation_id, str) and delegation_id:
+                self._delegation_ids.add(delegation_id)
         if event.get("type") == "error":
             error = self._bridge_error(event, "Qwen bridge error", "receive")
             event = {
@@ -224,11 +245,22 @@ class QwenAgentProvider:
             "backend_native_operation",
         }:
             if self.diagnostics_enabled and event.get("type") == "diagnostic_backend":
-                self.backend_inputs[event.get("id", str(len(self.backend_inputs)))] = {
+                identity = event.get("id", str(len(self.backend_inputs)))
+                previous = self.backend_inputs.get(identity, {})
+                observed = {
                     k: v
                     for k, v in event.items()
                     if k not in {"type", "received_monotonic"}
                 }
+                for field, accepted in (
+                    ("submitted_monotonic", None),
+                    ("confirmed_monotonic", True),
+                ):
+                    if field in previous:
+                        observed[field] = previous[field]
+                    elif event.get("accepted") is accepted:
+                        observed[field] = event["received_monotonic"]
+                self.backend_inputs[identity] = observed
             if self.persistent_tasks_enabled:
                 payload = dict(
                     event, session_id=event.get("session_id") or self.session_id
@@ -257,6 +289,8 @@ class QwenAgentProvider:
         self.cleanup_errors.clear()
         self.sent_audio_chunks = 0
         self.failure = None
+        self.metadata = {}
+        self._delegation_ids.clear()
         self.events = asyncio.Queue(maxsize=10000)
         self.backend_events = Queue(maxsize=DEFAULT_QWEN_AGENT_BACKEND_EVENT_QUEUE_SIZE)
         self.backend_capabilities = None
@@ -380,6 +414,7 @@ class QwenAgentProvider:
                     "type"
                 ) in {
                     "backend_task_state",
+                    "backend_delegation_started",
                     "backend_native_operation",
                     "backend_observer_ready",
                 }:

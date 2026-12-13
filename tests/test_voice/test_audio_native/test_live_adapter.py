@@ -40,11 +40,13 @@ def _tick():
 def test_default_audio_native_config_uses_gpt_live_setup():
     from realbench.data_model.run_config import AudioNativeConfig
 
-    config = AudioNativeConfig()
+    assert AudioNativeConfig().provider == "openai"
+    config = AudioNativeConfig(provider="openai_live")
 
     assert config.provider == "openai_live"
     assert config.model == "gpt-live-1"
     assert config.live_config is not None
+    assert config.live_config.delegation_mode == "client"
     assert config.live_config.backend_model == DEFAULT_OPENAI_LIVE_BACKEND_MODEL
     assert config.live_config.backend_reasoning_effort == "low"
     assert config.live_config.voice == "marin"
@@ -151,6 +153,7 @@ def test_live_audio_delta_is_converted_before_playback():
 
 def test_live_caller_speech_and_barge_in_are_forwarded(monkeypatch):
     adapter = _adapter()
+    adapter._live_config.caller_boundary_mode = "signalled"
     monkeypatch.setattr(type(adapter), "is_connected", property(lambda self: True))
     calls = []
     monkeypatch.setattr(adapter.provider, "signal_caller_speech", calls.append)

@@ -2,8 +2,8 @@
   "version": "gaia2-stage-hotwords-v2",
   "task_id": "0181_xz8p2c2tq9ui6qbwada8czelgm3g5j9l",
   "model": "deepseek-flash",
-  "input_sha256": "39a208b64b322331f17635b2e1190fd3006c246d9ce0a856b5452c2597c8fd7a",
-  "review_input_sha256": "ca0af02c4e25bc7f4368b0450ef385f4744a2c9de67ef0fb7653a0013383e9ae",
+  "input_sha256": "a605a06b80a0a70b0e875c1e79a3425f57472ab072ddb340fc22e45306e8475d",
+  "review_input_sha256": "a605a06b80a0a70b0e875c1e79a3425f57472ab072ddb340fc22e45306e8475d",
   "prompt_sha256": "fe54f234b46460c3510be4d183cea3f1191e17a68749311c474c591d4ecf0802",
   "weight": 50,
   "baseline_profile_sha256": "d16b33a4a16e8ecc133a1795a3de98971b0bf5ad194f522c85f0770ccf3e9dcf",
@@ -28,6 +28,16 @@
       "stage": 2,
       "text": "Jakarta",
       "original_source": "stage2.source_task"
+    },
+    "stage2.existing_catalog.4": {
+      "stage": 2,
+      "text": "Sutrisno Widyatama",
+      "original_source": "GPT-Live-1_已确认ASR题目与录音.zip / 音频明细.csv / simulation_id=d42ac712-bc31-4ac4-b06d-9014d98d84c8"
+    },
+    "stage2.existing_catalog.5": {
+      "stage": 2,
+      "text": "Sutopo Widyatmoko",
+      "original_source": "GPT-Live-1_已确认ASR题目与录音.zip / 音频明细.csv / simulation_id=d42ac712-bc31-4ac4-b06d-9014d98d84c8"
     }
   },
   "stages": [
@@ -86,19 +96,37 @@
           "source": "stage2.existing_catalog.3",
           "reason": "Reviewed distinctive name, place or product in the current v3 stage.",
           "weight": 50
+        },
+        {
+          "text": "Sutrisno Widyatama",
+          "kind": "person",
+          "source": "stage2.existing_catalog.4",
+          "reason": "Human-confirmed proper noun from reviewed historical Agent playback.",
+          "weight": 50
+        },
+        {
+          "text": "Sutopo Widyatmoko",
+          "kind": "person",
+          "source": "stage2.existing_catalog.5",
+          "reason": "Human-confirmed proper noun from reviewed historical Agent playback.",
+          "weight": 50
         }
       ],
       "new_terms": [
         "S. W.",
-        "Jakarta"
+        "Jakarta",
+        "Sutrisno Widyatama",
+        "Sutopo Widyatmoko"
       ],
       "active_vocabulary": {
         "Moscow State University, Research Center": 50,
         "Tverskaya Street 12": 50,
         "S. W.": 50,
-        "Jakarta": 50
+        "Jakarta": 50,
+        "Sutrisno Widyatama": 50,
+        "Sutopo Widyatmoko": 50
       },
-      "vocabulary_sha256": "54bafbde16f71999ce0f12f057cbbec3c6963c2add03c3b5e68932f52c8a51a3"
+      "vocabulary_sha256": "79c3f41fc75c8b5e75b2c5e49cf5c73540643b42f83da70e8da548062a2d23f6"
     }
   ],
   "phrase_coverage_removed": [],
@@ -111,7 +139,19 @@
   "weight_policy": "first-50-cumulative-v1",
   "v3_review": {
     "parent_profile_sha256": "d16b33a4a16e8ecc133a1795a3de98971b0bf5ad194f522c85f0770ccf3e9dcf",
-    "source_binding": "literal current v3 stage text",
+    "source_binding": "current v3 task input plus retained human-confirmed GPT-Live-1 playback evidence",
     "manual_replacement_profile": true
+  },
+  "retained_audio_review": {
+    "archive": "GPT-Live-1_已确认ASR题目与录音.zip",
+    "archive_sha256": "219632ba622356dd0e882d1a02350dc0da09daee773635f9dd1f6bd1c0b166e8",
+    "task_id": "0181_xz8p2c2tq9ui6qbwada8czelgm3g5j9l",
+    "stage": 3,
+    "simulation_id": "d42ac712-bc31-4ac4-b06d-9014d98d84c8",
+    "terms": [
+      "Sutrisno Widyatama",
+      "Sutopo Widyatmoko"
+    ],
+    "evidence_sha256": "a605a06b80a0a70b0e875c1e79a3425f57472ab072ddb340fc22e45306e8475d"
   }
 }

@@ -48,7 +48,6 @@ from realbench.voice.utils.transcript_utils import compute_proportional_user_tra
 # Type variables for generic full-duplex orchestrator
 StreamingAgentT = TypeVar("StreamingAgentT", bound=FullDuplexAgent)
 StreamingUserT = TypeVar("StreamingUserT", bound=FullDuplexUser)
-USER_TURN_END_QUIET_TICKS = 3
 
 
 def _merge_final_live_transcript(ticks, final_live_transcript, final_media=None):
@@ -503,7 +502,7 @@ class FullDuplexOrchestrator(BaseOrchestrator[StreamingAgentT, StreamingUserT, T
         return " | ".join(parts)
 
     USER_TURN_END_QUIET_TICKS = 3
-    AGENT_SILENCE_NUDGE_TICKS = 300
+    AGENT_SILENCE_NUDGE_SECONDS = 60
     AGENT_SILENCE_NUDGE_LIMIT = 3
     AGENT_SILENCE_NUDGE_TEXT = (
         "Sorry, I didn't catch anything. Any update on my request?"
@@ -529,7 +528,7 @@ class FullDuplexOrchestrator(BaseOrchestrator[StreamingAgentT, StreamingUserT, T
         if not self._caller_speech_active:
             return
         self._caller_quiet_ticks += 1
-        if self._caller_quiet_ticks >= USER_TURN_END_QUIET_TICKS:
+        if self._caller_quiet_ticks >= self.USER_TURN_END_QUIET_TICKS:
             self._caller_speech_active = False
             signal(False)
 
@@ -573,11 +572,14 @@ class FullDuplexOrchestrator(BaseOrchestrator[StreamingAgentT, StreamingUserT, T
                     ),
                 )
         if (
-            self.scenario_stages is not None
+            getattr(self.agent, "provider", None) == "openai_live"
+            and self.scenario_stages is not None
+            and self.tick_duration_seconds is not None
             and not communication_busy
             and self._nudges_sent < self.AGENT_SILENCE_NUDGE_LIMIT
-            and self.step_count - self._last_agent_activity_step
-            >= self.AGENT_SILENCE_NUDGE_TICKS
+            and (self.step_count - self._last_agent_activity_step)
+            * self.tick_duration_seconds
+            >= self.AGENT_SILENCE_NUDGE_SECONDS
         ):
             nudge = getattr(self.user, "queue_scenario_input", None)
             if nudge is not None:
@@ -728,7 +730,9 @@ class FullDuplexOrchestrator(BaseOrchestrator[StreamingAgentT, StreamingUserT, T
                 self.tick_duration_seconds,
             )
         tick.agent_chunk = deepcopy(agent_chunk)
-        if agent_chunk is not None and (agent_chunk.content or agent_tool_calls):
+        if agent_tool_calls or (
+            agent_chunk and (agent_chunk.contains_speech or agent_chunk.content)
+        ):
             self._last_agent_activity_step = self.step_count
         scene_audio = getattr(self.user, "saasr_session", None)
         if scene_audio is not None:
@@ -783,6 +787,13 @@ class FullDuplexOrchestrator(BaseOrchestrator[StreamingAgentT, StreamingUserT, T
 
         self.step_count += 1
         self.environment.sync_tools()
+        disconnect_reason = getattr(self.agent, "disconnect_reason", None)
+        if disconnect_reason and not self.done:
+            logger.warning(
+                "Live connection lost; grading the recorded call: {}", disconnect_reason
+            )
+            self.termination_reason = TerminationReason.CALL_DISCONNECTED
+            self.done = True
 
     def _process_participant_turn(
         self,

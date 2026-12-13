@@ -2,8 +2,8 @@
   "version": "gaia2-stage-hotwords-v2",
   "task_id": "0579_6n668fwqc5g3rgj1nj9stog9dze1vono__cancel_v1",
   "model": "deepseek-flash",
-  "input_sha256": "6a5ff06f2cd7e421d6a8aee8fa532a20f377f365c94e5abdbf75c6086988e75a",
-  "review_input_sha256": "24447163605f71c84c60bed4f1347c247daaff523bb94c83e41c3e3e81b4dc57",
+  "input_sha256": "c671f4157b9400b312b3eac7606b248250983ba4df53a8e047ab885deefa6025",
+  "review_input_sha256": "c671f4157b9400b312b3eac7606b248250983ba4df53a8e047ab885deefa6025",
   "prompt_sha256": "fe54f234b46460c3510be4d183cea3f1191e17a68749311c474c591d4ecf0802",
   "weight": 50,
   "baseline_profile_sha256": "a92acb4c0b199f9c5dcaed93dd0d870e47f5c8bb41838524ee5d7f15691c0f1c",
@@ -28,6 +28,16 @@
       "stage": 2,
       "text": "Saskia Kaiser",
       "original_source": "stage2.source_task"
+    },
+    "stage2.existing_catalog.4": {
+      "stage": 2,
+      "text": "Zara Saeed",
+      "original_source": "GPT-Live-1_已确认ASR题目与录音.zip / 音频明细.csv / simulation_id=0e0efa6d-3981-465c-956a-793ccf1e962e"
+    },
+    "stage2.existing_catalog.5": {
+      "stage": 2,
+      "text": "Zara Naylor",
+      "original_source": "GPT-Live-1_已确认ASR题目与录音.zip / 音频明细.csv / simulation_id=0e0efa6d-3981-465c-956a-793ccf1e962e"
     }
   },
   "stages": [
@@ -86,19 +96,37 @@
           "source": "stage2.existing_catalog.3",
           "reason": "完整人名，含独特拼写，适合作为热词",
           "weight": 50
+        },
+        {
+          "text": "Zara Saeed",
+          "kind": "person",
+          "source": "stage2.existing_catalog.4",
+          "reason": "Human-confirmed proper noun from reviewed historical Agent playback.",
+          "weight": 50
+        },
+        {
+          "text": "Zara Naylor",
+          "kind": "person",
+          "source": "stage2.existing_catalog.5",
+          "reason": "Human-confirmed proper noun from reviewed historical Agent playback.",
+          "weight": 50
         }
       ],
       "new_terms": [
         "Helmut Schneider",
-        "Saskia Kaiser"
+        "Saskia Kaiser",
+        "Zara Saeed",
+        "Zara Naylor"
       ],
       "active_vocabulary": {
         "Glow in The Dark Fun Lab Kids Science Experiment Kit": 50,
         "Rohini Deshpande": 50,
         "Helmut Schneider": 50,
-        "Saskia Kaiser": 50
+        "Saskia Kaiser": 50,
+        "Zara Saeed": 50,
+        "Zara Naylor": 50
       },
-      "vocabulary_sha256": "2b14018fec021b8256294a49ae7955f35930d2605322f707ee285488381ef4c6"
+      "vocabulary_sha256": "949b2411e3c45418d9341de463be7863eb9cbfb5cb4c48a936ba0827dfb20ffe"
     }
   ],
   "phrase_coverage_removed": [
@@ -129,7 +157,19 @@
   "weight_policy": "first-50-cumulative-v1",
   "v3_review": {
     "parent_profile_sha256": "c3b946a348acb9ec74b398c91b4dab66e36639e20ce0e0fbb515e29f0dedad6f",
-    "source_binding": "literal current v3 stage text",
-    "manual_replacement_profile": false
+    "source_binding": "current v3 task input plus retained human-confirmed GPT-Live-1 playback evidence",
+    "manual_replacement_profile": true
+  },
+  "retained_audio_review": {
+    "archive": "GPT-Live-1_已确认ASR题目与录音.zip",
+    "archive_sha256": "219632ba622356dd0e882d1a02350dc0da09daee773635f9dd1f6bd1c0b166e8",
+    "task_id": "0579_6n668fwqc5g3rgj1nj9stog9dze1vono__cancel_v1",
+    "stage": 3,
+    "simulation_id": "0e0efa6d-3981-465c-956a-793ccf1e962e",
+    "terms": [
+      "Zara Saeed",
+      "Zara Naylor"
+    ],
+    "evidence_sha256": "c671f4157b9400b312b3eac7606b248250983ba4df53a8e047ab885deefa6025"
   }
 }

@@ -222,6 +222,10 @@ class _LiveInputAudioTrack(AudioStreamTrack):
         return frame
 
 
+class LiveDisconnected(ConnectionError):
+    """The active Live session is closed."""
+
+
 class OpenAILiveProvider(OpenAIRealtimeProvider):
     """Keep media continuous while exposing the existing agent event contract.
 
@@ -269,6 +273,8 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
         self._channel_open = asyncio.Event()
         self._started = asyncio.Event()
         self._closed = asyncio.Event()
+        self._session_closed_seen = False
+        self.disconnect_reason: str | None = None
         self._closing = False
         self._events: asyncio.Queue[dict] = asyncio.Queue()
         self._normalized_events: deque[BaseRealtimeEvent] = deque()
@@ -286,7 +292,8 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
         self._continued: set[str] = set()
         self._continuation_response_ids: dict[str, str] = {}
         self._surfaced: set[str] = set()
-        self.delegation_count = 0
+        self._delegation_ids: set[tuple[str, str]] = set()
+        self._delegation_observation_gap = False
         self._backend_output_bytes = 0
         self._backend_output_items = 0
         self._frame_clamped_outputs = 0
@@ -387,14 +394,14 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
         self._last_sent_at = time.time()
         if self._ws_transport:
             if self._ws is None or self._ws_closed:
-                raise ConnectionError("Live websocket is not open")
+                raise LiveDisconnected("Live websocket is not open")
             asyncio.run_coroutine_threadsafe(
                 self._ws.send(json.dumps(event)), self._loop
             )
             self._record("sent", event)
             return
         if self._channel is None or self._channel.readyState != "open":
-            raise ConnectionError("Live data channel is not open")
+            raise LiveDisconnected("Live data channel is not open")
         self._channel.send(json.dumps(event))
         self._record("sent", event)
 
@@ -462,6 +469,33 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
 
         asyncio.create_task(_unmute())
 
+    @property
+    def delegation_count(self) -> int:
+        """Count unique backend delegations observed in this session."""
+        return len(self._delegation_ids)
+
+    @property
+    def observed_delegation_count(self) -> int | None:
+        """Return a count when delegation events were observable through closure."""
+        if not self.session_id or self._delegation_observation_gap:
+            return None
+        if self._session_closed_seen or not (self._closing or self._closed.is_set()):
+            return self.delegation_count
+        return None
+
+    def _record_delegation(self, event: dict) -> None:
+        delegation_id = event.get("delegation_id")
+        if not delegation_id and isinstance(
+            delegation := event.get("delegation"), dict
+        ):
+            delegation_id = delegation.get("id")
+        if isinstance(delegation_id, str) and delegation_id:
+            self._delegation_ids.add(("delegation", delegation_id))
+        elif isinstance(event_id := event.get("event_id"), str) and event_id:
+            self._delegation_ids.add(("event", event_id))
+        else:
+            self._delegation_observation_gap = True
+
     def _accept_event(self, event: dict) -> None:
         self._last_received_event = event.get("type")
         self._last_received_at = time.time()
@@ -480,7 +514,10 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
                     else None
                 ),
             )
+        elif event["type"] == "session.delegation.created":
+            self._record_delegation(event)
         elif event["type"] == "session.closed":
+            self._session_closed_seen = True
             self._closed.set()
             self._log_transport_evidence(
                 "session_closed_event",
@@ -495,6 +532,8 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
 
     @property
     def is_connected(self) -> bool:
+        if self._closed.is_set():
+            return False
         if self._ws_transport:
             return self._ws is not None and not self._ws_closed
         return self._peer is not None and self._peer.connectionState not in {
@@ -507,8 +546,11 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
         if self._ws_transport:
             if self._ws is not None or self._closing:
                 raise RuntimeError("Create a new Live provider for each session")
+            endpoint = urlsplit(self._sessions_url)
             self._ws = await websockets.connect(
-                self._sessions_url.replace("https://", "wss://", 1),
+                endpoint._replace(
+                    scheme="wss" if endpoint.scheme == "https" else "ws"
+                ).geturl(),
                 additional_headers={"Authorization": f"Bearer {self.api_key}"},
                 open_timeout=20,
                 max_size=None,
@@ -548,6 +590,7 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
         @peer.on("connectionstatechange")
         def on_state() -> None:
             if not self._closing and peer.connectionState in {"failed", "closed"}:
+                self._closed.set()
                 self._events.put_nowait(
                     {
                         "type": "error",
@@ -760,7 +803,7 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
 
     async def send_audio(self, audio_data: bytes) -> None:
         if self._ws_transport:
-            if self._ws is None or self._ws_closed:
+            if not self.is_connected:
                 self._log_transport_evidence(
                     "send_audio_not_connected",
                     ws_present=self._ws is not None,
@@ -768,24 +811,27 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
                     queued_events=self._events.qsize(),
                     closing=self._closing,
                 )
-                raise ConnectionError("Live websocket is not connected")
+                raise LiveDisconnected("Live websocket is not connected")
             self._last_sent_event = "session.input_audio.append"
             self._last_sent_at = time.time()
             self._record(
                 "sent",
                 {"type": "session.input_audio.append", "audio_bytes": len(audio_data)},
             )
-            await self._ws.send(
-                json.dumps(
-                    {
-                        "type": "session.input_audio.append",
-                        "audio": base64.b64encode(audio_data).decode("ascii"),
-                    }
+            try:
+                await self._ws.send(
+                    json.dumps(
+                        {
+                            "type": "session.input_audio.append",
+                            "audio": base64.b64encode(audio_data).decode("ascii"),
+                        }
+                    )
                 )
-            )
+            except websockets.exceptions.ConnectionClosed as error:
+                raise LiveDisconnected("Live websocket is not connected") from error
             return
         if not self.is_connected or self._input_track is None:
-            raise ConnectionError("Live audio track is not connected")
+            raise LiveDisconnected("Live audio track is not connected")
         self._input_track.append(audio_data)
 
     def _record_tool_output(self, call_id: str, text: str, *, clamped: bool) -> None:
@@ -978,21 +1024,23 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
                 )
             ]
         if event_type == "session.delegation.created":
-            if self._client is not None:
+            if self._client is not None and not self._closing:
                 self._client.delegate(data)
-            self.delegation_count += 1
         elif event_type == "session.closed" and not self._closing:
             self._log_transport_evidence(
                 "session_closed_during_conversation",
                 closing=self._closing,
                 payload=data,
             )
-            raise ConnectionError(
-                f"Live session closed during conversation: {self.session_id}"
-            )
+            self.disconnect_reason = f"Live session closed: {self.session_id}"
         elif event_type == "error":
             error = data.get("error")
-            if isinstance(error, dict) and self._recover_from_full_input_buffer(error):
+            if not isinstance(error, dict):
+                error = {"message": error}
+            if error.get("code") == "webrtc_connection_closed":
+                self.disconnect_reason = f"Live transport closed: {self.session_id}"
+                return []
+            if self._recover_from_full_input_buffer(error):
                 return []
             client_event_id = (
                 error.get("client_event_id") if isinstance(error, dict) else None
@@ -1075,7 +1123,7 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
         return [parse_realtime_event(data)]
 
     async def receive_events(self) -> AsyncGenerator[BaseRealtimeEvent, None]:
-        while self.is_connected:
+        while self.is_connected or self._normalized_events or not self._events.empty():
             if self._normalized_events:
                 yield self._normalized_events.popleft()
                 continue
@@ -1159,16 +1207,11 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
             raise
         except Exception as error:
             transport_error = error
-            self._events.put_nowait(
-                {
-                    "type": "error",
-                    "error": {
-                        "code": "webrtc_connection_closed",
-                        "message": str(error),
-                    },
-                }
-            )
         finally:
+            if not self._closing and not self._session_closed_seen:
+                self._events.put_nowait(
+                    {"type": "error", "error": {"code": "webrtc_connection_closed"}}
+                )
             self._ws_closed = True
             self._closed.set()
             self._log_transport_evidence(
@@ -1186,8 +1229,6 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
                 else None,
                 error=str(transport_error) if transport_error is not None else None,
                 errno=getattr(transport_error, "errno", None),
-                close_code=getattr(transport_error, "code", None),
-                close_reason=getattr(transport_error, "reason", None),
                 close_rcvd=getattr(transport_error, "rcvd", None),
                 close_sent=getattr(transport_error, "sent", None),
                 ws_close_code=getattr(self._ws, "close_code", None),

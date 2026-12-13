@@ -1,6 +1,7 @@
 """Stage 3: independently check each intent against the other side's raw text."""
 
 import asyncio
+from collections.abc import Awaitable
 from typing import Any
 
 from realbench.diagnostics.intent import PIPELINE_VERSION
@@ -310,22 +311,22 @@ async def evaluate(
     validation_profile: ValidationProfile | None = None,
     definition_metadata: dict[str, Any] | None = None,
     previous: dict[str, Any] | None = None,
+    *,
+    extractions: tuple[Awaitable[dict[str, Any]], Awaitable[dict[str, Any]]]
+    | None = None,
 ) -> dict[str, Any]:
+    """Judge each direction when its source extraction is ready.
+
+    With pending extractions, gt/prediction supply only the immutable raw input
+    envelopes. Each judge still sees exactly its source intent and the other
+    side's raw text, never that side's extracted intent.
+    """
     if gt and prediction and gt["id"] != prediction["id"]:
         raise ValueError("Cannot evaluate different request IDs")
-    result: dict[str, Any] = {
-        "method": METHOD,
-        "version": PIPELINE_VERSION,
-        "id": (gt or prediction or {}).get("id"),
-        "stage": "evaluation",
-        "profile_sha256": digest(profile.model_dump()),
-        "metadata": (gt or prediction or {}).get("input", {}).get("metadata", {}),
-        "definition": definition_metadata or {"name": "custom"},
-        "gt_sha256": digest(gt.get("intent")) if gt else None,
-        "prediction_sha256": digest(prediction.get("intent")) if prediction else None,
-    }
 
     async def run_direction(direction, source, target):
+        if extractions is not None:
+            source = await extractions[0 if direction == "forward" else 1]
         return direction, await check_direction(
             direction,
             source,
@@ -343,6 +344,19 @@ async def evaluate(
         run_direction("forward", gt, prediction),
         run_direction("backward", prediction, gt),
     )
+    if extractions is not None:
+        gt, prediction = await asyncio.gather(*extractions)
+    result: dict[str, Any] = {
+        "method": METHOD,
+        "version": PIPELINE_VERSION,
+        "id": (gt or prediction or {}).get("id"),
+        "stage": "evaluation",
+        "profile_sha256": digest(profile.model_dump()),
+        "metadata": (gt or prediction or {}).get("input", {}).get("metadata", {}),
+        "definition": definition_metadata or {"name": "custom"},
+        "gt_sha256": digest(gt.get("intent")) if gt else None,
+        "prediction_sha256": digest(prediction.get("intent")) if prediction else None,
+    }
     result.update(dict(directions))
     statuses = {result[name]["status"] for name in DIRECTIONS}
     result["status"] = next(

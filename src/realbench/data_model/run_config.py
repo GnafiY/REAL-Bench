@@ -90,7 +90,7 @@ class AudioNativeConfig(BaseModel):
 
     voice: Optional[str] = Field(
         default=None,
-        description="Explicit OpenAI Realtime voice; Live uses live_config.voice.",
+        description="Explicit OpenAI Realtime or OpenAI Live voice.",
     )
 
     # Cascaded config (for livekit provider)
@@ -149,7 +149,7 @@ class AudioNativeConfig(BaseModel):
     @model_validator(mode="after")
     def resolve_provider_model(self):
         """Resolve the model for the selected provider when none was supplied."""
-        if self.model == DEFAULT_AUDIO_NATIVE_MODELS[DEFAULT_AUDIO_NATIVE_PROVIDER]:
+        if "model" not in self.model_fields_set:
             self.model = DEFAULT_AUDIO_NATIVE_MODELS[self.provider]
         return self
 

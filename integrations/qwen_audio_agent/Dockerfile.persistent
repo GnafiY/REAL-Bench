@@ -2,7 +2,7 @@
 ARG BASE_IMAGE=realbench-qwen-agent:local
 FROM ${BASE_IMAGE}
 USER root
-COPY bridge.mjs persistent-observer.mjs errors.mjs lifecycle.mjs /opt/realbench-bridge/
+COPY bridge.mjs core.mjs persistent-observer.mjs errors.mjs lifecycle.mjs /opt/realbench-bridge/
 LABEL org.realbench.qwen-agent.persistent-observer="1" \
       org.realbench.qwen-agent.bridge-errors="1"
 USER node

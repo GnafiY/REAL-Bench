@@ -52,6 +52,7 @@ class _AudioSpan:
     start_index: int
     end_index: int
     boundary: str = "audio_silence"
+    response_id: str | None = None
 
 
 def _nearest(position: float, spans: list[_AudioSpan]) -> tuple[int, float]:
@@ -61,9 +62,14 @@ def _nearest(position: float, spans: list[_AudioSpan]) -> tuple[int, float]:
 
 
 def _session_groups(
-    ticks: list[Tick], session: str, records: list[tuple[int, LiveTranscriptTick]]
+    ticks: list[Tick],
+    session: str,
+    records: list[tuple[int, LiveTranscriptTick]],
+    *,
+    split_responses: bool,
 ) -> list[UtteranceGroup]:
     fragments = []
+    seen_fragments = set()
     activity = []
     durations = {ticks[i].tick_duration_seconds for i, _ in records}
     direct = all(
@@ -105,14 +111,32 @@ def _session_groups(
             else round(tick.tick_id * duration * 1000, 6)
         )
         if direct:
+            packets = (
+                [
+                    packet
+                    for packet in raw.get("media_timeline", [])
+                    if packet["role"] == "agent" and packet.get("response_id")
+                ]
+                if split_responses
+                else []
+            )
             activity.extend(
                 _AudioSpan(
                     (a - raw["media_origin"]) * 1000,
                     (b - raw["media_origin"]) * 1000,
                     index,
                     index,
+                    response_id=response_id,
                 )
                 for a, b in raw["speech_intervals"]
+                for a, b, response_id in (
+                    [
+                        (max(a, p["start"]), min(b, p["end"]), p["response_id"])
+                        for p in packets
+                        if a < p["end"] and p["start"] < b
+                    ]
+                    or [(a, b, None)]
+                )
             )
         for a, b in [] if direct else metadata.speech_intervals_ms:
             if not 0 <= a < b <= duration * 1000 + 1e-6:
@@ -128,6 +152,10 @@ def _session_groups(
             )
         for fragment in metadata.fragments:
             if fragment.speaker == "agent" and fragment.text:
+                if split_responses and fragment.event_id is not None:
+                    if fragment.event_id in seen_fragments:
+                        continue
+                    seen_fragments.add(fragment.event_id)
                 aligned = metadata.alignment == "played_audio"
                 fragments.append(
                     _Fragment(
@@ -152,12 +180,23 @@ def _session_groups(
                 )
     spans: list[_AudioSpan] = []
     for span in sorted(activity, key=lambda s: (s.start_ms, s.end_ms)):
-        if not spans or span.start_ms - spans[-1].end_ms >= LIVE_SILENCE_MS:
+        new_response = (
+            spans
+            and span.response_id
+            and spans[-1].response_id
+            and span.response_id != spans[-1].response_id
+        )
+        if (
+            not spans
+            or new_response
+            or span.start_ms - spans[-1].end_ms >= LIVE_SILENCE_MS
+        ):
             span.boundary = "session_start" if not spans else "audio_silence"
             spans.append(span)
         else:
             spans[-1].end_ms = max(spans[-1].end_ms, span.end_ms)
             spans[-1].end_index = max(spans[-1].end_index, span.end_index)
+            spans[-1].response_id = spans[-1].response_id or span.response_id
     if not spans and not fragments:
         return []
     # Preserve orphan text as unresolved evidence, never as a scored silence clip.
@@ -203,7 +242,16 @@ def _session_groups(
             if fragment.audio_end_ms is not None
             else fragment.release_ms + duration * 1000
         )
-        matches = [
+        exact_matches = (
+            [
+                ordinal
+                for ordinal, span in enumerate(spans)
+                if position < span.end_ms and tick_end > span.start_ms
+            ]
+            if split_responses and fragment.audio_start_ms is not None
+            else []
+        )
+        matches = exact_matches or [
             ordinal
             for ordinal, (start, end) in enumerate(bounds)
             if position < end and tick_end > start
@@ -213,10 +261,15 @@ def _session_groups(
             selected = matches[0]
             if len(matches) > 1:
                 ties[selected].add(ticks[fragment.index].tick_id)
+                if split_responses:
+                    for ordinal in matches:
+                        problems[ordinal].add("Transcript overlaps multiple replies")
         else:
             # Retain distant text with the nearest group; record the timing mismatch.
             selected, _ = _nearest(position, spans)
             outside[selected].add(ticks[fragment.index].tick_id)
+        if split_responses and direct and fragment.audio_start_ms is None:
+            problems[selected].add("Transcript has no playback timestamp")
         if selected < previous:
             raise ValueError("Live caption association would reorder recorded text")
         previous = selected
@@ -349,7 +402,9 @@ def _session_groups(
     return groups
 
 
-def live_utterance_groups(ticks: list[Tick]) -> list[UtteranceGroup]:
+def live_utterance_groups(
+    ticks: list[Tick], *, split_responses: bool = False
+) -> list[UtteranceGroup]:
     """Group recorded audio first; retain unresolved text/audio with explicit reasons."""
     sessions: dict[str, list[tuple[int, LiveTranscriptTick]]] = {}
     for index, tick in enumerate(ticks):
@@ -358,7 +413,9 @@ def live_utterance_groups(ticks: list[Tick]) -> list[UtteranceGroup]:
     return [
         group
         for session, records in sessions.items()
-        for group in _session_groups(ticks, session, records)
+        for group in _session_groups(
+            ticks, session, records, split_responses=split_responses
+        )
     ]
 
 

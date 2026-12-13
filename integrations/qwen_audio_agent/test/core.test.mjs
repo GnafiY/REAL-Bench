@@ -125,9 +125,42 @@ test('backend diagnostics preserve native promises, stage ownership and child is
   assert.equal(events.at(-1).internal, true)
   resolve('original result')
   assert.equal(await promise, 'original result')
-  assert.ok(events.filter(e => e.id === first.id).every(e => e.stage === 0))
+  assert.ok(events.filter(e => e.type === 'diagnostic_backend' && e.id === first.id)
+    .every(e => e.stage === 0))
+  assert.deepEqual(events.filter(e => e.type === 'backend_delegation_started'), [
+    { type: 'backend_delegation_started', id: first.id },
+  ])
   backend.client.drainMidTurnQueue({ sessionId: 'coordinator' })
   assert.equal(events.at(-1).content, 'later change')
   assert.equal(events.at(-1).accepted, true)
   assert.equal(events.at(-1).stage, 1)
+})
+
+test('delegation starts are observable with backend diagnostics disabled', async () => {
+  const { observeBackend } = await import('../core.mjs')
+  const events = []
+  let complete
+  const pending = new Promise(resolve => { complete = resolve })
+  const backend = {
+    coordinatorSessions: new Map([['owner', { sessionId: 'coordinator' }]]),
+    client: {
+      request: (_, params) => params.reject ? Promise.reject(new Error('rejected')) : pending,
+      handleUpdate: notification => notification,
+    },
+  }
+  observeBackend(backend, event => events.push(event), undefined, { diagnostics: false })
+  const params = { sessionId: 'coordinator', prompt: ['private'] }
+  assert.equal(backend.client.request('session/prompt', params), pending)
+  assert.equal(events.length, 0)
+  backend.client.handleUpdate({ sessionId: 'coordinator' })
+  backend.client.handleUpdate({ sessionId: 'coordinator' })
+  complete()
+  await pending
+  await backend.client.request('_session/steering', params)
+  await backend.client.request('session/prompt', { sessionId: 'child' })
+  await assert.rejects(backend.client.request('session/prompt', { ...params, reject: true }))
+  assert.deepEqual(events, [{ type: 'backend_delegation_started', id: events[0].id }])
+  await backend.client.request('session/prompt', params)
+  assert.equal(events.length, 2)
+  assert.notEqual(events[0].id, events[1].id)
 })

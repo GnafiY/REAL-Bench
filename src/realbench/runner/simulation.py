@@ -165,6 +165,7 @@ def run_simulation(
         recorder = EvidenceRecorder(
             orchestrator.environment, orchestrator.task, diagnostics_dir / "evidence"
         )
+        recorder.stage_tracker = getattr(orchestrator, "scenario_stages", None)
         recorder.metrics_config = metrics_config.model_dump(mode="json")
         recorder.communicate_scoring = communicate_scoring.model_dump(mode="json")
         if recorder.communicate_scoring.get("judge"):
@@ -176,11 +177,14 @@ def run_simulation(
         enable_diagnostics = getattr(agent, "enable_diagnostics", None)
         if enable_diagnostics is not None:
             enable_diagnostics()
+        sidecar_name = metrics_config.state_sidecar_directory
         if (
             "state_interaction" in metrics_config.measures
             and metrics_config.state_sidecar == "online_full"
+            and sidecar_name is not None
         ):
-            if metrics_config.state_management == "window_graph":
+            state_directory = diagnostics_dir / sidecar_name
+            if metrics_config.state_management != "event":
                 from realbench.diagnostics.state.window_graph import tool_definitions
                 from realbench.diagnostics.state.window_worker import WindowGraphWorker
 
@@ -188,7 +192,7 @@ def run_simulation(
                     orchestrator.task,
                     recorder,
                     metrics_config,
-                    diagnostics_dir / "state_window_graph",
+                    state_directory,
                     tool_definitions(orchestrator.environment),
                 )
             else:
@@ -198,7 +202,7 @@ def run_simulation(
                     orchestrator.task,
                     recorder,
                     metrics_config,
-                    diagnostics_dir / "state_sidecar",
+                    state_directory,
                     capabilities={
                         name: tool.openai_schema["function"]
                         for name, tool in orchestrator.environment.tools.tools.items()

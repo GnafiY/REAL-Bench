@@ -60,26 +60,46 @@ def text_outcome(case, row, initial, judge):
     return dict(reward=reward, checks=checks, delivery=detail)
 
 
-async def infer_text(cases, out, ids, workers):
+def qwen_text_profile():
+    """Resolve the backend profile used by the saved Qwen text evaluation."""
+    from realbench.utils.api_config import get_api_configuration
+
+    provider = get_api_configuration(kind="qw").backend()
+    if (
+        provider.model != "qwen3.8-flash"
+        or provider.api != "chat"
+        or provider.args.get("extra_body", {}).get("reasoning_effort") != "none"
+    ):
+        raise ValueError("Expected qwen3.8-flash Chat with reasoning_effort=none")
+    return provider
+
+
+async def infer_text(cases, out, ids, workers, *, chat=False):
     import httpx
 
-    from realbench.adapters.openai.live_provider import OpenAILiveProvider
-    from realbench.data_model.live_config import LiveConfig
     from realbench.diagnostics.intent.io import write_json
 
     from .terra_trial import trial
 
-    provider = OpenAILiveProvider(
-        model="gpt-live-1",
-        config=LiveConfig(
-            delegation_mode="client",
-            backend_model="gpt-5.6-terra",
-            backend_reasoning_effort="low",
-        ),
-    )
+    if chat:
+        provider = qwen_text_profile()
+        api_key = provider.api_key.get_secret_value()
+    else:
+        from realbench.adapters.openai.live_provider import OpenAILiveProvider
+        from realbench.data_model.live_config import LiveConfig
+
+        provider = OpenAILiveProvider(
+            model="gpt-live-1",
+            config=LiveConfig(
+                delegation_mode="client",
+                backend_model="gpt-5.6-terra",
+                backend_reasoning_effort="low",
+            ),
+        )
+        api_key = provider.api_key
     sem = asyncio.Semaphore(workers)
     async with httpx.AsyncClient(
-        headers={"Authorization": f"Bearer {provider.api_key}"}, timeout=75
+        headers={"Authorization": f"Bearer {api_key}"}, timeout=75
     ) as http:
 
         async def one(name):
@@ -87,7 +107,7 @@ async def infer_text(cases, out, ids, workers):
             if path.is_file():
                 return
             async with sem:
-                row = await trial(cases / name / "case.json", provider, http)
+                row = await trial(cases / name / "case.json", provider, http, chat=chat)
                 write_json(path, row)
                 print(name, row["status"], flush=True)
 
@@ -202,6 +222,10 @@ def grade(args, ids):
         pass_at_1=passed / (passed + failed) if passed + failed else None,
         cases=results,
     )
+    if args.model == "qwen-text":
+        summary["not_applicable"] = {
+            f"office24_{n:02}": "requires_native_qwen_frontend" for n in range(5, 9)
+        }
     write_json(scores / "summary.json", summary)
     print(
         f"Pass@1 {passed}/{passed + failed}; missing {summary['missing']}. {scores / 'summary.json'}"
@@ -210,7 +234,7 @@ def grade(args, ids):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("model", choices=["live", "terra"])
+    parser.add_argument("model", choices=["live", "terra", "qwen-text"])
     parser.add_argument("--phase", choices=["all", "infer", "score"], default="all")
     parser.add_argument(
         "--cases-dir",
@@ -224,7 +248,9 @@ def main():
     parser.add_argument(
         "--metrics-config", type=Path, default=Path("examples/office-metrics.yaml")
     )
-    parser.add_argument("--workers", type=int, default=3, help="Terra text concurrency")
+    parser.add_argument(
+        "--workers", type=int, default=3, help="Text inference concurrency"
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     if args.workers < 1:
@@ -262,6 +288,8 @@ def main():
             case_sha256={n: checksum(args.cases_dir / n / "case.json") for n in ids},
             db_sha256=checksum(args.cases_dir / "office_db.json"),
         )
+        if args.model == "qwen-text":
+            identity["text_profile"] = qwen_text_profile().public()
         record = args.save_to / "office20.json"
         if record.is_file() and read(record) != identity:
             parser.error("Run directory belongs to a different cohort or model")
@@ -273,7 +301,13 @@ def main():
                 infer_live(args.cases_dir, args.save_to / "live", ids)
             else:
                 asyncio.run(
-                    infer_text(args.cases_dir, args.save_to / "text", ids, args.workers)
+                    infer_text(
+                        args.cases_dir,
+                        args.save_to / "text",
+                        ids,
+                        args.workers,
+                        chat=args.model == "qwen-text",
+                    )
                 )
         if args.phase != "infer":
             grade(args, ids)

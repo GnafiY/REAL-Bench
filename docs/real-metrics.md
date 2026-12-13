@@ -5,7 +5,7 @@ configuration, see [metrics-inventory.md](metrics-inventory.md).
 
 The optional diagnostics suite reports intent fidelity, four execution
 scores and unified voice interaction measurements alongside the task's environment
-result. State interaction and concise feedback are
+result. State interaction, concise feedback and R03 handoff efficiency are
 additional opt-in modules. The execution adapter covers the Gaia2 tasks, including
 the 200 request variants in the 1,000-task population, and their three
 requests. Agent implementations share the same environment and playback evidence;
@@ -34,6 +34,14 @@ python integrations/qwen_audio_agent/build_image.py ../qwen-audio-agent \
 The HPC smoke helper accepts `--metrics-config`. Set diagnostic models in
 `config/realbench.env` using the JUDGE role and its diagnostic subroles.
 
+The unified profile also enables R05. After a Qwen voice batch, the runner
+uses the selected Qwen image as the base for a fixed ACP backend and measures
+result delivery under quiet and caller-speaking conditions. The
+`r05` configuration block sets repeats and timing for this batch-level
+experiment. Results are stored under `r05` in the run's `results.json` and
+are included by `realbench metrics summarize`. See the
+[R05 experiment guide](../integrations/qwen_audio_agent/experiments/r05/README.md).
+
 Changing runtime-bound code requires reference verification and sealing through
 `realbench gaia2 verify --reference --workers 8 --seal` before a Gaia2 live run.
 
@@ -53,6 +61,21 @@ realbench metrics export data/results/metrics-example --output metrics.json
 number of independently graded saved calls. Request budgets apply per call to
 diagnostics other than `state_interaction`. Online and saved-evidence State
 interpretation have no request-count cap; their actual requests are still counted.
+The unified configuration uses `state_management: grounding` to compute
+**Groundedness** from sealed evidence. Text uses delivered messages. Speech uses
+played replies grouped from transcript fragments, with evidence limited to what
+was available to the speaking component before the reply began. New runs and
+saved-evidence rescoring share this path. The forward rate is null in this mode.
+
+A reply scores 1 when all its substantive claims are supported and 0 when a
+claim is unsupported or contradicted. `grounding.consistent_rate` averages these
+binary scores. Replies without substantive claims are marked not applicable.
+Unassessable replies have no score. `grounding.coverage` divides the number of
+decided replies by the total of decided and unassessable replies. Both rates
+use task-equal averaging across a batch. Historical results retain their
+original metric versions and denominators.
+
+Select `state_management: window_graph` to compute both State metrics.
 State progressivity uses changes supported by the recorded events. The
 interpreter uses the visible dialogue for short replies and returns an empty
 interpretation for fragments with no usable state content. A window with no
@@ -72,14 +95,33 @@ results, phase-state snapshots and delivered audio timelines. Its manifest check
 file hashes. Scores and model request records are in `evaluations/<profile>/`.
 Model response replay validates content hashes; changing input or policy invalidates
 its cache. No Agent operation is repeated to obtain a diagnostic score.
-State writes scores and compact window details in `state_interaction.json`.
-Each window records its event IDs, progress, Grounding evidence references, and
-scoring issues. The online worker publishes its progress in `status.json` and
+State writes scores and evaluation details in `state_interaction.json`.
+Groundedness records a verdict and score for each Agent reply. Graph scoring also records
+window events and progress. The online worker publishes its progress in `status.json` and
 keeps compact judge responses in its request cache. Full events and tool payloads
 are available in the evidence directory.
 
 Historical calls lacking this evidence are reported as unavailable. They are not
 assigned guessed state snapshots or backend messages.
+
+R03 is enabled by the unified configuration. Each confirmed, noninternal
+`prompt` or `steer` is one sample. The Judge labels useful segments in the
+actual payload using conversation completed before the handoff and, for
+steering, previously delivered payloads in the same backend session. The
+`o200k_base` tokenizer counts the full original text and the marked tokens.
+New Qwen evidence includes local handoff timestamps. Older runs can recover
+them from the saved protocol trace. When context cannot be aligned, the
+token count remains available and the usefulness ratio is null.
+
+`r03.json` in the evaluation directory stores per-handoff scores, statuses
+and coverage. The batch report averages usefulness ratios over scored
+handoffs and token counts over countable handoffs, independently for prompt
+and steer. To recompute R03 alone, run:
+
+```bash
+realbench metrics run data/results/metrics-example \
+  --config examples/real-metrics.unified.yaml --only r03
+```
 
 ## Score definitions
 
@@ -187,6 +229,25 @@ their existing timeline-based membership.
 Execution evaluates business WRITE attempts. Tool choice is one-to-one F1;
 parameters use all reference checker units; order uses projected dependency edges
 and actual call-start times; effects use executing app states after each operation.
+WRITE attempts are matched across the complete trial. The stage active at call
+start is descriptive context, not a restriction on which requirement the call can
+satisfy. Later corrections can match earlier requirements; missing or conflicting
+stage labels do not invalidate otherwise usable execution evidence. Results record
+execution stages separately from matched requirement stages.
+Explicit object-ID references can narrow tied optimal assignments when one endpoint
+is uniquely matched and its actual recorded receipt identifies the other. This
+retains the original maximum-cardinality/parameter-match objective and one-to-one
+assignment; it never chooses based on desirable order, effect scores, stage proximity
+or a new judge. Conflicting hints retain the baseline candidates and are reported.
+Without sufficient object evidence, ambiguous matches remain ambiguous. Calendar
+preservation checks use uniquely matched actual source calls even if completed late;
+the source request's stage does not constrain the old call's execution stage.
+Reference arguments may also bind to actual environment-event receipts sealed from
+the same trial journal. Event ID, tool name, success and earlier execution must be
+verified; duplicate or absent evidence remains uncertain. A complete observed journal
+without the prerequisite means it was not performed. Oracle replay results never
+substitute for actual receipts. Saved rescoring can enrich old evidence from its
+original matching trajectory without rewriting its manifest.
 Parameter comparison applies a tool-specific equivalence allowlist from
 `execution/realbench_extensions.json`: omitted/null email attachments mean an empty
 list, known mail-folder names are case-insensitive, contact creation defaults
@@ -195,6 +256,16 @@ file modes. Nullable recipient/CC/attendee collections use their documented
 empty-list defaults. A missing reference field still stays unspecified; this
 does not equate null and empty values across arbitrary tools. Raw values remain
 in checks, with `tool_argument_equivalence` and normalized comparison fields.
+Calendar attendee membership uses the shared, reviewed per-event catalog
+`domains/gaia2/calendar_attendee_rules.json` for empty/null/omitted oracle lists:
+unspecified membership is unconstrained, explicitly empty lists remain empty,
+solo/exclusion constraints retain their respective scope, and existing events
+preserve the actual identified prior list. Initial restoration uses reviewed
+snapshot membership. These checks apply to parameters, stored effects and ENV
+goals. Missing prior-event evidence is unavailable. Task request and argument
+hashes prevent silent reuse after source edits. Other lists retain complete
+unordered membership comparison. Native null/omission still means `[]`; this
+technical default by itself does not imply a task requirement.
 For Messages/Chats group creation, member comparison also ignores the exact
 `current_user_id` recorded in that call's own app before-frame. It preserves
 the tool's minimum input length, retains every other member and records the
@@ -229,6 +300,15 @@ Reference data describes one solution path. These execution scores measure the
 relation to that path and do not redefine REAL-Bench outcome correctness. The original
 reward remains visible even when a different valid trajectory scores differently.
 
+Execution version 2 scores `parameters` with policy `realbench-parameter-fields/1`.
+Each existing semantic group expands into its required fields, using the same
+independent field verdicts as parameter F1. Hard checks retain their existing
+rules; missing operations fail each required field, and unknown evidence keeps
+its weight in the score interval. Candidate-specific field judgments are not
+reused across ambiguous matches. This adds no model requests and retains the
+35% parameter weight. Matching, call EM, effects and parameter F1 keep their own
+existing definitions. Summaries separate the old and new parameter policies.
+
 New source-classified recordings report 12 metrics under `voice_interaction`,
 using `realbench-voice-interaction/5`: mean/P90 response latency, response rate, mean
 yield latency, yield rate, interruption event/turn rates, speech overlap,
@@ -239,6 +319,15 @@ yield confirmation requires one second of silence without a timeliness deadline.
 See [interaction-metrics.md](interaction-metrics.md) for exact definitions.
 
 Scoring reports unavailable when classified media evidence is missing.
+
+`metrics.outcome.mean_user_turns_on_success` measures the formal user turns
+in a full successful Gaia2 call. It reads `evaluation_log.counts.formal_turns`
+from each trial's Voice result and uses its final environment assertion for
+success. The summary averages successful trials with a usable count within
+each task, then weights tasks equally. The value is null when no successful
+trial has a usable count. `evaluation_log.user_turns` reports how many
+successful trials had a count and the total number of successful trials.
+Saved Voice results with the count can be summarized directly.
 
 Infrastructure and caller errors retain diagnostic detail but do not enter
 headline valid-sample aggregates. A model failure with complete evidence remains
@@ -274,7 +363,7 @@ and model ability scores are separate.
 
 Source revisions, licenses and upstream file hashes are shipped in
 `realbench/diagnostics/SOURCE.json`. The independent metric versions are
-`realbench-real-intent/4`, `realbench-real-execution/1`, and, for new source-classified voice
+`realbench-real-intent/4`, `realbench-real-execution/2`, and, for new source-classified voice
 records, `realbench-voice-interaction/5`. Duplicate delegation checking was a legacy
 REAL-Bench extension (`realbench-intent-repetition/1`).
 The pinned original REAL source provenance remains in `SOURCE.json`.

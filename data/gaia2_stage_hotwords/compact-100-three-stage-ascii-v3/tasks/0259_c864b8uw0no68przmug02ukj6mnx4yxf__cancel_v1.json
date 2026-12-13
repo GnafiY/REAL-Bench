@@ -2,13 +2,19 @@
   "version": "gaia2-stage-hotwords-v2",
   "task_id": "0259_c864b8uw0no68przmug02ukj6mnx4yxf__cancel_v1",
   "model": "deepseek-flash",
-  "input_sha256": "d0930c66712669fadd5891f302a10e653968e2fb6dbb4cc62a122a72a4601a1c",
-  "review_input_sha256": "db041c46afa823f012ebe077b48d70cd06773f3cce780b02a72a1a9178db9ba8",
+  "input_sha256": "039c83c6649b6faf0ee9a1ec96cafffb8408621baca08b486a00d2e2ccf1501e",
+  "review_input_sha256": "039c83c6649b6faf0ee9a1ec96cafffb8408621baca08b486a00d2e2ccf1501e",
   "prompt_sha256": "fe54f234b46460c3510be4d183cea3f1191e17a68749311c474c591d4ecf0802",
   "weight": 50,
   "baseline_profile_sha256": "618ee821f6a61574b65cfd4248c670f4ec4dc9dc9e07fe04b77bee98d645eed7",
   "reference_results_sha256": "0921b5219fe350b23e8429c0f5ba8f088df7b13ec1e7c101754b7097af06ae43",
-  "sources": {},
+  "sources": {
+    "stage2.existing_catalog.0": {
+      "stage": 2,
+      "text": "Aurelien Schneider",
+      "original_source": "GPT-Live-1_已确认ASR题目与录音.zip / 音频明细.csv / simulation_id=bb3e95d6-dda2-4a9d-8382-4fc8e5a48036"
+    }
+  },
   "stages": [
     {
       "stage": 0,
@@ -26,10 +32,22 @@
     },
     {
       "stage": 2,
-      "extracted": [],
-      "new_terms": [],
-      "active_vocabulary": {},
-      "vocabulary_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      "extracted": [
+        {
+          "text": "Aurelien Schneider",
+          "kind": "person",
+          "source": "stage2.existing_catalog.0",
+          "reason": "Human-confirmed proper noun from reviewed historical Agent playback.",
+          "weight": 50
+        }
+      ],
+      "new_terms": [
+        "Aurelien Schneider"
+      ],
+      "active_vocabulary": {
+        "Aurelien Schneider": 50
+      },
+      "vocabulary_sha256": "5e29e0a1bfcd6777b8370901d4a8de91a7fac4c897efd118bc850d72471f3ec0"
     }
   ],
   "phrase_coverage_removed": [
@@ -55,7 +73,18 @@
   "weight_policy": "first-50-cumulative-v1",
   "v3_review": {
     "parent_profile_sha256": "76db85baa0eb64aadd76b379f506fb50b1672855edb88065aa4d160de293beda",
-    "source_binding": "literal current v3 stage text",
-    "manual_replacement_profile": false
+    "source_binding": "current v3 task input plus retained human-confirmed GPT-Live-1 playback evidence",
+    "manual_replacement_profile": true
+  },
+  "retained_audio_review": {
+    "archive": "GPT-Live-1_已确认ASR题目与录音.zip",
+    "archive_sha256": "219632ba622356dd0e882d1a02350dc0da09daee773635f9dd1f6bd1c0b166e8",
+    "task_id": "0259_c864b8uw0no68przmug02ukj6mnx4yxf__cancel_v1",
+    "stage": 3,
+    "simulation_id": "bb3e95d6-dda2-4a9d-8382-4fc8e5a48036",
+    "terms": [
+      "Aurelien Schneider"
+    ],
+    "evidence_sha256": "039c83c6649b6faf0ee9a1ec96cafffb8408621baca08b486a00d2e2ccf1501e"
   }
 }

@@ -22,7 +22,7 @@ test:
 test-diagnostics:
 	uv run pytest tests/test_diagnostics
 
-## Run voice and streaming tests (requires: uv sync --extra dev --extra voice)
+## Run voice and streaming tests (requires: uv sync --extra dev --extra live)
 .PHONY: test-voice
 test-voice:
 	uv run pytest tests/test_voice tests/test_streaming experiments/office_pilot/tests -m "not full_duplex_integration"

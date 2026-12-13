@@ -250,6 +250,9 @@ bash experiments/office_pilot/scripts/run.sh score-input-asr \
 
 ## 从仓库根目录运行
 
+运行默认的两道差旅题可用 `scripts/run_office_pilot.sh --agent gpt-live`。
+该入口使用客户端委派。24 题包中的 Live 对照使用上面的 `scripts/run_office20_live.sh`。
+
 沿用仓库的 `.venv` 和 `config/`。像 WeSep recipe 一样，脚本开头定义参数，从 `scripts/parse_options.sh` 解析命令行覆盖值。
 
 | Stage | 工作 | 默认产物（相对于 `--exp_dir`） |

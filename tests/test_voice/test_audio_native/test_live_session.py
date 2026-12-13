@@ -24,7 +24,8 @@ def lookup_contact(phone: str, limit: int | None = None) -> str:
 def _provider(config: LiveConfig | None = None, reasoning_effort: str | None = None):
     provider = OpenAILiveProvider(
         model="gpt-live-1",
-        config=config or LiveConfig(backend_model="gpt-5.6-terra"),
+        config=config
+        or LiveConfig(delegation_mode="responses", backend_model="gpt-5.6-terra"),
         reasoning_effort=reasoning_effort,
         api_key="test-key",
     )
@@ -52,7 +53,11 @@ class _FakeWS:
 
 def _ws_provider(delay: float):
     provider = _provider(
-        LiveConfig(backend_model="m", turn_end_unmute_delay_seconds=delay)
+        LiveConfig(
+            delegation_mode="responses",
+            backend_model="m",
+            turn_end_unmute_delay_seconds=delay,
+        )
     )
     provider._ws_transport = True
     provider._ws = _FakeWS()
@@ -251,6 +256,7 @@ def test_cli_reasoning_effort_overrides_config_default() -> None:
 
 def test_disabled_backend_options_are_omitted() -> None:
     config = LiveConfig(
+        delegation_mode="responses",
         backend_model="gpt-4.1",
         backend_reasoning_effort=None,
         backend_max_output_tokens=None,
@@ -633,7 +639,10 @@ def test_frontend_prompt_requires_spoken_backend_results() -> None:
 def test_live_custom_prompt_composition(append: bool) -> None:
     policy = "Use the scenario clock.\nKeep {user} literal."
     config = LiveConfig(
-        frontend_prompt="VOICE", backend_prompt="EXECUTE", append_system_prompt=append
+        delegation_mode="responses",
+        frontend_prompt="VOICE",
+        backend_prompt="EXECUTE",
+        append_system_prompt=append,
     )
     session = _provider(config)._build_session(policy, [])
     frontend = session["instructions"]
@@ -757,7 +766,6 @@ def test_client_delegation_tool_roundtrip_and_next_turn(monkeypatch):
 
     async def run():
         settings = LiveConfig(
-            delegation_mode="client",
             caller_boundary_mode="signalled",
             backend_model="gpt-5.6-terra",
         )

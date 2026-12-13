@@ -33,6 +33,36 @@ def checksum(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def frontend_tool_receipts(directory):
+    """Read completed native frontend calls correlated by Gateway call ID."""
+    path = directory / "protocol.jsonl"
+    if not path.is_file():
+        return None
+    ready, requests, completed = False, {}, {}
+    for row in rows(path):
+        if row.get("type") == "ready":
+            ready = True
+        event = row.get("event") if row.get("type") == "gateway_event" else row
+        if not isinstance(event, dict):
+            continue
+        if event.get("type") != "tool.call" or event.get("surface") != "frontend":
+            continue
+        if not (key := event.get("callId")):
+            continue
+        if event.get("status") == "received":
+            requests[key] = event
+        elif event.get("status") == "completed" and key in requests:
+            request = requests[key]
+            if event.get("name") == request.get("name"):
+                completed[key] = {
+                    "call_id": key,
+                    "name": request["name"],
+                    "arguments": request.get("arguments"),
+                    "result": event.get("result"),
+                }
+    return list(completed.values()) if ready else None
+
+
 def backend_boundary(directory, run):
     """Only nonempty transcript increments confirmed by a Responses completion count."""
     if run["simulation"] == "qwen_agent":

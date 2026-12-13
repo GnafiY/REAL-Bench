@@ -115,6 +115,7 @@ def runtime_digest() -> str:
     """Pin the imported applications and shared execution/scoring semantics."""
     package = Path(__file__).resolve().parents[2]
     paths = list(Path(__file__).parent.rglob("*.py"))
+    paths.append(Path(__file__).with_name("calendar_attendee_rules.json"))
     paths.extend(
         package / relative
         for relative in [

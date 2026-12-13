@@ -869,6 +869,11 @@ class DiscreteTimeAudioNativeAgent(FullDuplexAgent[DiscreteTimeAgentState]):
                             )
 
     @property
+    def disconnect_reason(self) -> str | None:
+        """Return the active transport closure reported by the adapter."""
+        return getattr(self._adapter, "disconnect_reason", None)
+
+    @property
     def has_pending_output(self) -> bool:
         """Whether known media/tool results still need transport before continuation."""
         return bool(self._adapter and self._adapter.has_pending_output)
@@ -1049,6 +1054,7 @@ def create_discrete_time_audio_native_agent(tools, domain_policy, **kwargs):
             modality=kwargs.get("modality", "audio"),
             provider=kwargs.get("provider", DEFAULT_AUDIO_NATIVE_PROVIDER),
             model=kwargs.get("model"),
+            live_config=kwargs.get("live_config"),
             language=kwargs.get("language"),
             audio_taps_dir=audio_taps_dir,
             **domain_kwargs,

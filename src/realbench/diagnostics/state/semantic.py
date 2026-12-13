@@ -12,8 +12,11 @@ from realbench.diagnostics.state.models import (
     ToolRequestInterpretation,
     UserTurnInterpretation,
 )
+from realbench.diagnostics.state.response_normalization import (
+    normalize_fixed_choice_strings,
+)
 
-INTERPRETATION_PROTOCOL_VERSION = "realbench-state-interpretation/9"
+INTERPRETATION_PROTOCOL_VERSION = "realbench-state-interpretation/10"
 _INLINE_TOOL_VALUE_CHARACTERS = 512
 _RECENT_RESULT_CHARACTERS = 4096
 _MATCHED_RESULT_CHARACTERS = 2048
@@ -129,6 +132,7 @@ def decode_interpretation(raw, response_type=ToolRequestInterpretation):
             else use
             for use in uses
         ]
+    value = normalize_fixed_choice_strings(value, response_type)
     try:
         response = response_type.model_validate(value)
         return Interpretation.model_validate(response.model_dump())

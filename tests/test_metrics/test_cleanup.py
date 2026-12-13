@@ -128,6 +128,45 @@ def test_task_means_ignore_trial_count_and_keep_datasets_separate():
     assert summarize(rows)["metrics"]["intent"]["macro_f1"] == pytest.approx(1 / 3)
 
 
+def test_user_turns_average_only_successful_trials_with_counts():
+    def trial(task_id, score, turns=None, *, diagnostic_only=False):
+        counts = {} if turns is None else {"formal_turns": turns}
+        return {
+            "task_id": task_id,
+            "env_assertion": score,
+            "summary": {
+                "measures": {
+                    "voice": {
+                        "diagnostic_only": diagnostic_only,
+                        "evaluation_log": {"counts": counts},
+                    }
+                }
+            },
+        }
+
+    missing = trial("a", 1)
+    failed = trial("b", 0, 100)
+    report = summarize(
+        [
+            trial("a", 1, 0),
+            trial("a", 1, 4),
+            trial("b", 1, 8),
+            failed,
+            missing,
+            trial("b", 1, 100, diagnostic_only=True),
+        ]
+    )
+    assert report["metrics"]["outcome"]["mean_user_turns_on_success"] == 5
+    assert report["evaluation_log"]["user_turns"] == {
+        "successful_trials": 5,
+        "successful_trials_with_turn_count": 3,
+    }
+    assert (
+        summarize([missing, failed])["metrics"]["outcome"]["mean_user_turns_on_success"]
+        is None
+    )
+
+
 def test_backend_result_summary_reads_old_fields_without_overriding_new_zero():
     def row(identifier, result):
         return {"task_id": identifier, "persistent_tasks": {"grading": result}}

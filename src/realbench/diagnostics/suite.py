@@ -24,6 +24,8 @@ def implementation_digest():
             root.parent / "metrics/voice_interaction.py",
             root.parent / "voice/audio_activity.py",
             root.parent / "config.py",
+            root.parent / "domains/gaia2/calendar_attendees.py",
+            root.parent / "domains/gaia2/calendar_attendee_rules.json",
         ]
         + list((root.parent / "metrics/active").rglob("*.py"))
         + list(
@@ -78,7 +80,7 @@ def evaluate_evidence(
     ):
         raise ValueError("Task differs from collected diagnostic evidence")
     profile_parts = {
-        "config": config.model_dump(),
+        "config": config.model_dump(exclude={"r05"}),
         "implementation": implementation_digest(),
     }
     selected = list(only if only is not None else config.measures)
@@ -104,6 +106,27 @@ def evaluate_evidence(
 
     evidence_payload = evidence.model_dump(mode="json")
     task_payload = task.model_dump(mode="json")
+    r03_evidence = evidence
+    if "r03" in selected or "r03" in config.measures or (output / "r03.json").is_file():
+        from realbench.diagnostics.r03 import with_handoff_times
+
+        r03_evidence = with_handoff_times(evidence, directory)
+    r03_payload = (
+        evidence_payload
+        if r03_evidence is evidence
+        else r03_evidence.model_dump(mode="json")
+    )
+
+    def measure_key(measure):
+        return digest(
+            {
+                "evidence": r03_payload if measure == "r03" else evidence_payload,
+                "task": task_payload,
+                "profile": profile,
+                "measure": measure,
+            }
+        )
+
     results = {}
     pending = []
 
@@ -151,6 +174,13 @@ def evaluate_evidence(
                 from realbench.diagnostics.voice import evaluate_voice
 
                 result = evaluate_voice(evidence, directory)
+            elif measure == "r03":
+                from realbench.diagnostics.r03 import evaluate_r03
+
+                result = evaluate_r03(
+                    r03_evidence,
+                    DiagnosticJsonModel(config, "r03", output / "requests", budget),
+                )
             elif measure == "conciseness":
                 from realbench.diagnostics.conciseness.evaluator import (
                     evaluate_feedback,
@@ -181,52 +211,62 @@ def evaluate_evidence(
                 )
 
                 graph_mode = config.state_management == "window_graph"
-                projector_version = GRAPH_VERSION if graph_mode else PROJECTOR_VERSION
-                protocol_version = (
-                    GRAPH_VERSION if graph_mode else INTERPRETATION_PROTOCOL_VERSION
-                )
-                sidecar = directory.parent / (
-                    "state_window_graph" if graph_mode else "state_sidecar"
-                )
-                sidecar_status = sidecar / "status.json"
-                sidecar_result = sidecar / "state_interaction.json"
-                online = dependency is not None or config.state_sidecar == "online_full"
                 result = None
-                if (
-                    (online or not graph_mode)
-                    and sidecar_status.is_file()
-                    and sidecar_result.is_file()
-                ):
-                    status = json.loads(sidecar_status.read_text())
+                if sidecar_name := config.state_sidecar_directory:
+                    if graph_mode:
+                        projector_version = protocol_version = GRAPH_VERSION
+                        metric_version = GRAPH_METRIC_VERSION
+                    else:
+                        projector_version = PROJECTOR_VERSION
+                        protocol_version = INTERPRETATION_PROTOCOL_VERSION
+                        metric_version = None
+                    sidecar = directory.parent / sidecar_name
+                    sidecar_status = sidecar / "status.json"
+                    sidecar_result = sidecar / "state_interaction.json"
+                    online = (
+                        dependency is not None or config.state_sidecar == "online_full"
+                    )
                     if (
-                        status.get("status") in ("complete", "partial")
-                        and recorded_version(status.get("capture_version"))
-                        == CAPTURE_VERSION
+                        (online or config.state_management == "event")
+                        and sidecar_status.is_file()
+                        and sidecar_result.is_file()
                     ):
-                        saved = json.loads(sidecar_result.read_text())
+                        status = json.loads(sidecar_status.read_text())
                         if (
-                            recorded_version(saved.get("projector_version"))
-                            == projector_version
-                            and recorded_version(
-                                saved.get("interpretation_protocol_version")
-                            )
-                            == protocol_version
-                            and (
-                                not graph_mode
-                                or recorded_version(saved.get("version"))
-                                == GRAPH_METRIC_VERSION
-                                and saved.get("initial_graph_key") == initial_graph_key
-                            )
+                            status.get("status") in ("complete", "partial")
+                            and recorded_version(status.get("capture_version"))
+                            == CAPTURE_VERSION
                         ):
-                            result = {**saved, "source": "online_full_sidecar"}
-                            if graph_mode:
-                                result["graph_file"] = str(sidecar / "state_graph.json")
-                if result is None and online:
-                    result = {
-                        "status": "unavailable",
-                        "reason": "online_state_result_unavailable",
-                        "source": "online_full_sidecar",
-                    }
+                            saved = json.loads(sidecar_result.read_text())
+                            if (
+                                recorded_version(saved.get("projector_version"))
+                                == projector_version
+                                and recorded_version(
+                                    saved.get("interpretation_protocol_version")
+                                )
+                                == protocol_version
+                                and (
+                                    metric_version is None
+                                    or recorded_version(saved.get("version"))
+                                    == metric_version
+                                )
+                                and (
+                                    not graph_mode
+                                    or saved.get("initial_graph_key")
+                                    == initial_graph_key
+                                )
+                            ):
+                                result = {**saved, "source": "online_full_sidecar"}
+                                if graph_mode:
+                                    result["graph_file"] = str(
+                                        sidecar / "state_graph.json"
+                                    )
+                    if result is None and online:
+                        result = {
+                            "status": "unavailable",
+                            "reason": "online_state_result_unavailable",
+                            "source": "online_full_sidecar",
+                        }
                 if result is None:
                     from realbench.diagnostics.state.metrics import (
                         evaluate_state_interaction,
@@ -305,14 +345,7 @@ def evaluate_evidence(
             }
             continue
         path = output / (measure + ".json")
-        key = digest(
-            {
-                "evidence": evidence_payload,
-                "task": task_payload,
-                "profile": profile,
-                "measure": measure,
-            }
-        )
+        key = measure_key(measure)
         previous = json.loads(path.read_text()) if path.exists() else {}
         if previous.get("input_key") == key and previous.get("status") in {
             "complete",
@@ -353,15 +386,7 @@ def evaluate_evidence(
     prior = {
         name: value
         for name, value in stored.get("measures", {}).items()
-        if value.get("input_key")
-        == digest(
-            {
-                "evidence": evidence.model_dump(mode="json"),
-                "task": task.model_dump(mode="json"),
-                "profile": profile,
-                "measure": name,
-            }
-        )
+        if value.get("input_key") == measure_key(name)
     }
     combined = {**prior, **results}
     stages = evidence.stages.get("stages", [])
@@ -398,6 +423,14 @@ def discover_runs(path):
     return runs
 
 
+def summarize_runs(rows, r05):
+    """Report R05 per saved batch alongside the ordinary diagnostic aggregates."""
+    report = summarize(rows)
+    if r05:
+        report.setdefault("metrics", {})["r05"] = r05
+    return report
+
+
 def run_saved(results_path, config, only=None, dry_run=False):
     """Evaluate saved calls with bounded concurrency and independent budgets."""
     from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -406,10 +439,13 @@ def run_saved(results_path, config, only=None, dry_run=False):
 
     root = Path(results_path)
     missing = []
+    r05 = {}
 
     def jobs():
         for run in discover_runs(root):
             meta = Results.load_metadata(run)
+            if meta.r05 is not None:
+                r05[str(run)] = meta.r05.model_dump(mode="json", exclude_none=True)
             tasks = {task.id: task for task in meta.tasks}
             observed = set()
             for sim in Results.iter_simulations(run):
@@ -484,6 +520,11 @@ def run_saved(results_path, config, only=None, dry_run=False):
                 from realbench.diagnostics.execution.order import with_journal_order
 
                 evidence = with_journal_order(evidence, sim)
+                from realbench.diagnostics.execution.provenance import (
+                    with_execution_provenance,
+                )
+
+                evidence = with_execution_provenance(evidence, sim)
             if dry_run:
                 planned = row | {"status": "planned", "measures": selected}
                 if "conciseness" in selected:
@@ -499,9 +540,25 @@ def run_saved(results_path, config, only=None, dry_run=False):
                     )
                 if "state_interaction" in selected:
                     from realbench.diagnostics.state.events import build_events
-                    from realbench.diagnostics.state.window_graph import (
-                        planned_requests,
-                    )
+
+                    if config.state_management == "window_graph":
+                        from realbench.diagnostics.state.window_graph import (
+                            planned_requests,
+                        )
+
+                        requests = planned_requests(task, build_events(task, evidence))
+                    elif config.state_management == "grounding":
+                        from realbench.diagnostics.state.grounding import (
+                            planned_grounding_requests,
+                        )
+
+                        requests = planned_grounding_requests(task, evidence)
+                    else:
+                        requests = sum(
+                            e.get("kind")
+                            in {"user_turn", "agent_turn", "tool_requested"}
+                            for e in evidence.state_events
+                        )
 
                     planned["state_interaction"] = {
                         "status": "planned",
@@ -510,15 +567,7 @@ def run_saved(results_path, config, only=None, dry_run=False):
                         ),
                         "model": config.profile("state_interaction").model,
                         "management": config.state_management,
-                        "semantic_requests": planned_requests(
-                            task, build_events(task, evidence)
-                        )
-                        if config.state_management == "window_graph"
-                        else sum(
-                            e.get("kind")
-                            in {"user_turn", "agent_turn", "tool_requested"}
-                            for e in evidence.state_events
-                        ),
+                        "semantic_requests": requests,
                         "max_requests": None,
                     }
                 return planned
@@ -570,7 +619,7 @@ def run_saved(results_path, config, only=None, dry_run=False):
         for future, position in active.items():
             ordered[position] = future.result()
     rows = [ordered[position] for position in sorted(ordered)] + missing
-    report = summarize(rows)
+    report = summarize_runs(rows, r05)
     if not dry_run:
         write_json(
             (root if root.is_dir() else root.parent) / "diagnostics" / "report.json",
@@ -584,8 +633,11 @@ def read_saved_reports(results_path):
     from realbench.data_model.simulation import Results
 
     rows = []
+    r05 = {}
     for run in discover_runs(results_path):
         meta = Results.load_metadata(run)
+        if meta.r05 is not None:
+            r05[str(run)] = meta.r05.model_dump(mode="json", exclude_none=True)
         seen = set()
         for sim in Results.iter_simulations(run):
             seen.add((sim.task_id, sim.trial or 0))
@@ -633,7 +685,7 @@ def read_saved_reports(results_path):
                             "reason": "missing_trial_trajectory",
                         }
                     )
-    return summarize(rows)
+    return summarize_runs(rows, r05)
 
 
 def summarize(rows):
@@ -742,6 +794,7 @@ def summarize(rows):
                 for version, bucket in sorted(buckets.items())
             },
         }
+    from realbench.metrics.agent_metrics import is_successful
     from realbench.metrics.aggregation import task_key, task_mean
 
     def measures(name):
@@ -777,6 +830,7 @@ def summarize(rows):
             "state_interaction",
             "conciseness",
             "persistent_task",
+            "r03",
         )
     }
     metrics = {
@@ -799,17 +853,67 @@ def summarize(rows):
             "grounding": {
                 "consistent_rate": average(
                     "state_interaction", "grounding", "consistent_rate"
-                )
+                ),
             },
         },
         "conciseness": {
             "feedback_score": average("conciseness", "trial", "feedback_score")
         },
     }
+    r03_details = {}
+    if any(result for _, result in measures("r03")):
+        from realbench.diagnostics.r03 import HandoffScore
+        from realbench.diagnostics.r03 import summarize as summarize_r03
+
+        handoffs = [
+            HandoffScore.model_validate(handoff)
+            for _, result in measures("r03")
+            if not result.get("diagnostic_only")
+            for handoff in result.get("handoffs", [])
+        ]
+        r03_details = {
+            role: summarize_r03(handoffs, role) for role in ("prompt", "steer")
+        }
+        metrics["r03"] = {
+            role: {
+                field: summary[field]
+                for field in ("mean_useful_ratio", "mean_total_tokens")
+            }
+            for role, summary in r03_details.items()
+        }
+    if any(
+        "coverage" in (result.get("grounding") or {})
+        for _, result in measures("state_interaction")
+    ):
+        metrics["state_interaction"]["grounding"]["coverage"] = average(
+            "state_interaction", "grounding", "coverage"
+        )
     for component in ("env_assertion", "are"):
         scores = [(task_key(row), row[component]) for row in rows if component in row]
         if scores:
             metrics.setdefault("outcome", {})[component] = task_mean(scores)
+
+    user_turn_details = {}
+    if "env_assertion" in metrics.get("outcome", {}):
+        successful_trials = 0
+        user_turns = []
+        for row, result in measures("voice"):
+            if not is_successful(row.get("env_assertion")):
+                continue
+            successful_trials += 1
+            if result.get("diagnostic_only"):
+                continue
+            turns = (
+                result.get("evaluation_log", {}).get("counts", {}).get("formal_turns")
+            )
+            if turns is not None:
+                user_turns.append((task_key(row), turns))
+        metrics["outcome"]["mean_user_turns_on_success"] = task_mean(user_turns)
+        user_turn_details["user_turns"] = {
+            "successful_trials": successful_trials,
+            "successful_trials_with_turn_count": len(user_turns),
+        }
+
     # Preserve applicability groups for execution totals. A total with different
     # effective weights must not silently acquire the same meaning.
     groups = {}
@@ -820,6 +924,9 @@ def summarize(rows):
             k: {"status": v["status"], "coverage": v["coverage"]}
             for k, v in result["dimensions"].items()
         }
+        parameter_policy = result["dimensions"].get("parameters", {}).get("policy")
+        if parameter_policy is not None:
+            profile["parameters"]["policy"] = parameter_policy
         key = digest(profile)
         groups.setdefault(key, {"profile": profile, "rows": []})["rows"].append(
             (row, result)
@@ -834,8 +941,8 @@ def summarize(rows):
         }
         for key, group in groups.items()
     }
-    # Keep diagnostic breakdowns available in the log while exposing only the
-    # weighted execution total in the capability panel.
+    # Keep the four weighted breakdowns in the log. Call EM is an independent
+    # capability value, never an additional component of the weighted total.
     execution_details = {
         key: {
             name: {
@@ -853,11 +960,20 @@ def summarize(rows):
         for key, group in groups.items()
     }
     total_by_profile = metrics["execution"]["totals_by_profile"]
+    from realbench.diagnostics.execution.parameter_f1 import aggregate_parameter_f1
+
     metrics["execution"] = {
         "total": (
             next(iter(total_by_profile.values()))
             if len(total_by_profile) == 1
             else total_by_profile
+        ),
+        "call_em": {
+            field: average("execution", "call_em", field)
+            for field in ("score", "lower", "upper", "coverage")
+        },
+        "parameter_f1": aggregate_parameter_f1(
+            [result for _, result in measures("execution")]
         ),
     }
     voice = [
@@ -928,6 +1044,7 @@ def summarize(rows):
         "evaluation_log": {
             "total_trials": len(rows),
             "records": rows,
+            **user_turn_details,
             "statuses": statuses,
             "intent_versions": sorted(versions),
             "feedback_versions": sorted(feedback_versions),
@@ -935,11 +1052,27 @@ def summarize(rows):
                 key: group["profile"] for key, group in groups.items()
             },
             "metric_details": {
+                **({"r03": r03_details} if r03_details else {}),
                 "intent": {
                     "precision": average("intent", "precision"),
                     "recall": average("intent", "recall"),
                 },
                 "execution": execution_details,
+                "execution_call_em": {
+                    "statuses": dict(
+                        Counter(
+                            result["call_em"]["status"]
+                            for _, result in measures("execution")
+                            if result.get("call_em")
+                            and not result.get("diagnostic_only")
+                        )
+                    ),
+                    "recorded_trials": sum(
+                        bool(result.get("call_em"))
+                        and not result.get("diagnostic_only")
+                        for _, result in measures("execution")
+                    ),
+                },
                 "conciseness": {
                     "required_coverage": task_mean(
                         (

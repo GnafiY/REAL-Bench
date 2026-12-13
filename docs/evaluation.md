@@ -6,6 +6,27 @@ The task passes when all applicable environment assertions pass. Use
 `realbench evaluate-trajs RESULTS --output-dir RESCORED` to score a saved
 execution journal with the same assertions.
 
+Execution matches calls across the entire trial, including later corrections to
+earlier requests. Recorded call stages are context, not scoring barriers. Explicit
+object receipts may resolve otherwise tied assignments without changing the original
+matching objective, parameter rules, dependency checks, effects or four-part weights.
+Missing stage labels do not make the score unavailable by themselves.
+
+Calendar creation stores exactly the supplied attendee list and does not add the
+caller automatically. Environment and execution scoring share reviewed per-event
+rules for empty, null and omitted reference attendee lists. An unspecified list
+accepts any valid native list; an explicitly empty list must remain empty.
+Solo events restrict other people, and named exclusions check only those people.
+Rescheduling preserves the corresponding actual old event's membership, rather
+than imposing an empty oracle default. Restored initial events retain their
+reviewed snapshot membership. Missing preservation evidence is unavailable,
+not an ordinary failed goal. Nonempty reference lists retain complete unordered
+membership comparison. See the [review and event rules](validation-history/calendar-attendee-rules-20261208.md).
+Messages/Chats group creation already adds the owner automatically, so including
+or omitting self in creation arguments produces equivalent group state. The final
+group's actual members are still checked, including self; missing or extra people,
+removed self-members and email recipients remain strict.
+
 The active diagnostics are configured in `examples/real-metrics.unified.yaml`:
 
 - `intent` measures requirement coverage and alignment.

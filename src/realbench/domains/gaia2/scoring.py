@@ -5,9 +5,14 @@ from __future__ import annotations
 import copy
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 from realbench.data_model.message import AssistantMessage
 from realbench.data_model.tasks import EnvAssertion
+from realbench.domains.gaia2.calendar_attendees import (
+    CalendarAttendeeRules,
+    calendar_calls_from_journal,
+)
 from realbench.domains.gaia2.location_rules import VOICE_LOCATION_RULES
 from realbench.domains.gaia2.tools import Gaia2Tools
 from realbench.environment.scenario import ScenarioRuntime, resolve_references
@@ -308,6 +313,7 @@ def _equivalent(
     relaxed_literal_texts=None,
     location_rules=None,
     state_bindings=None,
+    calendar_attendees=None,
 ):
     """Match entity graphs bijectively, backtracking across unordered collections.
 
@@ -456,6 +462,18 @@ def _equivalent(
                     yield current, selected
                     return
                 name = keys[index]
+                if (
+                    name == "attendees"
+                    and isinstance(right[name], dict)
+                    and "@calendar_attendee_rule" in right[name]
+                ):
+                    if calendar_attendees is not None:
+                        checked = calendar_attendees.check_state(
+                            right[name]["@calendar_attendee_rule"], left
+                        )
+                        if checked is not None and checked["passed"] is True:
+                            yield from fields(index + 1, current, selected)
+                    return
                 matched = False
                 for updated, rows in solve(
                     left[name], right[name], name, current, selected
@@ -599,11 +617,20 @@ def check_goal(tools: Gaia2Tools) -> bool:
     )
     identifiers = _initial_identifiers(tools.source_snapshot)
     tools.refresh_db(include_files=True)
+    attendee_rules = CalendarAttendeeRules(
+        getattr(
+            tools,
+            "calendar_attendee_task",
+            SimpleNamespace(id=spec.source_id, scenario=spec),
+        ),
+        calendar_calls_from_journal(getattr(tools.runtime, "records", [])),
+    )
+    target_view = attendee_rules.wrap_expected(target, reference_values)
     actual = business_state(
         _project_outcomes(tools.db.apps, tools.source_snapshot, spec), identifiers
     )
     expected = business_state(
-        _project_outcomes(target, tools.source_snapshot, spec), identifiers
+        _project_outcomes(target_view, tools.source_snapshot, spec), identifiers
     )
     details = []
     state_bindings = {}
@@ -621,7 +648,10 @@ def check_goal(tools: Gaia2Tools) -> bool:
         ),
         location_rules=VOICE_LOCATION_RULES.get(spec.source_id, {}),
         state_bindings=state_bindings,
+        calendar_attendees=attendee_rules,
     )
+    if not met:
+        attendee_rules.require_evidence()
     inverse = {expected: actual for actual, expected in state_bindings.items()}
 
     def actual_result(value):
@@ -643,6 +673,7 @@ def check_goal(tools: Gaia2Tools) -> bool:
         "version": "gaia2-realbench-v1",
         "state_match": met,
         "semantic_checks": details,
+        "calendar_attendee_checks": list(attendee_rules.audit.values()),
     }
     return met
 

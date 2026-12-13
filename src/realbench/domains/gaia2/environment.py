@@ -9,7 +9,7 @@ from pathlib import Path
 
 from realbench.data_model.tasks import Task
 from realbench.domains.gaia2.compact_replies import (
-    COMPACT_REVISION,
+    COMPACT_SUPPORTED_REVISIONS,
     check_replies,
     load_reply_stages,
 )
@@ -63,7 +63,7 @@ class Gaia2Environment(Environment):
             load_reply_stages(task, self.root, manifest)
             if recorded_simulation is not None
             and runtime_mode == "replay"
-            and manifest.get("revision") == COMPACT_REVISION
+            and manifest.get("revision") in COMPACT_SUPPORTED_REVISIONS
             else ()
         )
         self.stage_control = stage_control and not task.id.startswith("hidden_")
@@ -90,6 +90,7 @@ class Gaia2Environment(Environment):
             tools.reply_assertion = partial(
                 check_replies, recorded_simulation, reply_stages, semantic_scoring
             )
+        tools.calendar_attendee_task = task
         from realbench.domains.gaia2.tools import location_aliases, normalize_arguments
 
         aliases = location_aliases(tools.source_snapshot)

@@ -155,36 +155,48 @@ export function gatewayFailure(event) {
 }
 
 /** Passive evidence at native BackendPort and ACP request boundaries. */
-export function observeBackend(backend, emit, getStage = () => undefined) {
+export function observeBackend(backend, emit, getStage = () => undefined, { diagnostics = true } = {}) {
   const pending = new Map()
   const safe = event => { try { emit(event) } catch { /* observer never changes work */ } }
+  const report = event => { if (diagnostics) safe(event) }
+  const accept = event => {
+    if (event.accepted !== true && event.role === 'prompt' && !event.internal) {
+      safe({ type: 'backend_delegation_started', id: event.id })
+    }
+    event.accepted = true
+    report({ ...event })
+  }
   const coordinator = sessionId => [...backend.coordinatorSessions.values()]
     .some(session => session.sessionId === sessionId) || backend.client.sessions?.get(sessionId)?.role === 'utility'
-  for (const method of ['submit', 'update']) {
-    const original = backend[method]?.bind(backend)
-    if (!original) continue
-    backend[method] = (...args) => {
-      safe({ type: 'diagnostic_backend', id: randomUUID(), role: method,
-        content: args[0], time: performance.now() / 1000, accepted: null,
-        task_id: method === 'submit' ? args[0]?.id : args[0] })
-      return original(...args)
+  if (diagnostics) {
+    for (const method of ['submit', 'update']) {
+      const original = backend[method]?.bind(backend)
+      if (!original) continue
+      backend[method] = (...args) => {
+        safe({ type: 'diagnostic_backend', id: randomUUID(), role: method,
+          content: args[0], time: performance.now() / 1000, accepted: null,
+          task_id: method === 'submit' ? args[0]?.id : args[0] })
+        return original(...args)
+      }
     }
   }
   const request = backend.client.request.bind(backend.client)
   backend.client.request = (method, params, options) => {
     if (!['session/prompt', '_session/steering'].includes(method)) return request(method, params, options)
     const id = randomUUID()
-    const event = { type: 'diagnostic_backend', id, role: method === 'session/prompt' ? 'prompt' : 'steer',
-      session_id: params.sessionId, content: params.prompt, time: performance.now() / 1000,
-      internal: !coordinator(params.sessionId), accepted: null, stage: getStage() }
+    const event = {
+      type: 'diagnostic_backend', id, role: method === 'session/prompt' ? 'prompt' : 'steer',
+      session_id: params.sessionId, internal: !coordinator(params.sessionId), accepted: null,
+      ...(diagnostics ? { content: params.prompt, time: performance.now() / 1000, stage: getStage() } : {}),
+    }
     pending.set(params.sessionId, event)
-    safe(event)
+    report(event)
     const promise = request(method, params, options)
     promise.then(() => {
-      safe({ ...event, accepted: true })
+      accept(event)
       if (pending.get(params.sessionId) === event) pending.delete(params.sessionId)
     }, () => {
-      safe({ ...event, accepted: event.accepted === true ? true : false })
+      report({ ...event, accepted: event.accepted === true })
       if (pending.get(params.sessionId) === event) pending.delete(params.sessionId)
     })
     return promise
@@ -193,11 +205,11 @@ export function observeBackend(backend, emit, getStage = () => undefined) {
   backend.client.handleUpdate = notification => {
     const event = pending.get(notification?.sessionId)
     if (event && event.accepted !== true) {
-      event.accepted = true
-      safe({ ...event })
+      accept(event)
     }
     return update(notification)
   }
+  if (!diagnostics) return
   const drain = backend.client.drainMidTurnQueue.bind(backend.client)
   backend.client.drainMidTurnQueue = params => {
     const result = drain(params)

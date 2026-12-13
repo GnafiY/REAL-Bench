@@ -34,11 +34,24 @@ from realbench.config import (
     DEFAULT_WAIT_TO_RESPOND_THRESHOLD_SELF_SECONDS,
 )
 from realbench.data_model.cascaded import CascadedConfigRequest
+from realbench.data_model.live_config import LiveConfig
 from realbench.data_model.persona import PersonaConfig
 from realbench.data_model.run_config import AudioNativeConfig
 from realbench.data_model.simulation import TextRunConfig, VoiceRunConfig
 from realbench.runner import get_options, run_domain
 from realbench.runner.work import parse_provider_limits
+
+
+def _parse_live_config(value: str) -> LiveConfig:
+    """Read a JSON object supplied inline or in a file."""
+    try:
+        if not value.lstrip().startswith("{"):
+            value = Path(value).read_text()
+        return LiveConfig.model_validate_json(value)
+    except (OSError, ValueError) as error:
+        raise argparse.ArgumentTypeError(
+            f"Invalid Live configuration: {error}"
+        ) from error
 
 
 def add_run_args(parser):
@@ -244,8 +257,8 @@ def add_run_args(parser):
     )
     parser.add_argument(
         "--audio-taps",
-        action="store_true",
-        default=False,
+        action=argparse.BooleanOptionalAction,
+        default=None,
         help="Enable audio tap recording for audio-native mode. Saves WAV files at each pipeline "
         "stage (pre-effects, post-noise, final, agent-input) for diagnosing "
         "signal property differences. Requires --audio-native.",
@@ -263,7 +276,7 @@ def add_run_args(parser):
     parser.add_argument(
         "--max-retries",
         type=int,
-        default=DEFAULT_RETRY_ATTEMPTS,
+        default=None,
         help=f"Maximum number of retries for failed tasks. Default is {DEFAULT_RETRY_ATTEMPTS}.",
     )
     parser.add_argument(
@@ -341,11 +354,10 @@ def add_run_args(parser):
     )
     parser.add_argument(
         "--live-config",
-        type=json.loads,
-        default=None,
+        type=_parse_live_config,
         help=(
-            f"JSON config for openai_live: backend_model (default {DEFAULT_OPENAI_LIVE_BACKEND_MODEL}), "
-            "delegation_mode (responses or client), voice, and optional frontend_prompt/backend_prompt overrides."
+            f"JSON file or object for openai_live: backend_model (default {DEFAULT_OPENAI_LIVE_BACKEND_MODEL}), "
+            "delegation_mode (default client), voice, and frontend/backend prompts."
         ),
     )
     parser.add_argument(
@@ -667,12 +679,18 @@ def main():
         if args.user_persona:
             user_persona_config = PersonaConfig.from_dict(args.user_persona)  # noqa: F841
 
+        if args.live_config is not None and (
+            not args.audio_native or args.audio_native_provider != "openai_live"
+        ):
+            run_parser.error(
+                "--live-config requires --audio-native-provider openai_live and --audio-native"
+            )
+
         # Build audio-native config if enabled
         audio_native_config = None
         if not args.audio_native and args.saasr_config:
             run_parser.error("SAASR rendering requires --audio-native")
         if args.audio_native:
-            from realbench.data_model.live_config import LiveConfig
             from realbench.data_model.played_audio_asr import PlaybackASRConfig
             from realbench.data_model.saasr import SaasrConfig
 
@@ -693,14 +711,6 @@ def main():
 
             avartha_config = None
             qwen_agent_config = None
-            live_config = None
-            if args.audio_native_provider == "openai_live":
-                try:
-                    live_config = LiveConfig.model_validate(args.live_config or {})
-                except ValueError as exc:
-                    run_parser.error(f"invalid Live configuration: {exc}")
-            elif args.live_config is not None:
-                run_parser.error("--live-config requires provider openai_live")
             if args.audio_native_provider == "qwen_agent":
                 if not args.qwen_agent_config:
                     run_parser.error("qwen_agent requires --qwen-agent-config")
@@ -769,7 +779,7 @@ def main():
                 model=audio_native_model,
                 avartha_config=avartha_config,
                 qwen_agent_config=qwen_agent_config,
-                live_config=live_config,
+                live_config=args.live_config,
                 user_simulation=user_simulation,
                 cascaded_request=(
                     CascadedConfigRequest(preset=args.cascaded_config)
@@ -845,7 +855,11 @@ def main():
             seed=args.seed,
             log_level=args.log_level,
             verbose_logs=args.verbose_logs,
-            max_retries=args.max_retries,
+            **(
+                {"max_retries": args.max_retries}
+                if args.max_retries is not None
+                else {}
+            ),
             retry_delay=args.retry_delay,
             auto_resume=args.auto_resume,
             auto_review=args.auto_review,
@@ -912,7 +926,11 @@ def main():
                 **shared_kwargs,
                 audio_native_config=audio_native_config,
                 audio_debug=getattr(args, "audio_debug", False),
-                audio_taps=getattr(args, "audio_taps", False),
+                **(
+                    {"audio_taps": args.audio_taps}
+                    if args.audio_taps is not None
+                    else {}
+                ),
             )
         else:
             config = TextRunConfig(

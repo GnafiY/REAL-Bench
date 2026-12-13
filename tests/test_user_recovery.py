@@ -408,6 +408,90 @@ def test_tool_only_text_reply_is_valid_on_first_attempt(monkeypatch):
     assert len(user._candidate_recovery_events) == 1
 
 
+@pytest.mark.parametrize("recover", [True, False])
+def test_real_tool_argument_repair_never_commits_rejected_user_turn(
+    monkeypatch, recover
+):
+    import litellm
+
+    from realbench.environment.tool import Tool
+    from realbench.user.user_simulator import UserSimulator
+    from realbench.utils import llm_utils
+
+    def lookup(name: str) -> str:
+        """Look up the requested name."""
+        pytest.fail("Generating a repaired request must not execute any tool")
+
+    user = UserSimulator(
+        llm="openai/mock",
+        llm_args={"api_key": "mock-key"},
+        instructions="Look up Ada.",
+        tools=[Tool(lookup)],
+    )
+    state = user.get_init_state()
+    calls = []
+
+    def complete(**kwargs):
+        calls.append(kwargs)
+        valid = recover and len(calls) == 2
+        return litellm.ModelResponse(
+            choices=[
+                {
+                    "index": 0,
+                    "message": {
+                        "role": "assistant",
+                        "content": None,
+                        "tool_calls": [
+                            {
+                                "id": "lookup-call",
+                                "type": "function",
+                                "function": {
+                                    "name": "lookup",
+                                    "arguments": '{"name":"Ada"}'
+                                    if valid
+                                    else '{"name":}',
+                                },
+                            }
+                        ],
+                    },
+                    "finish_reason": "tool_calls",
+                }
+            ],
+            usage={"prompt_tokens": 1, "completion_tokens": 1},
+        )
+
+    monkeypatch.setattr(litellm, "num_retries", 0)
+    monkeypatch.setattr(llm_utils, "completion", complete)
+    if recover:
+        result, state = user.generate_next_message(reply("Please check Ada."), state)
+        assert [message.content for message in state.messages] == [
+            "Please check Ada.",
+            None,
+        ]
+        assert result.tool_calls[0].requestor == "user"
+        assert result.tool_calls[0].arguments == {"name": "Ada"}
+        assert result.usage["prompt_tokens"] == 2
+        assert result.raw_data["tool_call_retry"]["status"] == "succeeded"
+        assert len(user._candidate_recovery_events) == 1
+    else:
+        with pytest.raises(llm_utils.LLMToolCallValidationError):
+            user.generate_next_message(reply("Please check Ada."), state)
+        assert state.messages == []
+        assert user._candidate_recovery_events == []
+    assert len(calls) == 2
+    assert all(
+        sum(
+            message.get("content") == "Please check Ada."
+            for message in call["messages"]
+        )
+        == 1
+        for call in calls
+    )
+    assert all(
+        "rejected" not in (message.content or "") for message in state.system_messages
+    )
+
+
 def test_malformed_grounding_keeps_schema_cause_and_safe_failed_outputs(monkeypatch):
     from realbench.user.grounding import GroundingCheckError
     from realbench.utils.errors import error_detail

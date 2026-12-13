@@ -22,7 +22,10 @@ if TYPE_CHECKING:
     from realbench.data_model.simulation import SimulationRun
     from realbench.data_model.tasks import Task
 
-COMPACT_REVISION = "compact-100-three-stage-ascii-v3"
+COMPACT_REVISION = "compact-100-three-stage-ascii-v4"
+COMPACT_SUPPORTED_REVISIONS = frozenset(
+    {"compact-100-three-stage-ascii-v3", COMPACT_REVISION}
+)
 REPLY_ASSERTION_VERSION = "compact-three-stage-replies-v1"
 
 

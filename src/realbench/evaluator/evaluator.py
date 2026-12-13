@@ -47,6 +47,8 @@ def evaluate_simulation(
     """
     Replay the Gaia2 execution journal and score its environment assertions.
 
+    Compact reply obligations are graded from the recorded conversation.
+
     Args:
         simulation: The simulation run to evaluate.
         task: The task specification.
@@ -158,7 +160,28 @@ def evaluate_simulation(
             checks.append(
                 EnvAssertionCheck(env_assertion=assertion, met=met, reward=float(met))
             )
-        reward = float(all(check.met for check in checks))
+        state_reward = float(all(check.met for check in checks))
+        goal_diagnostics = getattr(environment.tools, "goal_diagnostics", None)
+        reward = state_reward
+        reply_assertion = getattr(environment.tools, "reply_assertion", None)
+        if reply_assertion is not None:
+            from realbench.domains.gaia2.compact_replies import REPLY_ASSERTION_VERSION
+            from realbench.evaluator.evaluator_base import evaluation_error_info
+
+            goal_diagnostics = {
+                **(goal_diagnostics or {}),
+                "reply_version": REPLY_ASSERTION_VERSION,
+            }
+            try:
+                reply_checks = reply_assertion()
+            except Exception as error:
+                if state_reward:
+                    raise
+                # A failed state assertion already determines the whole-task score.
+                goal_diagnostics["reply_error"] = evaluation_error_info(error)
+            else:
+                goal_diagnostics["reply_checks"] = reply_checks
+                reward *= float(all(check["met"] for check in reply_checks))
         warning_counts = Counter(row["tool"] for row in warnings)
         result = RewardInfo(
             reward=reward,
@@ -171,9 +194,7 @@ def evaluate_simulation(
                     {"tool": tool, "count": count}
                     for tool, count in sorted(warning_counts.items())
                 ],
-                "environment_assertions": getattr(
-                    environment.tools, "goal_diagnostics", None
-                ),
+                "environment_assertions": goal_diagnostics,
                 "reference_bindings": getattr(
                     environment.tools, "reference_bindings", {}
                 ),

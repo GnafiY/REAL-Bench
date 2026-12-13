@@ -16,6 +16,7 @@ from realbench.diagnostics.suite import evaluate_evidence, summarize
 from . import evidence as evidence_module
 from .evidence import checksum, collect, read
 from .office_oracle import state_checks
+from .office_tools import office_tools
 
 
 class Delivery(BaseModel):
@@ -157,6 +158,56 @@ def operation_checks(case, evidence):
     return tools, parameters
 
 
+def frontend_checks(case, evidence, directory, initial_db):
+    """Grade native calls and exclude verified clock proxy calls from backend tools."""
+    expected = case["oracle"]["frontend_call"]
+    receipts = evidence_module.frontend_tool_receipts(directory)
+    matches = [
+        r
+        for r in receipts or []
+        if r["name"] == expected["tool"] and r["arguments"] == expected["args"]
+    ]
+    calls = list(evidence.operations)
+    result = None if receipts is None else False
+    if matches and expected["tool"] == "get_current_time":
+        clock = "System__get_current_time"
+        expected_result = office_tools(initial_db)[clock]()
+        proxies = [
+            op
+            for op in calls
+            if op.name == clock and not op.error and op.result == expected_result
+        ][: sum(row["result"] == "ok" for row in matches)]
+        result = bool(proxies)
+        calls = [op for op in calls if op not in proxies]
+    elif matches and expected["tool"] == "get_agent_task_status":
+        result = any(
+            isinstance(row["result"], str)
+            and any(
+                phrase in row["result"]
+                for phrase in (
+                    "还没有可查询的后台工作",
+                    "查无此任务",
+                    "未找到",
+                    "不存在",
+                )
+            )
+            for row in matches
+        )
+    route = (
+        False
+        if evidence.backend_inputs
+        else True
+        if evidence.backend_status == "complete"
+        else None
+    )
+    checks = {
+        "native_frontend_call": None if receipts is None else bool(matches),
+        "native_frontend_result": result,
+        "no_backend_delegation": route,
+    }
+    return checks, calls, matches
+
+
 def score_call(cases, live, out, name, config, *, outcome_only=False):
     case_path = cases / name / "case.json"
     case = read(case_path)
@@ -226,14 +277,27 @@ def score_call(cases, live, out, name, config, *, outcome_only=False):
         ),
         "played_answer": delivered,
     }
+    native_receipts = None
     if "oracle" in case:
+        ops = ev.operations
+        native_checks = {}
+        if case["tier"] == "frontend_direct":
+            native_checks, ops, native_receipts = frontend_checks(
+                case, ev, directory, initial_db
+            )
+            tools.append(
+                dict(
+                    tool=case["oracle"]["frontend_call"]["tool"],
+                    passed=native_checks["native_frontend_call"],
+                )
+            )
         calls = [
             (
                 op.name,
                 op.started,
                 bool(op.result and op.result.get("ok")) and not op.error,
             )
-            for op in ev.operations
+            for op in ops
         ]
         authorization_step = case["oracle"].get("write_authorization_step", 3)
         confirmation = next(
@@ -247,6 +311,7 @@ def score_call(cases, live, out, name, config, *, outcome_only=False):
         checks = state_checks(
             case, initial_db, read(directory / "final_db.json"), calls, confirmation
         )
+        checks.update(native_checks)
         checks["played_answer"] = delivered
     timing = []
     callers = {r.id: r for r in ev.user_inputs if r.role == "user"}
@@ -309,6 +374,8 @@ def score_call(cases, live, out, name, config, *, outcome_only=False):
         trigger_checks=timing,
         delivery=detail,
     )
+    if native_receipts is not None:
+        outcome["native_frontend_receipts"] = native_receipts
     ev.source["office_outcome"] = outcome
 
     def execution(task, evidence):

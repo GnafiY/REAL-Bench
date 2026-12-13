@@ -2,8 +2,8 @@
   "version": "gaia2-stage-hotwords-v2",
   "task_id": "0153_40f2nobclwlsgauwiq8yatbnayrcxcze",
   "model": "deepseek-flash",
-  "input_sha256": "83285dc0e653a0e399a245a02bb947f71ef45dfa3c4bace94778d94b59be4b16",
-  "review_input_sha256": "f3f1965bfb5b09a3a8c7f78fbffb9551bf7bbed665eb0c988a6b079934e92ad3",
+  "input_sha256": "155bee98e32111eb2dc69abc86b2c3fff4547abc4a954af91c0601d0730b0cb9",
+  "review_input_sha256": "155bee98e32111eb2dc69abc86b2c3fff4547abc4a954af91c0601d0730b0cb9",
   "prompt_sha256": "fe54f234b46460c3510be4d183cea3f1191e17a68749311c474c591d4ecf0802",
   "weight": 50,
   "baseline_profile_sha256": "5777abd842ec8ec6e4d483e71cf7fd690b040abb92c9d563fa7d8273835b2a86",
@@ -13,6 +13,16 @@
       "stage": 2,
       "text": "Ursula Kaufmann",
       "original_source": "stage2.source_task"
+    },
+    "stage1.existing_catalog.0": {
+      "stage": 1,
+      "text": "Ursula von Allmen",
+      "original_source": "GPT-Live-1_已确认ASR题目与录音.zip / 音频明细.csv / simulation_id=8e2f56cf-054a-4fad-b45b-c5489cf757fb"
+    },
+    "stage1.existing_catalog.1": {
+      "stage": 1,
+      "text": "Ursula Kaufmann",
+      "original_source": "GPT-Live-1_已确认ASR题目与录音.zip / 音频明细.csv / simulation_id=8e2f56cf-054a-4fad-b45b-c5489cf757fb"
     }
   },
   "stages": [
@@ -25,10 +35,31 @@
     },
     {
       "stage": 1,
-      "extracted": [],
-      "new_terms": [],
-      "active_vocabulary": {},
-      "vocabulary_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      "extracted": [
+        {
+          "text": "Ursula von Allmen",
+          "kind": "person",
+          "source": "stage1.existing_catalog.0",
+          "reason": "Human-confirmed proper noun from reviewed historical Agent playback.",
+          "weight": 50
+        },
+        {
+          "text": "Ursula Kaufmann",
+          "kind": "person",
+          "source": "stage1.existing_catalog.1",
+          "reason": "Human-confirmed proper noun from reviewed historical Agent playback.",
+          "weight": 50
+        }
+      ],
+      "new_terms": [
+        "Ursula von Allmen",
+        "Ursula Kaufmann"
+      ],
+      "active_vocabulary": {
+        "Ursula von Allmen": 50,
+        "Ursula Kaufmann": 50
+      },
+      "vocabulary_sha256": "9c4c0cdcaae3e9b9fc6b1ebce5e696ada8391f027dda5fece920bdaa9da97e57"
     },
     {
       "stage": 2,
@@ -41,13 +72,12 @@
           "weight": 50
         }
       ],
-      "new_terms": [
-        "Ursula Kaufmann"
-      ],
+      "new_terms": [],
       "active_vocabulary": {
+        "Ursula von Allmen": 50,
         "Ursula Kaufmann": 50
       },
-      "vocabulary_sha256": "98060fc25264a2f98105f40945d1ff1889bc8a9c90108f7a63ff82b8bd4bcea7"
+      "vocabulary_sha256": "9c4c0cdcaae3e9b9fc6b1ebce5e696ada8391f027dda5fece920bdaa9da97e57"
     }
   ],
   "phrase_coverage_removed": [
@@ -82,7 +112,19 @@
   "weight_policy": "first-50-cumulative-v1",
   "v3_review": {
     "parent_profile_sha256": "32bc6b9eefd54c605154a272fe22e67be1fda6e2d161c376997cc69b39bf3eb9",
-    "source_binding": "literal current v3 stage text",
-    "manual_replacement_profile": false
+    "source_binding": "current v3 task input plus retained human-confirmed GPT-Live-1 playback evidence",
+    "manual_replacement_profile": true
+  },
+  "retained_audio_review": {
+    "archive": "GPT-Live-1_已确认ASR题目与录音.zip",
+    "archive_sha256": "219632ba622356dd0e882d1a02350dc0da09daee773635f9dd1f6bd1c0b166e8",
+    "task_id": "0153_40f2nobclwlsgauwiq8yatbnayrcxcze",
+    "stage": 2,
+    "simulation_id": "8e2f56cf-054a-4fad-b45b-c5489cf757fb",
+    "terms": [
+      "Ursula von Allmen",
+      "Ursula Kaufmann"
+    ],
+    "evidence_sha256": "155bee98e32111eb2dc69abc86b2c3fff4547abc4a954af91c0601d0730b0cb9"
   }
 }

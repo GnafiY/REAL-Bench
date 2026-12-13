@@ -7,6 +7,7 @@ import math
 import re
 
 from .checks import compare_args, hard_check, unresolved
+from .order import operation_precedence
 
 TOKEN = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 ID_FIELDS = (
@@ -44,37 +45,45 @@ def earlier(left, right):
 
 
 class ReferenceBindings:
-    def __init__(self, reference, actual, matching):
+    def __init__(self, reference, actual, matching, observed_bindings=None):
         self.reference = reference
         self.actual = actual
         self.matching = matching
         self.index = {event["id"]: i for i, event in enumerate(reference)}
+        self.observed_bindings = observed_bindings or {}
 
     def token(self, identity, consumer, field):
         index = self.index.get(identity)
         if index is None:
-            return None, None, "reference_binding_source_unavailable"
-        choices = self.matching["alternatives"].get(index, [None])
-        if choices == [None]:
-            return None, False, "reference_prerequisite_not_performed"
+            if identity not in self.observed_bindings:
+                return None, None, "reference_binding_source_unavailable"
+            producers = self.observed_bindings[identity]
+            if not producers:
+                return None, False, "reference_prerequisite_not_performed"
+            if len(producers) != 1:
+                return None, None, "environment_receipt_ambiguous"
+        else:
+            choices = self.matching["alternatives"].get(index, [None])
+            if choices == [None]:
+                return None, False, "reference_prerequisite_not_performed"
+            producers = [
+                self.actual[choice] if choice is not None else None
+                for choice in choices
+            ]
         candidates, failures, unknown = set(), [], False
-        for choice in choices:
-            if choice is None:
+        for producer in producers:
+            if producer is None:
                 unknown = True
                 continue
-            producer = self.actual[choice]
             if producer["succeeded"] is False:
                 failures.append("reference_prerequisite_failed")
                 continue
             if producer["succeeded"] is None:
                 unknown = True
                 continue
-            if not earlier(producer.get("time"), consumer.get("time")):
-                if (
-                    producer.get("time") is None
-                    or consumer.get("time") is None
-                    or producer.get("time") == consumer.get("time")
-                ):
+            precedes, _ = operation_precedence(producer, consumer)
+            if precedes is not True:
+                if precedes is None:
                     unknown = True
                 else:
                     failures.append("reference_prerequisite_not_earlier")

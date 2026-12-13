@@ -145,6 +145,7 @@ def test_runner_drain_failure_does_not_skip_recorder_or_active_finalize(
             diagnostics_dir=tmp_path,
             metrics_config={
                 "measures": ["state_interaction"],
+                "state_management": "event",
                 "state_sidecar": "online_full",
             },
             active_metrics_config={},

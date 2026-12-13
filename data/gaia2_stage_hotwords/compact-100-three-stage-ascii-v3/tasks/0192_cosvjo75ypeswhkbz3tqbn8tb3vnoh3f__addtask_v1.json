@@ -2,8 +2,8 @@
   "version": "gaia2-stage-hotwords-v2",
   "task_id": "0192_cosvjo75ypeswhkbz3tqbn8tb3vnoh3f__addtask_v1",
   "model": "deepseek-flash",
-  "input_sha256": "47272de6d5bf6823cdb0ce26f157aebf3e8404d8d51ca01d3d916c88053002f8",
-  "review_input_sha256": "cd42031086c7c47d97a5ab2621554b07ccb50a317bde95dd419c8de4b2786476",
+  "input_sha256": "fb5a7cff01a026a4dc28b75f2b06752cf7df37cb8025d9d0f7306b8348fdb8c3",
+  "review_input_sha256": "fb5a7cff01a026a4dc28b75f2b06752cf7df37cb8025d9d0f7306b8348fdb8c3",
   "prompt_sha256": "fe54f234b46460c3510be4d183cea3f1191e17a68749311c474c591d4ecf0802",
   "weight": 50,
   "baseline_profile_sha256": "4720a7b596ce424f391f6b548794116eb2f07b8877dc7d24f89bf7f121ac05c0",
@@ -18,6 +18,11 @@
       "stage": 1,
       "text": "Viktor Kuznetsov",
       "original_source": "stage1.source_task"
+    },
+    "stage2.existing_catalog.0": {
+      "stage": 2,
+      "text": "Samara City Center",
+      "original_source": "GPT-Live-1_已确认ASR题目与录音.zip / 音频明细.csv / simulation_id=f59b2cff-b4c2-4579-86a2-48c829aa2014"
     }
   },
   "stages": [
@@ -58,13 +63,24 @@
     },
     {
       "stage": 2,
-      "extracted": [],
-      "new_terms": [],
+      "extracted": [
+        {
+          "text": "Samara City Center",
+          "kind": "place",
+          "source": "stage2.existing_catalog.0",
+          "reason": "Human-confirmed proper noun from reviewed historical Agent playback.",
+          "weight": 50
+        }
+      ],
+      "new_terms": [
+        "Samara City Center"
+      ],
       "active_vocabulary": {
         "Natalya Kuznetsova": 50,
-        "Viktor Kuznetsov": 50
+        "Viktor Kuznetsov": 50,
+        "Samara City Center": 50
       },
-      "vocabulary_sha256": "cdcdb1f5f2ac96c526bf97d87872aaf1c6bac37299a253aa37afc618da580603"
+      "vocabulary_sha256": "2a765fc8d46ca8e67dc92d47faa4f0089a76915c96132c021f9bbe610afc75e9"
     }
   ],
   "phrase_coverage_removed": [
@@ -92,7 +108,18 @@
   "weight_policy": "first-50-cumulative-v1",
   "v3_review": {
     "parent_profile_sha256": "20c1ef360514253989bca98d30622bb7bcc2c585b4afc60c1186a5f03d245f41",
-    "source_binding": "literal current v3 stage text",
-    "manual_replacement_profile": false
+    "source_binding": "current v3 task input plus retained human-confirmed GPT-Live-1 playback evidence",
+    "manual_replacement_profile": true
+  },
+  "retained_audio_review": {
+    "archive": "GPT-Live-1_已确认ASR题目与录音.zip",
+    "archive_sha256": "219632ba622356dd0e882d1a02350dc0da09daee773635f9dd1f6bd1c0b166e8",
+    "task_id": "0192_cosvjo75ypeswhkbz3tqbn8tb3vnoh3f__addtask_v1",
+    "stage": 3,
+    "simulation_id": "f59b2cff-b4c2-4579-86a2-48c829aa2014",
+    "terms": [
+      "Samara City Center"
+    ],
+    "evidence_sha256": "fb5a7cff01a026a4dc28b75f2b06752cf7df37cb8025d9d0f7306b8348fdb8c3"
   }
 }

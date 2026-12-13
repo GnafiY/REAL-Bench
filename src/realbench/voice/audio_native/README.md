@@ -62,16 +62,14 @@ Set `OPENAI_LIVE_BASE_URL` to `https://api.openai.com` for public Live or
 `https://routify-pub-realtime.alibaba-inc.com/protocol/openai` for the Router.
 Use the corresponding gateway key in `OPENAI_LIVE_API_KEY`. The frontend model
 is sent in the session configuration. The Router also receives it in the
-handshake query. Use `--live-config` to override backend or voice settings.
+handshake query. Use `--live-config` with a JSON file or inline JSON to
+override backend or voice settings. The existing `--voice` flag also works.
 
-The default `delegation_mode` is `responses`. To run the client-managed
-comparison, add `--live-config '{"delegation_mode":"client"}'` to the same
-command and choose a fresh `--save-to` directory. The client calls
-`/v1/responses` on the Live gateway with its existing key. Both modes use the configured
-business policy, environment tools, model and reasoning settings. In client
-mode the frontend receives continuous caller audio. Live detects speech and
-interruptions. Set `caller_boundary_mode` to `signalled` to reproduce the
-simulator-driven mute and barge-in condition.
+GPT-Live defaults to client-managed delegation. It calls `/v1/responses` on
+the Live gateway and streams continuous caller audio to the frontend. Live
+detects speech and interruptions. For server-managed delegation, use
+`--live-config '{"delegation_mode":"responses"}'`. Set `caller_boundary_mode`
+to `signalled` to reproduce simulator-driven mute and barge-in.
 
 The client builds the backend context from Live's transcript deltas, runs
 business tools through the environment, and keeps their results in the backend

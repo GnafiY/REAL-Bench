@@ -11,6 +11,7 @@ from realbench.diagnostics import model as model_module
 from realbench.diagnostics.config import MetricsConfig, ModelProfile
 from realbench.diagnostics.model import DiagnosticJsonModel, RequestBudget
 from realbench.utils import llm_utils
+from realbench.utils.errors import ProviderRequestError
 
 
 def response(text='{"ok":true}'):
@@ -209,3 +210,50 @@ def test_failed_error_record_write_preserves_provider_failure(monkeypatch, tmp_p
     assert caught.value is original
     assert "PermissionError" in str(original.__notes__)
     assert not model.cache_exists("original", {})
+
+
+def test_bounded_completed_provider_error_is_propagated_and_not_marked_expired(
+    monkeypatch, tmp_path
+):
+    model = DiagnosticJsonModel(
+        MetricsConfig(), "execution", tmp_path, RequestBudget(1)
+    )
+    failure = ProviderRequestError(
+        "DeepSeek judge failed (HTTP 503)",
+        provider="DeepSeek",
+        operation="execution_correspondence",
+        category="http",
+        status_code=503,
+        code="overloaded",
+        request_id="req-503",
+        retry_after_seconds=0.25,
+        provider_message="temporary overload",
+        retryable=True,
+    )
+    monkeypatch.setattr(
+        llm_utils, "generate", lambda **_: (_ for _ in ()).throw(failure)
+    )
+    with pytest.raises(ProviderRequestError) as caught:
+        model.complete_bounded_sync(
+            "request", {"type": "object"}, timeout_seconds=1, max_output_tokens=1000
+        )
+    assert caught.value is failure
+    row = json.loads(next((tmp_path / "attempts").glob("*.json")).read_text())
+    assert row["status"] == "provider_error"
+    assert row["error_detail"]["status_code"] == 503
+    assert row["error_detail"]["request_id"] == "req-503"
+    assert row["error_detail"]["retry_after_seconds"] == 0.25
+
+
+def test_bounded_invalid_response_keeps_original_failure_kind(monkeypatch, tmp_path):
+    model = DiagnosticJsonModel(
+        MetricsConfig(), "execution", tmp_path, RequestBudget(1)
+    )
+    monkeypatch.setattr(llm_utils, "generate", lambda **_: response("not-json"))
+    with pytest.raises(Exception):
+        model.complete_bounded_sync(
+            "request", {"type": "object"}, timeout_seconds=1, max_output_tokens=1000
+        )
+    row = json.loads(next((tmp_path / "attempts").glob("*.json")).read_text())
+    assert row["status"] == "invalid_response"
+    assert row["reason"] == "JSONDecodeError"

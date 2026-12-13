@@ -22,7 +22,7 @@ def add_metrics_args(parser):
             )
             child.add_argument(
                 "--only",
-                help="Comma-separated intent,execution,voice,state_interaction,conciseness",
+                help="Comma-separated intent,execution,voice,state_interaction,conciseness,r03",
             )
             child.add_argument("--dry-run", action="store_true")
         child.set_defaults(func=run_metrics)
@@ -101,11 +101,12 @@ def run_metrics(args):
                 "voice",
                 "state_interaction",
                 "conciseness",
+                "r03",
             )
             for x in only
         ):
             raise ValueError(
-                "--only accepts intent,execution,voice,state_interaction,conciseness"
+                "--only accepts intent,execution,voice,state_interaction,conciseness,r03"
             )
         report = run_saved(
             args.results,
@@ -123,6 +124,7 @@ def run_metrics(args):
     def capability_view(value):
         if "groups" in value:
             return {
+                **value.get("metrics", {}),
                 "groups": {
                     key: capability_view(group)
                     for key, group in value["groups"].items()

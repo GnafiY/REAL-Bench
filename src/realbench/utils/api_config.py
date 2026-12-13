@@ -39,6 +39,7 @@ ROLE_PARENTS = {
             "STATE_INTERACTION",
             "FEEDBACK_NUGGETS",
             "FEEDBACK_ALIGNMENT",
+            "R03",
             "REPLY_JUDGE",
         ),
         "JUDGE",
@@ -55,6 +56,7 @@ DIAGNOSTIC_ROLES = {
             "state_interaction",
             "feedback_nuggets",
             "feedback_alignment",
+            "r03",
         )
     },
 }

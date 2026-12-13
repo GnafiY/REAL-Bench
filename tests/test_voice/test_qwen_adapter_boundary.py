@@ -221,6 +221,51 @@ def test_qwen_adapter_uses_saasr_pcm_input_contract():
     assert behavior.playback_audio_format.sample_rate == 24000
 
 
+def test_qwen_delegation_metadata_uses_bridge_capability_and_unique_events():
+    adapter = create_registered_adapter(
+        "qwen_agent", tick_duration_ms=200, qwen_agent_config=QwenAgentConfig()
+    )
+    provider = adapter.provider
+
+    def metadata():
+        return adapter.get_run_metadata()["system_metadata"]["backend_delegation"]
+
+    assert metadata() == {"count": None, "status": "unavailable"}
+    provider.metadata["backend_delegation_observation"] = True
+    assert metadata() == {"count": 0, "status": "complete"}
+    for event_id in ("first", "first", "second"):
+        provider.record({"type": "backend_delegation_started", "id": event_id})
+    assert metadata() == {"count": 2, "status": "complete"}
+    assert not provider.backend_inputs
+    provider.failure = ConnectionError("bridge dropped")
+    assert metadata() == {"count": None, "status": "unavailable"}
+
+
+def test_qwen_delegation_metadata_accepts_existing_bridge_diagnostics():
+    adapter = create_registered_adapter(
+        "qwen_agent", tick_duration_ms=200, qwen_agent_config=QwenAgentConfig()
+    )
+    adapter.enable_diagnostics()
+    provider = adapter.provider
+    provider.record({"type": "diagnostic_backend_ready", "version": 2})
+    assert provider.observed_delegation_count == 0
+    prompt = {"type": "diagnostic_backend", "role": "prompt", "accepted": True}
+    for fields in (
+        {"id": "first", "accepted": None},
+        {"id": "first"},
+        {"id": "first"},
+        {"id": "second"},
+        {"id": "steer", "role": "steer"},
+        {"id": "child", "internal": True},
+        {"id": "rejected", "accepted": False},
+    ):
+        provider.record(prompt | fields)
+    assert adapter.get_run_metadata()["system_metadata"]["backend_delegation"] == {
+        "count": 2,
+        "status": "complete",
+    }
+
+
 def test_qwen_agent_initial_message_uses_qwen_playback_format():
     from realbench.agent.discrete_time_audio_native_agent import (
         DiscreteTimeAudioNativeAgent,

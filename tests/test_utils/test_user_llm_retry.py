@@ -2,14 +2,18 @@
 
 import json
 from concurrent.futures import CancelledError, ThreadPoolExecutor
+from copy import deepcopy
 from threading import Event
+from types import SimpleNamespace
 
 import httpx
 import litellm
 import pytest
 from openai import OpenAI
+from pydantic import BaseModel
 
 from realbench.data_model.message import UserMessage
+from realbench.environment.tool import Tool
 from realbench.utils import llm_utils, user_llm_retry
 from realbench.utils.errors import ProviderRequestError, error_detail
 from realbench.utils.user_llm_retry import (
@@ -327,6 +331,356 @@ def test_other_roles_do_not_use_or_inherit_the_user_retry_policy(role, monkeypat
     assert calls[0]["num_retries"] == 0
     assert "retry_policy" not in calls[0]
     assert "user_request_retry" not in reply.raw_data
+
+
+def _tool_response(arguments, *, content=None):
+    return litellm.ModelResponse(
+        choices=[
+            {
+                "index": 0,
+                "message": {
+                    "role": "assistant",
+                    "content": content,
+                    "tool_calls": [
+                        {
+                            "id": "call_lookup",
+                            "type": "function",
+                            "function": {
+                                "name": "lookup",
+                                "arguments": arguments,
+                            },
+                        }
+                    ],
+                },
+                "finish_reason": "tool_calls",
+            }
+        ],
+        usage={"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+    )
+
+
+def _lookup(name: str) -> str:
+    """Look up an item by name."""
+    return name
+
+
+def test_user_malformed_tool_arguments_get_one_correction_attempt(monkeypatch):
+    calls = []
+
+    def complete(**kwargs):
+        calls.append(kwargs)
+        return _tool_response('{"name":}' if len(calls) == 1 else '{"name":"Ada"}')
+
+    monkeypatch.setattr(llm_utils, "completion", complete)
+    reply = llm_utils.generate(
+        "openai/mock",
+        [UserMessage(role="user", content="Look up Ada")],
+        tools=[Tool(_lookup)],
+        api_role="USER",
+        api_key="mock-key",
+        user_request_policy={"max_retries": 0},
+    )
+
+    assert len(calls) == 2
+    assert reply.tool_calls[0].arguments == {"name": "Ada"}
+    retry = reply.raw_data["tool_call_retry"]
+    assert retry["status"] == "succeeded"
+    assert retry["attempts"][0]["invalid_calls"][0]["tool_name"] == "lookup"
+    assert "valid tool calls" in calls[1]["messages"][-1]["content"]
+    assert '{\\"name\\":}' in calls[1]["messages"][-1]["content"]
+    assert reply.usage == {"prompt_tokens": 2, "completion_tokens": 2}
+    assert all(call["num_retries"] == call["max_retries"] == 0 for call in calls)
+    assert all("tool_call_recovery" not in call for call in calls)
+
+
+def test_user_malformed_tool_arguments_exhaustion_preserves_retry_evidence(monkeypatch):
+    calls = []
+
+    def complete(**kwargs):
+        calls.append(kwargs)
+        return _tool_response('{"name":}')
+
+    monkeypatch.setattr(llm_utils, "completion", complete)
+    with pytest.raises(llm_utils.LLMToolCallValidationError) as raised:
+        llm_utils.generate(
+            "openai/mock",
+            [UserMessage(role="user", content="Look up Ada")],
+            tools=[Tool(_lookup)],
+            api_role="USER",
+            api_key="mock-key",
+            user_request_policy={"max_retries": 0},
+        )
+
+    assert len(calls) == 2
+    assert raised.value._tau_tool_call_retry["status"] == "failed"
+    assert len(raised.value._tau_tool_call_retry["attempts"]) == 2
+    assert isinstance(raised.value.__cause__, json.JSONDecodeError)
+    assert error_detail(raised.value)["tool_call_retry"]["status"] == "failed"
+
+
+@pytest.mark.parametrize("arguments", ["[]", "null", '"text"', "42", "{bad}"])
+def test_user_nonobject_tool_arguments_are_recoverable(monkeypatch, arguments):
+    outputs = iter([_tool_response(arguments), _tool_response('{"name":"Ada"}')])
+    monkeypatch.setattr(llm_utils, "completion", lambda **_: next(outputs))
+    reply = llm_utils.generate(
+        "openai/mock",
+        [UserMessage(role="user", content="Look up Ada")],
+        tools=[Tool(_lookup)],
+        api_role="USER",
+        api_key="mock-key",
+    )
+    assert reply.tool_calls[0].arguments == {"name": "Ada"}
+    assert len(reply.raw_data["tool_call_retry"]["attempts"]) == 1
+
+
+def test_valid_user_tool_calls_keep_the_original_path(monkeypatch):
+    calls = []
+
+    def complete(**kwargs):
+        calls.append(kwargs)
+        return _tool_response('{"name":"Ada"}')
+
+    monkeypatch.setattr(llm_utils, "completion", complete)
+    reply = llm_utils.generate(
+        "openai/mock",
+        [UserMessage(role="user", content="Look up Ada")],
+        tools=[Tool(_lookup)],
+        api_role="USER",
+        api_key="mock-key",
+    )
+    assert len(calls) == 1
+    assert "tool_call_retry" not in reply.raw_data
+    assert reply.usage == {"prompt_tokens": 1, "completion_tokens": 1}
+
+
+@pytest.mark.parametrize("role", [None, "AGENT", "JUDGE", "USER_GROUNDING", "FOLLOWUP"])
+def test_nonuser_tool_argument_failures_are_unchanged(monkeypatch, role):
+    calls = []
+
+    def complete(**kwargs):
+        calls.append(kwargs)
+        return _tool_response('{"name":}')
+
+    monkeypatch.setattr(llm_utils, "completion", complete)
+    with pytest.raises(json.JSONDecodeError):
+        llm_utils.generate(
+            "openai/mock",
+            [UserMessage(role="user", content="Look up Ada")],
+            tools=[Tool(_lookup)],
+            api_role=role,
+            api_key="mock-key",
+            num_retries=0,
+        )
+    assert len(calls) == 1
+
+
+def test_correction_transport_retry_uses_existing_budget_and_retains_error(monkeypatch):
+    calls = []
+    failure = httpx.ReadTimeout("Correction timed out")
+
+    def complete(**kwargs):
+        calls.append(deepcopy(kwargs))
+        if len(calls) == 1:
+            return _tool_response('{"name":}')
+        raise failure
+
+    monkeypatch.setattr(llm_utils, "completion", complete)
+    with pytest.raises(httpx.ReadTimeout) as caught:
+        llm_utils.generate(
+            "openai/mock",
+            [UserMessage(role="user", content="Look up Ada")],
+            tools=[Tool(_lookup)],
+            api_role="USER",
+            api_key="mock-key",
+        )
+    assert caught.value is failure
+    assert len(calls) == 3
+    assert calls[1]["messages"] == calls[2]["messages"]
+    assert len(failure._tau_user_request_retry["attempts"]) == 2
+    assert len(failure._tau_tool_call_retry["attempts"]) == 1
+
+
+def test_cancel_after_invalid_response_prevents_correction_request(monkeypatch):
+    event, calls = Event(), []
+
+    def complete(**kwargs):
+        calls.append(kwargs)
+        return _tool_response('{"name":}')
+
+    monkeypatch.setattr(llm_utils, "completion", complete)
+    monkeypatch.setattr(llm_utils, "_write_llm_log", lambda *a, **kw: event.set())
+    with user_request_cancellation(event), pytest.raises(CancelledError) as caught:
+        llm_utils.generate(
+            "openai/mock",
+            [UserMessage(role="user", content="Look up Ada")],
+            tools=[Tool(_lookup)],
+            api_role="USER",
+            api_key="mock-key",
+        )
+    assert len(calls) == 1
+    assert len(caught.value._tau_tool_call_retry["attempts"]) == 1
+
+
+def test_bad_batch_stays_unpublished_and_private_key_is_redacted(monkeypatch, tmp_path):
+    secret = "private-audit-key"
+    calls = []
+    bad = _tool_response('{"name":"' + secret + '","bad":}', content="Unsent text")
+    valid_call = deepcopy(bad.choices[0].message.tool_calls[0])
+    valid_call.id = "not_yet_executed"
+    valid_call.function.arguments = '{"name":"Ada"}'
+    bad.choices[0].message.tool_calls.insert(0, valid_call)
+    good = _tool_response('{"name":"Ada"}')
+    original = [UserMessage(role="user", content="Look up Ada")]
+
+    def complete(**kwargs):
+        calls.append(kwargs)
+        return bad if len(calls) == 1 else good
+
+    log_token = llm_utils.llm_log_dir.set(tmp_path)
+    try:
+        monkeypatch.setattr(llm_utils, "completion", complete)
+        reply = llm_utils.generate(
+            "openai/mock",
+            original,
+            tools=[Tool(_lookup)],
+            api_role="USER",
+            api_key=secret,
+            call_name="user_response",
+        )
+    finally:
+        llm_utils.llm_log_dir.reset(log_token)
+    assert len(original) == 1
+    assert len(reply.tool_calls) == 1
+    assert reply.tool_calls[0].id != valid_call.id
+    evidence = reply.raw_data["tool_call_retry"]
+    assert evidence["attempts"][0]["invalid_calls"][0]["index"] == 1
+    assert len(evidence["attempts"][0]["raw_response"]["tool_calls"]) == 2
+    assert secret not in json.dumps(evidence)
+    assert secret not in json.dumps(calls[1]["messages"])
+    invalid_logs = list(tmp_path.glob("*invalid_tool_arguments*.json"))
+    assert len(invalid_logs) == 1
+    assert secret not in invalid_logs[0].read_text()
+
+
+def test_format_retry_budget_does_not_reset_after_schema_failure(monkeypatch):
+    class Decision(BaseModel):
+        ok: bool
+
+    calls = []
+    outputs = iter(
+        [
+            _tool_response('{"name":}'),
+            _tool_response('{"name":"Ada"}', content="{}"),
+            _tool_response('{"name":}'),
+        ]
+    )
+
+    def complete(**kwargs):
+        calls.append(kwargs)
+        return next(outputs)
+
+    monkeypatch.setattr(llm_utils, "completion", complete)
+    with pytest.raises(llm_utils.LLMToolCallValidationError) as caught:
+        llm_utils.generate(
+            "openai/mock",
+            [UserMessage(role="user", content="Look up Ada")],
+            tools=[Tool(_lookup)],
+            api_role="USER",
+            api_key="mock-key",
+            response_model=Decision,
+            response_validation_retries=1,
+        )
+    assert len(calls) == 3
+    assert len(caught.value._tau_tool_call_retry["attempts"]) == 2
+
+
+def test_programming_error_does_not_trigger_tool_argument_correction(monkeypatch):
+    calls = []
+    response = _tool_response('{"name":"Ada"}')
+    response.choices[0].message.tool_calls = [SimpleNamespace()]
+
+    def complete(**kwargs):
+        calls.append(kwargs)
+        return response
+
+    monkeypatch.setattr(llm_utils, "completion", complete)
+    with pytest.raises(AttributeError):
+        llm_utils.generate(
+            "openai/mock",
+            [UserMessage(role="user", content="Look up Ada")],
+            tools=[Tool(_lookup)],
+            api_role="USER",
+            api_key="mock-key",
+        )
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("protocol", ["chat", "responses"])
+def test_installed_sdk_repairs_bad_tool_arguments_before_returning(protocol):
+    from litellm.llms.custom_httpx.http_handler import HTTPHandler
+
+    requests = []
+
+    def handle(request):
+        requests.append(json.loads(request.content))
+        arguments = '{"name":}' if len(requests) == 1 else '{"name":"Ada"}'
+        body = _response_body(protocol)
+        if protocol == "chat":
+            body["choices"][0].update(
+                message={
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": "call_lookup",
+                            "type": "function",
+                            "function": {"name": "lookup", "arguments": arguments},
+                        }
+                    ],
+                },
+                finish_reason="tool_calls",
+            )
+        else:
+            body["output"] = [
+                {
+                    "id": "fc_lookup",
+                    "call_id": "call_lookup",
+                    "type": "function_call",
+                    "name": "lookup",
+                    "arguments": arguments,
+                    "status": "completed",
+                }
+            ]
+        return httpx.Response(200, json=body)
+
+    http_client = httpx.Client(transport=httpx.MockTransport(handle))
+    client = (
+        OpenAI(
+            api_key="mock-key",
+            base_url="https://mock.invalid/v1",
+            http_client=http_client,
+            max_retries=0,
+        )
+        if protocol == "chat"
+        else HTTPHandler(timeout=60, client=http_client)
+    )
+    try:
+        result = llm_utils.generate(
+            "openai/" + ("responses/" if protocol == "responses" else "") + "mock-user",
+            [UserMessage(role="user", content="Look up Ada")],
+            tools=[Tool(_lookup)],
+            api_role="USER",
+            api_key="mock-key",
+            api_base="https://mock.invalid/v1",
+            client=client,
+        )
+    finally:
+        client.close()
+    assert len(requests) == 2
+    assert result.tool_calls[0].arguments == {"name": "Ada"}
+    assert "rejected before execution" in json.dumps(requests[1])
+    assert all("tool_call_recovery" not in request for request in requests)
+    assert result.usage == {"prompt_tokens": 2, "completion_tokens": 2}
 
 
 def test_cancellation_skips_retry_and_waits():

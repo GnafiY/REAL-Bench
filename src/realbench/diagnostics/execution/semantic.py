@@ -36,9 +36,27 @@ def native_compare(task, reference, row, model, user):
         last_name=user.get("last_name", ""),
         address=user.get("address", ""),
     )
-    return evaluator.compare(
-        event(row["actual"]),
-        event(row["expected"]),
-        tasks=[source.request] if source else [],
-        user_details=details,
+    from realbench.diagnostics.execution.field_judgments import (
+        attach_field_judgments,
+        save_field_judgments,
     )
+
+    context = {
+        "reference_id": reference["id"],
+        "tool": reference["tool"],
+        "fields": [f for f in fields if row["expected"].get(f)],
+        "task": source.request if source else "",
+        "actual": row["actual"],
+        "expected": row["expected"],
+        "user_address": details.address,
+    }
+    recorders = attach_field_judgments(evaluator, context)
+    try:
+        return evaluator.compare(
+            event(row["actual"]),
+            event(row["expected"]),
+            tasks=[source.request] if source else [],
+            user_details=details,
+        )
+    finally:
+        save_field_judgments(row, context, recorders)

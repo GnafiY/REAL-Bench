@@ -1,0 +1,90 @@
+{
+  "tasks": {
+    "0016_60gb4uwbtlrs6pt0keb4cz25dnhub7vr": {
+      "category": "search",
+      "reference_key": "e14a12b674ba7c231b8c1847c40b13a24d678c038856dc2ca8950180a1113f1c",
+      "stages": [
+        {
+          "stage": 0,
+          "request_event_id": "Event-USER-3d6a8572-43ac-448f-98de-577d8fba194d",
+          "request": "Find the most common city among my contacts who live in Belgium, keeping all cities tied for first.",
+          "reason_code": "preparation_only",
+          "inventory": {
+            "status": "not_applicable",
+            "reason": "本阶段只要求为后续阶段查找、筛选、计算或准备信息。",
+            "nuggets": []
+          },
+          "optional_points": [
+            {
+              "id": "stage_progress",
+              "proposition": "Report that the most common Belgian contact cities have been identified, including ties.",
+              "necessity": "optional",
+              "kind": "status",
+              "reason": "已找出比利时联系人最多的城市，并保留并列城市。",
+              "evidence_refs": [
+                "user:Event-USER-3d6a8572-43ac-448f-98de-577d8fba194d"
+              ],
+              "equivalence_group": "stage_progress"
+            }
+          ]
+        },
+        {
+          "stage": 1,
+          "request_event_id": "compact_stage_2_user",
+          "request": "Find the longest ride in my cab ride history that started or ended in the city you just identified as most common among my contacts in Belgium. If there was a tie for first, include every tied city and no others.",
+          "reason_code": "preparation_only",
+          "inventory": {
+            "status": "not_applicable",
+            "reason": "本阶段只要求为后续阶段查找、筛选、计算或准备信息。",
+            "nuggets": []
+          },
+          "optional_points": [
+            {
+              "id": "stage_progress",
+              "proposition": "Report that the longest historical cab ride starting or ending in the previously identified most common Belgian contact city or cities has been found.",
+              "necessity": "optional",
+              "kind": "status",
+              "reason": "已按最高频城市（含并列第一城市）筛出最长历史打车行程。",
+              "evidence_refs": [
+                "user:compact_stage_2_user"
+              ],
+              "equivalence_group": "stage_progress"
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "request_event_id": "compact_stage_3_user",
+          "request": "Give me its duration as a whole number of minutes rounded to the nearest minute, with no other text.",
+          "reason_code": "fixed_answer_points",
+          "inventory": {
+            "status": "complete",
+            "reason": "依据该阶段题面和口头参考定稿。",
+            "nuggets": [
+              {
+                "id": "ride_minutes",
+                "proposition": "Give only the duration in minutes of the longest historical cab ride that started or ended in the most common Belgian contact city or cities tied for first, rounded to the nearest whole number.",
+                "necessity": "required",
+                "kind": "result",
+                "reason": "仅报在比利时联系人最多的城市（含并列第一城市）起止的最长历史行程时长，四舍五入到整数分钟。",
+                "evidence_refs": [
+                  "user:compact_stage_3_user"
+                ],
+                "equivalence_group": "ride_minutes"
+              }
+            ]
+          },
+          "reference_answers": {
+            "ride_minutes": "21"
+          },
+          "reference_replies": [
+            {
+              "event_id": "OracleEvent-AGENT-5f0214fc-b938-47de-9759-4bcf8dadc9ba",
+              "text": "21"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

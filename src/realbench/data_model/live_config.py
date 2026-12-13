@@ -44,7 +44,7 @@ class LiveConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    delegation_mode: Literal["responses", "client"] = "responses"
+    delegation_mode: Literal["responses", "client"] = "client"
     caller_boundary_mode: Literal["audio_only", "signalled"] | None = None
 
     @property

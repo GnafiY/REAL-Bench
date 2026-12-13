@@ -22,22 +22,19 @@ class WindowGraphWorker:
         self.directory = directory
         self.reader = StateEventReader(recorder, config.state_sidecar_stability_seconds)
         self.budget = RequestBudget(None)
+        model = DiagnosticJsonModel(
+            graph_model_config(config),
+            "state_interaction",
+            directory / "requests",
+            self.budget,
+        )
         self.projector = WindowGraphProjector(
-            task,
-            recorder,
-            DiagnosticJsonModel(
-                graph_model_config(config),
-                "state_interaction",
-                directory / "requests",
-                self.budget,
-            ),
-            capabilities,
-            directory,
+            task, recorder, model, capabilities, directory
         )
         self.committed_sequence = -1
         self.error = None
         self.thread = Thread(
-            target=self._run, daemon=True, name="realbench-window-graph"
+            target=self._run, daemon=True, name="realbench-state-windows"
         )
 
     def start(self):
@@ -75,7 +72,7 @@ class WindowGraphWorker:
                 "capture_version": CAPTURE_VERSION,
                 "received_sequence": len(self.recorder.state_events) - 1,
                 "committed_sequence": self.committed_sequence,
-                "windows": len(self.projector.windows),
+                "windows": result["evaluation_log"]["windows"],
             },
         )
         return result

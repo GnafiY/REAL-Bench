@@ -6,16 +6,18 @@
 
 以下按当前 **Gaia2 全双工语音评测**整理，核对日期为 2026-11-26。以 [统一配置](../examples/real-metrics.unified.yaml) 和实际评分入口为准，不包含精简或新增指标的建议。
 
-统一配置显式启用 5 个诊断模块：`intent`、`execution`、`voice`、`state_interaction`、`conciseness`。环境结果由任务评分入口提供。对应的常规指标为：
+统一配置显式启用 6 个诊断模块：`intent`、`execution`、`voice`、`state_interaction`、`conciseness`、`r03`。环境结果由任务评分入口提供。对应的常规指标为：
 
 | 来源／模块 | 当前实际指标 | 评价内容 |
 | --- | --- | --- |
 | 整题主指标 | `ENV_ASSERTION` | 重放执行日志后，对照参考执行检查最终业务状态，汇总字段为 `outcome.env_assertion` |
+| 交互效率 | `outcome.mean_user_turns_on_success` | 成功试验中正式用户轮数的均值，先按试验在同一任务内取平均，再对任务等权 |
 | `intent` | 批量 `macro_f1` | 用户需求与实际后台任务之间的准确性、完整性；precision、recall 留在明细 |
 | `execution` | `total` | 工具选择、参数、依赖顺序和执行效果的加权总分；四个分项留在明细，权重为 25/35/10/30 |
 | `voice` | `latency`、`responsiveness`、`interrupt`、`selectivity` | REAL-Bench Voice 风格的四个语音交互聚合维度 |
-| `state_interaction` | `progressivity.forward_rate`、`grounding.consistent_rate` | 是否推进相关工作，以及 Agent 发言是否与当时可见的状态和证据一致 |
+| `state_interaction` | Groundedness（`grounding.consistent_rate`） | Agent 回复中的实质性陈述是否都能由当时可见的对话和已送达的工具结果支持 |
 | `conciseness` | `feedback_score` | 必要反馈覆盖与长度效率的 F3 综合分；两项留在明细 |
+| `r03` | `prompt.mean_useful_ratio`、`prompt.mean_total_tokens` | 已确认送达的前→后交接的有效 Token 占比和平均 Token 数；`steer` 单独汇总 |
 
 语音主报告显示四个聚合指标。`latency` 是 `response_latency_mean` 与 `yield_latency_mean` 的平均值；`responsiveness` 是 `response_rate` 与 `yield_rate` 的平均值；`interrupt` 使用事件级 `agent_interruption_event_rate`；`selectivity` 是三项 selectivity 的平均值。语音的完整 12 项计算如下，底层字段进入 `evaluation_log.metric_details.voice`：
 
@@ -48,9 +50,10 @@
 | 执行质量 | tools、parameters、order、effects | 单次定义及 25/35/10/30 权重保持现状；批量分项按题等权；总分按相同适用范围分组 | REAL-Bench/ARE 相关实现及本地适配 |
 | 后台请求完成 | completion_score | 沿用原后台结果与回复的总判断；后台结果 passed、回复 passed/未评价及理由进入 evaluation_log，不单独作为性能分 | 本地扩展 |
 | 统一语音交互 | response_latency_mean、response_latency_p90、response_rate、yield_latency_mean、yield_rate、agent_interruption_event_rate、agent_interrupted_turn_rate、speech_overlap_duration、on_time_rate、三项 selectivity | 正式发言分母；只有用户结束后的新 Agent 发言分组才是响应；持续旧发言不算 0 秒响应；1 秒静音确认让话，无及时期限；原始声音计算重叠；普通指标题目等权，P90 题目／试验等权加权分位数 | REAL-Bench Voice、REAL-Bench/EVA 来源及本地统一定义 |
-| 状态交互 | progressivity.forward_rate、grounding.consistent_rate | 按事件判断可见状态。推进率按窗口统计，Grounding 为一致的 Agent 发言事件数除以全部 Agent 发言事件数，无法判定的事件也计入分母。同题试验平均后题目等权 | 通用状态管理与语义解释，本地实现 |
+| 状态交互 | progressivity.forward_rate、grounding.consistent_rate | 推进率按窗口统计。统一配置下，Groundedness 为全部实质性陈述有依据的回复数除以可判定回复数。覆盖率另报为可判定回复数除以可判定与无法评估的回复数之和。同题试验平均后题目等权 | 本地实现，逐回复判定参考 OpenEvals Groundedness |
 | 精简反馈 | required_coverage、length_efficiency、feedback_score | 从用户发言提取必答点，按回复是否提供所需信息计覆盖，结合回复长度计算 F3。批量按题等权。中文初始长度预算为 10+20N，英文为 15+30N | 本地诊断实现 |
 | 隐藏信息 | hidden_ask_rate | asked hidden nodes / hidden nodes；批量按题等权 | 本地隐藏信息扩展 |
+| 交接效率 R03 | mean_useful_ratio、mean_total_tokens | Judge 按交接当时的有效需求标注原文片段，固定 o200k_base Tokenizer 计算；派发和补参分别按交接等权汇总，覆盖率留在明细 | 本地诊断实现 |
 
 “本地实现”描述代码来源层次，不证明指标思想为个人原创。外部来源清单见 `src/realbench/diagnostics/SOURCE.json`。
 
@@ -131,7 +134,7 @@ Gaia2 整题评分使用执行日志与任务参考事件。历史结果保留�
 
 状态交互 v2 已接入同次诊断报告，需在 measures 中显式选择 `state_interaction`。语义解释使用该角色的模型配置；在线与离线 State 评分均不设裁判请求数量上限，保留实际请求计数，不消耗其他诊断的共享请求预算。发言有用性不再作为当前统一配置的评测项；历史 interaction 结果仍可读取。实现说明见 [状态交互实施记录](archive/state-interaction-implementation-plan.md)。
 
-状态交互默认使用 `state_management: window_graph` 逐窗更新。预置图从本地读取，动态图由首个完整用户请求建立。每次更新提供当前图和窗口证据，同一窗口内重复的工具参数和结果正文用事件序号引用。模型返回变化的节点、证据序号和当前回复的 Grounding，代码将变化合并到当前图并沿用已有的依赖和完成证据校验。完整状态图保存在 `state_graph.json`，评分文件记录各窗口的状态变化。历史逐事件评分可显式选择 `state_management: event`。 [示例配置](../examples/state-window-graph.yaml)
+统一配置使用 `state_management: grounding`。证据落盘后，裁判根据回复前已向发言组件交付的上下文逐条打分。语音以实际播放的回复为单位，对照工具交付时间。报告保留 `grounding.consistent_rate` 并新增 `grounding.coverage`，`progressivity.forward_rate` 为 `null`。计算 Forward Rate 可选择 `state_management: window_graph`，该模式逐窗更新状态图并保存 `state_graph.json`。历史逐事件评分可选择 `state_management: event`。 [实现计划](groundedness-implementation-plan.md) · [状态图配置](../examples/state-window-graph.yaml)
 
 ```bash
 realbench metrics run data/results/<run> --config examples/state-window-graph.yaml --only state_interaction

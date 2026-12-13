@@ -493,6 +493,51 @@ class ConsoleDisplay:
                     else result.get("status")
                 )
                 sim_info.append(f"  {name}: {value}\n")
+                if name == "execution" and result.get("call_em"):
+                    em = result["call_em"]
+                    if em.get("score") is not None:
+                        em_text = f"{em['score']:.1%}"
+                    elif em.get("lower") is not None and em.get("upper") is not None:
+                        em_text = f"{em['lower']:.1%}–{em['upper']:.1%}"
+                    else:
+                        em_text = "N/A"
+                    coverage = em.get("coverage")
+                    coverage_text = (
+                        f" (coverage {coverage:.1%})" if coverage is not None else ""
+                    )
+                    diagnostic_text = (
+                        " [diagnostic only]" if result.get("diagnostic_only") else ""
+                    )
+                    sim_info.append(
+                        f"    call EM: {em_text}{coverage_text}{diagnostic_text}\n"
+                    )
+                if name == "execution" and result.get("parameter_f1"):
+                    metric = result["parameter_f1"]
+                    parts = []
+                    for label, field in (
+                        ("P", "precision"),
+                        ("R", "recall"),
+                        ("F1", "f1"),
+                    ):
+                        value = metric.get(field)
+                        bounds = metric.get("bounds", {}).get(field, {})
+                        if value is not None:
+                            text = f"{value:.1%}"
+                        elif (
+                            bounds.get("lower") is not None
+                            and bounds.get("upper") is not None
+                        ):
+                            text = f"{bounds['lower']:.1%}–{bounds['upper']:.1%}"
+                        else:
+                            text = "N/A"
+                        parts.append(f"{label}={text}")
+                    coverage = metric.get("coverage")
+                    suffix = (
+                        f" (coverage {coverage:.1%})" if coverage is not None else ""
+                    )
+                    if result.get("diagnostic_only"):
+                        suffix += " [diagnostic only]"
+                    sim_info.append(f"    parameter pairs: {' '.join(parts)}{suffix}\n")
                 if name == "conciseness":
                     trial = result.get("trial", {})
                     sim_info.append(

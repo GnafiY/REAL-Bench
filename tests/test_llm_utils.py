@@ -105,7 +105,7 @@ def test_gpt_5_5_xhigh_uses_responses_api_and_preserves_system_turns(
     monkeypatch.setattr(
         llm_utils,
         "get_response_usage",
-        lambda response: {"prompt_tokens": 1, "completion_tokens": 1},
+        lambda response, **kwargs: {"prompt_tokens": 1, "completion_tokens": 1},
     )
     monkeypatch.setattr(llm_utils, "_write_llm_log", lambda *args, **kwargs: None)
 

@@ -1,3 +1,3 @@
 """REAL-derived execution diagnostics."""
 
-VERSION = "realbench-real-execution/1"
+VERSION = "realbench-real-execution/2"

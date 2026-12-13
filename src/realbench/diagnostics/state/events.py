@@ -115,7 +115,7 @@ def _restore_stage_deliveries(events, evidence):
             registered.add(row.event_id)
 
 
-def recorded_events(simulation, evidence, operation_events):
+def recorded_events(simulation, evidence, operation_events, *, initial_context=None):
     """Build text from full messages; voice from delivery clocks and call IDs."""
     result = []
 
@@ -138,9 +138,13 @@ def recorded_events(simulation, evidence, operation_events):
     if not simulation.ticks:
         for i, message in enumerate(getattr(simulation, "messages", [])):
             if message.role in ("user", "assistant"):
-                if message.content and not any(
-                    s in message.content
-                    for s in ("###STOP###", "###TRANSFER###", "###OUT-OF-SCOPE###")
+                if (
+                    message.content
+                    and (initial_context is None or not message.is_tool_call())
+                    and not any(
+                        s in message.content
+                        for s in ("###STOP###", "###TRANSFER###", "###OUT-OF-SCOPE###")
+                    )
                 ):
                     add(
                         f"message:{i}",
@@ -153,6 +157,11 @@ def recorded_events(simulation, evidence, operation_events):
                         )
                         if message.role == "user"
                         else None,
+                        **(
+                            {"context_only": i < initial_context}
+                            if initial_context is not None
+                            else {}
+                        ),
                     )
                 for call in (
                     (getattr(message, "tool_calls", None) or [])
@@ -171,8 +180,10 @@ def recorded_events(simulation, evidence, operation_events):
                 content = dict(
                     call_id=message.id,
                     name=op.name if op else "",
-                    result=op.result if op else message.content,
-                    error=op.error if op else message.error,
+                    result=op.result
+                    if op and initial_context is None
+                    else message.content,
+                    error=op.error if op and initial_context is None else message.error,
                 )
                 add(
                     "completed:" + message.id,

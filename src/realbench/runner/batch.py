@@ -49,6 +49,7 @@ from realbench.runner.checkpoint import (
 )
 from realbench.runner.helpers import get_info, make_run_name, select_run_tasks
 from realbench.runner.progress import StatusMonitor, run_with_retry
+from realbench.runner.r05 import record_r05
 from realbench.runner.simulation import run_simulation
 from realbench.runner.work import WorkQueue, WorkUnit, make_unit_id
 from realbench.utils.display import ConsoleDisplay, Text
@@ -459,12 +460,15 @@ def run_single_task(
 
         call_language = orchestrator.call_context.language
         env_kwargs = _build_env_kwargs(config, task) or None
+        metrics_config = config.metrics_config
+        if metrics_config is not None and "r05" in metrics_config:
+            metrics_config = {k: v for k, v in metrics_config.items() if k != "r05"}
         simulation = run_simulation(
             orchestrator,
             evaluation_type=evaluation_type or EvaluationType(config.evaluation_type),
             env_kwargs=env_kwargs,
             on_trajectory_ready=save_raw_trajectory,
-            metrics_config=config.metrics_config,
+            metrics_config=metrics_config,
             active_metrics_config=config.active_metrics,
             trial=trial,
             diagnostics_dir=(
@@ -912,7 +916,7 @@ def run_tasks(
 ) -> Results:
     """Run a batch, releasing optional caller synthesis workers on every exit."""
     try:
-        return _run_tasks(
+        results = _run_tasks(
             config,
             tasks,
             save_path=save_path,
@@ -927,6 +931,8 @@ def run_tasks(
             from realbench.voice.saasr_worker import close_pools
 
             close_pools()
+    record_r05(config, results, Path(save_path) if save_path is not None else None)
+    return results
 
 
 def _run_tasks(
@@ -1281,6 +1287,7 @@ def run_domains(
 
     results_by_run: dict[str, Results] = {}
     for prep in preps:
+        record_r05(prep.config, prep.simulation_results, prep.save_path)
         ConsoleDisplay.console.print(
             Text(text=f"\n=== {prep.run_id} ===", style="bold green")
         )

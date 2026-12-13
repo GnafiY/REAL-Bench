@@ -89,13 +89,15 @@ class EvidenceRecorder:
                 }
             )
 
-    def tool_delivered(self, call_id, viewer="agent"):
+    def tool_delivered(self, call_id, viewer="agent", *, delivery=None):
+        """Record delivery, with the wire payload and recipient when observed."""
         self.state_event(
             "tool_delivered",
             viewer,
             dict(call_id=call_id),
             [viewer],
             event_id="delivered:" + call_id,
+            metadata={"tool_delivery": delivery} if delivery is not None else None,
         )
 
     def now(self):
@@ -179,8 +181,15 @@ class EvidenceRecorder:
                 ["backend"],
                 event_id="request:" + message.id,
             )
+        from realbench.diagnostics.execution.provenance import stage_at_time
+
+        started = self.now()
+        stage, _ = stage_at_time(
+            getattr(getattr(self, "stage_tracker", None), "rows", []), started
+        )
         return {
-            "started": self.now(),
+            "started": started,
+            "stage": stage,
             "kind": kind,
             "app": app,
             "before": before,
@@ -209,6 +218,7 @@ class EvidenceRecorder:
                 result=content,
                 error=result.error,
                 started=token["started"],
+                stage=token.get("stage"),
                 ended=self.now(),
                 before_frame=token["before"],
                 after_frame=after,
@@ -337,7 +347,15 @@ class StateEventReader:
             self.recorder.state_event_condition.notify_all()
 
 
-def delivered_inputs(simulation, task, index_offset=0):
+def delivered_inputs(
+    simulation,
+    task,
+    index_offset=0,
+    *,
+    media_times=(),
+    groundedness=False,
+    handoff_timing=False,
+):
     """Read delivered content only; partial source scripts are never whole inputs."""
     from realbench.utils.transcript.audio_text import (
         extract_delivered_text,
@@ -348,25 +366,27 @@ def delivered_inputs(simulation, task, index_offset=0):
 
     shared = speech_evidence(simulation.ticks or [])
     result = []
+    caller_groups = []
     stages = (simulation.info or {}).get("scenario_series", {}).get("stages", [])
     duration = (
         (simulation.ticks[0].tick_duration_seconds or 0.2) if simulation.ticks else 0
     )
     if simulation.ticks:
         for speaker in ("caller", "agent"):
-            for group in utterance_groups(simulation.ticks, speaker):
+            for group in utterance_groups(
+                simulation.ticks, speaker, split_live_responses=groundedness
+            ):
                 if not any(c.contains_speech for c in group.chunks):
                     continue
                 gold = merge_audio_script_gold(
                     [c.audio_script_gold for c in group.chunks]
                 )
-                text = (
-                    extract_delivered_text(gold)[0]
-                    if gold
-                    else "".join(
-                        c.content or "" for c in group.chunks if c.contains_speech
-                    )
+                text = "".join(
+                    c.content or "" for c in group.chunks if c.contains_speech
                 )
+                missing = False
+                if gold:
+                    text, missing = extract_delivered_text(gold)
                 raw = group.chunks[0].raw_data
                 live = raw.get("live_segment", {}) if isinstance(raw, dict) else {}
                 unavailable = live.get("audio_alignment_error")
@@ -375,7 +395,7 @@ def delivered_inputs(simulation, task, index_offset=0):
                 # diagnostics cannot quietly ignore the untranscribed reply.
                 if not text and speaker == "agent":
                     unavailable = unavailable or "missing_delivered_agent_transcript"
-                if (not text and not unavailable) or any(
+                if (not text and not unavailable and not missing) or any(
                     s in text
                     for s in ("###STOP###", "###TRANSFER###", "###OUT-OF-SCOPE###")
                 ):
@@ -384,15 +404,34 @@ def delivered_inputs(simulation, task, index_offset=0):
                     group.start_index * duration,
                     (group.end_index + 1) * duration,
                 )
+                monotonic_interval = None
                 if shared is not None:
                     if speaker == "caller":
-                        pieces = [
-                            piece
-                            for turn in shared["user_turns"]
-                            if turn["start_tick"] <= group.end_index
-                            and turn["end_tick"] > group.start_index
-                            for piece in turn["intervals"]
-                        ]
+                        if handoff_timing:
+                            # One voice event may span several separately delivered
+                            # utterances. Use the speech packets of this group.
+                            pieces = [
+                                [a - shared["origin"], b - shared["origin"]]
+                                for i in range(group.start_index, group.end_index + 1)
+                                for packet in (
+                                    getattr(
+                                        simulation.ticks[i].agent_chunk,
+                                        "raw_data",
+                                        None,
+                                    )
+                                    or {}
+                                ).get("media_timeline", [])
+                                if packet["role"] == "user"
+                                for a, b in packet.get("speech_intervals", [])
+                            ]
+                        else:
+                            pieces = [
+                                piece
+                                for turn in shared["user_turns"]
+                                if turn["start_tick"] <= group.end_index
+                                and turn["end_tick"] > group.start_index
+                                for piece in turn["intervals"]
+                            ]
                     elif live.get("speech_start_us") is not None:
                         pieces = [
                             [live["speech_start_us"] / 1e6, live["speech_end_us"] / 1e6]
@@ -417,6 +456,15 @@ def delivered_inputs(simulation, task, index_offset=0):
                             min(a for a, b in pieces),
                             max(b for a, b in pieces),
                         )
+                        monotonic_interval = (
+                            shared["origin"] + start,
+                            shared["origin"] + end,
+                        )
+                elif group.end_index < len(media_times):
+                    monotonic_interval = (
+                        media_times[group.start_index][0],
+                        media_times[group.end_index][1],
+                    )
                 stage = None
                 for row in stages:
                     # Tick sequence is authoritative for media-stage membership.
@@ -431,7 +479,8 @@ def delivered_inputs(simulation, task, index_offset=0):
                 )
                 result.append(
                     UserInput(
-                        id=f"{speaker}:{group.start_tick}",
+                        id=(live.get("segment_id") if groundedness else None)
+                        or f"{speaker}:{group.start_tick}",
                         event_id=next(
                             (
                                 (c.raw_data or {}).get("scenario_input_id")
@@ -444,7 +493,7 @@ def delivered_inputs(simulation, task, index_offset=0):
                         started=start,
                         ended=end,
                         stage=stage,
-                        complete=not interrupted,
+                        complete=not (interrupted or missing),
                         role="user" if speaker == "caller" else "assistant_context",
                         unavailable_reason=unavailable
                         or (
@@ -452,8 +501,69 @@ def delivered_inputs(simulation, task, index_offset=0):
                             if interrupted and speaker == "caller" and not gold
                             else None
                         ),
+                        monotonic_interval=monotonic_interval
+                        if groundedness or handoff_timing
+                        else None,
                     )
                 )
+                if groundedness and speaker == "caller" and monotonic_interval:
+                    caller_groups.append((result[-1], group))
+        replies = [
+            row
+            for row in result
+            if row.role == "assistant_context" and row.monotonic_interval is not None
+        ]
+        for caller, group in caller_groups:
+            start, end = caller.monotonic_interval
+            overlapping = [
+                reply for reply in replies if start < reply.monotonic_interval[0] < end
+            ]
+            if not overlapping:
+                continue
+            chunks = []
+            group_chunks = {id(chunk) for chunk in group.chunks}
+            for index in range(group.start_index, group.end_index + 1):
+                tick = simulation.ticks[index]
+                if id(tick.user_chunk) not in group_chunks:
+                    continue
+                raw = tick.agent_chunk.raw_data or {} if tick.agent_chunk else {}
+                delivered_at = (
+                    max(
+                        (
+                            packet["end"]
+                            for packet in raw.get("media_timeline", [])
+                            if packet["role"] == "user"
+                            and set(packet.get("utterance_ids", ()))
+                            & set(tick.user_chunk.utterance_ids or ())
+                        ),
+                        default=None,
+                    )
+                    if shared
+                    else media_times[index][1]
+                    if index < len(media_times)
+                    else None
+                )
+                if delivered_at is None:
+                    break
+                chunks.append((delivered_at, tick.user_chunk))
+            for reply in overlapping:
+                heard = [
+                    chunk
+                    for delivered_at, chunk in chunks
+                    if delivered_at < reply.monotonic_interval[0]
+                ]
+                gold = merge_audio_script_gold(
+                    [chunk.audio_script_gold for chunk in heard]
+                )
+                prefix = (
+                    extract_delivered_text(gold)[0]
+                    if gold
+                    else "".join(
+                        chunk.content or "" for chunk in heard if chunk.contains_speech
+                    )
+                )
+                if prefix.strip():
+                    caller.heard_prefixes[reply.id] = prefix
     else:
         for index, message in enumerate(simulation.messages or []):
             if (
@@ -596,6 +706,9 @@ def finalize_evidence(orchestrator, simulation, recorder, directory):
 
     directory = Path(directory)
     recorder.close()
+    metrics_config = getattr(recorder, "metrics_config", None) or {}
+    grounding = metrics_config.get("state_management") == "grounding"
+    handoff_timing = "r03" in metrics_config.get("measures", [])
     source = getattr(
         orchestrator.agent,
         "get_diagnostic_evidence",
@@ -623,6 +736,9 @@ def finalize_evidence(orchestrator, simulation, recorder, directory):
             media_simulation,
             orchestrator.task,
             index_offset=1 if recorder.media_ticks else 0,
+            media_times=recorder.media_times if grounding or handoff_timing else (),
+            groundedness=grounding,
+            handoff_timing=handoff_timing,
         ),
         backend_inputs=inputs,
         backend_status=source.get("status", "not_applicable"),
@@ -670,6 +786,9 @@ def finalize_evidence(orchestrator, simulation, recorder, directory):
     from realbench.diagnostics.execution.order import with_journal_order
 
     evidence = with_journal_order(evidence, simulation)
+    from realbench.diagnostics.execution.provenance import with_execution_provenance
+
+    evidence = with_execution_provenance(evidence, simulation)
     try:
         evidence.audio = collect_audio(media_simulation, directory, orchestrator)
     except Exception as exc:
@@ -680,10 +799,30 @@ def finalize_evidence(orchestrator, simulation, recorder, directory):
         }
     from realbench.diagnostics.state.events import recorded_events
 
-    if (
-        getattr(recorder, "metrics_config", {}).get("state_management")
-        == "window_graph"
-    ):
+    if grounding:
+        from realbench.diagnostics.state.window_graph import tool_definitions
+
+        evidence.source["dialogue_time_basis"] = (
+            "media_seconds" if media_simulation.ticks else "message_index"
+        )
+        if policy := getattr(orchestrator.agent, "domain_policy", None):
+            evidence.source["groundedness_policy"] = policy
+        evidence.state_events = (
+            recorder.state_events
+            if media_simulation.ticks
+            else recorded_events(
+                media_simulation,
+                evidence,
+                (),
+                initial_context=getattr(recorder, "initial_text_messages", 0),
+            )
+        )
+        evidence.source["state_capabilities"] = tool_definitions(
+            orchestrator.environment
+        )
+    elif getattr(recorder, "metrics_config", {}).get("state_management") in {
+        "window_graph",
+    }:
         from realbench.diagnostics.state.window_graph import tool_definitions
 
         evidence.state_events = recorder.state_events

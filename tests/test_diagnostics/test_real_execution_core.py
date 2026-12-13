@@ -161,6 +161,7 @@ def test_wrong_parameters_and_failed_call_still_get_tool_selection_credit():
     assert result["dimensions"]["parameters"]["score"] == 0
     assert result["dimensions"]["effects"]["score"] == 0
     assert result["total"]["score"] == pytest.approx(100 * 25 / 90)
+    assert result["call_em"]["score"] == 0
 
 
 def test_omission_and_duplicate_calls_affect_tool_precision_recall():
@@ -187,6 +188,7 @@ def test_order_uses_dependencies_and_does_not_restrict_tool_matching():
     assert result["dimensions"]["parameters"]["score"] == 1
     assert result["dimensions"]["order"]["score"] == 0
     assert result["total"]["score"] == pytest.approx(90)
+    assert result["call_em"]["score"] == 1
     reference[1]["dependencies"] = []
     independent = score(reference, [event("ab", "b", 1), event("aa", "a", 2)])
     assert independent["dimensions"]["order"]["status"] == "not_applicable"
@@ -360,9 +362,9 @@ def test_missing_semantic_operation_scores_zero_without_a_judge():
         "content": "Tuesday",
     }
     params = score([reference], [])["dimensions"]["parameters"]
-    assert params["reference_check_count"] == 4
+    assert params["reference_check_count"] == 5
     assert params["score"] == 0
-    assert params["units"][-1]["parameter"] == "$semantic_group"
+    assert {u["parameter"] for u in params["units"][-2:]} == {"subject", "content"}
 
 
 def test_ambiguous_omission_keeps_all_reference_checks_and_unknowns():

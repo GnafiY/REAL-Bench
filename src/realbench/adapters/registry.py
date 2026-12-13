@@ -115,7 +115,7 @@ def create_adapter(
     and the resolved model name.
 
     Args:
-        provider: Provider identifier (openai, xai, nova, qwen,
+        provider: Provider identifier (openai, openai_live, xai, nova, qwen,
             avartha_pipecat, phonic, livekit).
         tick_duration_ms: Duration of each tick in milliseconds.
         send_audio_instant: If True, send audio in one call per tick.
@@ -136,8 +136,10 @@ def create_adapter(
         ValueError: If the provider is unknown.
     """
     adapter_class = get_adapter_class(provider)
-    if voice is not None and provider != "openai":
-        raise ValueError("voice override currently requires openai")
+    if voice is not None and provider not in {"openai", "openai_live"}:
+        raise ValueError("voice override requires openai or openai_live")
+    if live_config is not None and provider != "openai_live":
+        raise ValueError("live_config requires openai_live")
     # --- Resolve reasoning_effort default ---
     if reasoning_effort is None:
         reasoning_effort = DEFAULT_AUDIO_NATIVE_REASONING_EFFORT.get(provider)
@@ -158,15 +160,18 @@ def create_adapter(
 
     model = DEFAULT_AUDIO_NATIVE_MODELS[provider] if model is None else model
     if provider == "openai_live":
-        if live_config is None:
-            raise ValueError("openai_live requires live_config")
+        from realbench.data_model.live_config import LiveConfig
+
+        config = live_config or LiveConfig()
+        if voice is not None:
+            config = config.model_copy(update={"voice": voice})
         return (
             adapter_class(
                 tick_duration_ms=tick_duration_ms,
                 send_audio_instant=send_audio_instant,
                 model=model,
                 reasoning_effort=reasoning_effort,
-                config=live_config,
+                config=config,
                 audio_format=audio_format,
                 trace_path=trace_path,
             ),

@@ -104,10 +104,15 @@ class DiscreteTimeQwenAgentAdapter(DiscreteTimeAdapter):
 
     def get_run_metadata(self):
         """Keep bridge-specific provenance and missing usage knowledge local."""
+        count = self.provider.observed_delegation_count
         return {
             "cost_available": False,
             "system_metadata": {
                 **self.provider.metadata,
+                "backend_delegation": {
+                    "count": count,
+                    "status": "complete" if count is not None else "unavailable",
+                },
                 "tick_duration_ms": self.tick_duration_ms,
                 "transport": getattr(
                     self.provider, "transport_summary", lambda: None
@@ -214,6 +219,8 @@ class DiscreteTimeQwenAgentAdapter(DiscreteTimeAdapter):
         self._mark_tick_progress("acknowledging playback")
         await self._playback_progress()
         return result
+
+    tool_result_recipient = "backend"
 
     async def _send_tool_result(
         self, call_id: str, result: str, request_response: bool, is_error: bool

@@ -164,14 +164,24 @@ def test_save_failure_never_starts_a_grader(monkeypatch):
 
 @pytest.mark.parametrize("concurrency", [1, 3])
 @pytest.mark.parametrize("state_status", [None, "complete", "partial"])
+@pytest.mark.parametrize("mode", ["event", "window_graph"])
 def test_state_drain_overlaps_outcomes_and_independent_metrics(
-    monkeypatch, tmp_path, concurrency, state_status
+    monkeypatch, tmp_path, concurrency, state_status, mode
 ):
     """Final evidence is fixed; only state waits, and persistent is graded once."""
     from realbench.diagnostics.intent.io import write_json
     from realbench.diagnostics.state.capture import CAPTURE_VERSION
     from realbench.diagnostics.state.projector import PROJECTOR_VERSION
     from realbench.diagnostics.state.semantic import INTERPRETATION_PROTOCOL_VERSION
+    from realbench.diagnostics.state.window_graph import (
+        GRAPH_METRIC_VERSION,
+        GRAPH_VERSION,
+    )
+
+    projector_version, protocol_version, metric_version = {
+        "event": (PROJECTOR_VERSION, INTERPRETATION_PROTOCOL_VERSION, None),
+        "window_graph": (GRAPH_VERSION, GRAPH_VERSION, GRAPH_METRIC_VERSION),
+    }[mode]
 
     sealed, release, independent, outcomes = (Event() for _ in range(4))
     context = ContextVar("test_grading_context")
@@ -182,7 +192,7 @@ def test_state_drain_overlaps_outcomes_and_independent_metrics(
             pass
 
     class Worker:
-        def __init__(self, task, recorder, config, directory, **kwargs):
+        def __init__(self, task, recorder, config, directory, *args, **kwargs):
             self.directory = directory
 
         def start(self):
@@ -201,8 +211,10 @@ def test_state_drain_overlaps_outcomes_and_independent_metrics(
                     self.directory / "state_interaction.json",
                     {
                         "status": state_status,
-                        "projector_version": PROJECTOR_VERSION,
-                        "interpretation_protocol_version": INTERPRETATION_PROTOCOL_VERSION,
+                        "projector_version": projector_version,
+                        "interpretation_protocol_version": protocol_version,
+                        "version": metric_version,
+                        "initial_graph_key": None,
                     },
                 )
 
@@ -235,6 +247,12 @@ def test_state_drain_overlaps_outcomes_and_independent_metrics(
     monkeypatch.setattr("realbench.diagnostics.collect.EvidenceRecorder", Recorder)
     monkeypatch.setattr("realbench.diagnostics.collect.finalize_evidence", collect)
     monkeypatch.setattr("realbench.diagnostics.state.sidecar.StateShadowWorker", Worker)
+    monkeypatch.setattr(
+        "realbench.diagnostics.state.window_worker.WindowGraphWorker", Worker
+    )
+    monkeypatch.setattr(
+        "realbench.diagnostics.state.window_graph.tool_definitions", lambda _: {}
+    )
     monkeypatch.setattr("realbench.runner.simulation.evaluate_simulation", formal)
     monkeypatch.setattr(
         "realbench.metrics.active.persistent_task.evaluator.score_persistent_task",
@@ -255,6 +273,7 @@ def test_state_drain_overlaps_outcomes_and_independent_metrics(
             diagnostics_dir=tmp_path / "diagnostics",
             metrics_config={
                 "measures": ["state_interaction", "persistent_task", "voice"],
+                "state_management": mode,
                 "state_sidecar": "online_full",
                 "metric_concurrency": concurrency,
             },
@@ -279,6 +298,57 @@ def test_state_drain_overlaps_outcomes_and_independent_metrics(
     assert evidence.model_dump(mode="json") == before
     assert scores["state_interaction"]["source"] == "online_full_sidecar"
     assert scores["state_interaction"]["status"] == (state_status or "unavailable")
+
+
+def test_groundedness_uses_sealed_evidence_with_legacy_online_setting(
+    monkeypatch, tmp_path
+):
+    orchestrator = prepared()
+    simulation = orchestrator.run()
+    simulation.info.pop("active_metrics")
+    simulation.info.pop("scenario_mechanisms")
+    orchestrator.environment.tools = SimpleNamespace(tools={})
+    from realbench.diagnostics.intent.io import write_json
+    from realbench.diagnostics.suite import summarize
+
+    def seal(*args):
+        directory = args[-1]
+        evidence = DiagnosticEvidence(simulation_id="s", task_id="t", domain="gaia2")
+        write_json(directory / "evidence.json", evidence.model_dump(mode="json"))
+        return evidence
+
+    def grade(task, evidence, output, **kwargs):
+        assert (tmp_path / "diagnostics" / "evidence" / "evidence.json").is_file()
+        assert kwargs["management"] == "grounding"
+        return {
+            "status": "partial",
+            "grounding": {"consistent_rate": 1, "coverage": 0.5},
+        }
+
+    monkeypatch.setattr("realbench.diagnostics.collect.finalize_evidence", seal)
+    monkeypatch.setattr(
+        "realbench.diagnostics.state.metrics.evaluate_state_interaction", grade
+    )
+    monkeypatch.setattr(
+        "realbench.runner.simulation.evaluate_simulation",
+        lambda **kwargs: RewardInfo(reward=1),
+    )
+    result = run_simulation(
+        orchestrator,
+        diagnostics_dir=tmp_path / "diagnostics",
+        metrics_config={
+            "measures": ["state_interaction"],
+            "state_management": "grounding",
+            "state_sidecar": "online_full",
+        },
+    )
+    summary = summarize([result.diagnostics_ref])
+    assert summary["metrics"]["state_interaction"]["grounding"] == {
+        "consistent_rate": 1,
+        "coverage": 0.5,
+    }
+    assert "coverage" not in summary["metrics"]["execution"]
+    assert not (tmp_path / "diagnostics" / "state_grounding").exists()
 
 
 def test_online_state_exceeds_other_metrics_budget_without_exhaustion(
@@ -343,6 +413,7 @@ def test_online_state_exceeds_other_metrics_budget_without_exhaustion(
         diagnostics_dir=tmp_path / "diagnostics",
         metrics_config={
             "measures": ["state_interaction", "intent", "conciseness"],
+            "state_management": "event",
             "state_sidecar": "online_full",
             "state_sidecar_stability_seconds": 0,
             "max_requests": 2,

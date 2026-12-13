@@ -15,12 +15,25 @@ from realbench.utils.recorded_versions import recorded_version
 VERSION = "realbench-state-interaction/7"
 
 
+def summarize_grounding(grounding):
+    """Return the turn-level grounding score and its audit records."""
+    counts = Counter(record.status for record in grounding.values())
+    total = len(grounding)
+    return (
+        dict(
+            counts,
+            eligible_opportunities=total,
+            consistent_rate=counts["consistent"] / total if total else None,
+        ),
+        [record.model_dump(mode="json") for record in grounding.values()],
+    )
+
+
 def result_from_windows(windows, grounding, *, status=None):
     """Build the local State interaction summary from projected windows."""
     progress = Counter(w.progressivity for w in windows if w.scoreable)
-    ground = Counter(record.status for record in grounding.values())
     denominator = sum(progress[k] for k in ("forward", "stagnated", "regressed"))
-    ground_denominator = len(grounding)
+    ground, grounding_details = summarize_grounding(grounding)
     return dict(
         version=VERSION,
         projector_version=PROJECTOR_VERSION,
@@ -36,20 +49,12 @@ def result_from_windows(windows, grounding, *, status=None):
             eligible_windows=denominator,
             forward_rate=progress["forward"] / denominator if denominator else None,
         ),
-        grounding=dict(
-            ground,
-            eligible_opportunities=ground_denominator,
-            consistent_rate=ground["consistent"] / ground_denominator
-            if ground_denominator
-            else None,
-        ),
+        grounding=ground,
         evaluation_log=dict(
             windows=len(windows),
             unscored_windows=sum(not w.scoreable for w in windows),
-            uncertain_opportunities=ground["uncertain"],
-            grounding_details=[
-                record.model_dump(mode="json") for record in grounding.values()
-            ],
+            uncertain_opportunities=ground.get("uncertain", 0),
+            grounding_details=grounding_details,
             incomplete_events=[i for w in windows for i in w.issues],
             window_details=[w.model_dump(mode="json") for w in windows],
         ),
@@ -66,6 +71,12 @@ def evaluate_state_interaction(
     management="event",
 ):
     """Interpret recorded events and write the scores and window details."""
+    if management == "grounding":
+        from realbench.diagnostics.state.grounding import evaluate_groundedness
+
+        result = evaluate_groundedness(task, evidence, model)
+        write_json(Path(output_directory) / "state_interaction.json", result)
+        return result
     if management == "window_graph":
         from realbench.diagnostics.state.events import build_events
         from realbench.diagnostics.state.window_graph import (
@@ -73,7 +84,7 @@ def evaluate_state_interaction(
             state_windows,
         )
 
-        graph = WindowGraphProjector(
+        projector = WindowGraphProjector(
             task,
             evidence,
             model,
@@ -81,8 +92,8 @@ def evaluate_state_interaction(
             output_directory,
         )
         for events in state_windows(build_events(task, evidence)):
-            graph.process(events)
-        result = graph.report()
+            projector.process(events)
+        result = projector.report()
         write_json(Path(output_directory) / "state_interaction.json", result)
         return result
     if interpreter is None and model is not None:

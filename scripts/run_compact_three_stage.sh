@@ -5,7 +5,7 @@ set -euo pipefail
 repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo"
 
-export REALBENCH_DATA_DIR="${REALBENCH_DATA_DIR:-$repo/data/datasets/compact-100-three-stage}"
+export REALBENCH_DATA_DIR="${REALBENCH_DATA_DIR:-$repo/data/datasets/compact-100-three-stage-v4}"
 dataset="$REALBENCH_DATA_DIR/realbench/domains/gaia2"
 dataset_ready() {
     [[ -f "$dataset/manifest.json" && -f "$dataset/tasks.json" ]] || return 1

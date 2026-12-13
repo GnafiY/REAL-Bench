@@ -288,6 +288,8 @@ class DiscreteTimeXAIAdapter(DiscreteTimeAdapter):
             logger.error(f"Error in run_tick (tick={tick_number}): {e}")
             raise
 
+    tool_result_recipient = "frontend"
+
     async def _send_tool_result(
         self, call_id: str, result: str, request_response: bool, is_error: bool
     ) -> None:

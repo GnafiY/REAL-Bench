@@ -47,6 +47,7 @@ def utterance_groups(
     *,
     raw_speech: bool = False,
     skip_untranscribed_live: bool = False,
+    split_live_responses: bool = False,
 ) -> list[UtteranceGroup]:
     """Group one speaker with delivery/audio or raw-call boundary semantics.
 
@@ -95,7 +96,7 @@ def utterance_groups(
             )
             current_ids = ids
     if speaker == "agent":
-        live_groups = live_utterance_groups(ticks)
+        live_groups = live_utterance_groups(ticks, split_responses=split_live_responses)
         if skip_untranscribed_live:
             live_groups = [
                 group

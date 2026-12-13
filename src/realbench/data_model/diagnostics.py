@@ -23,6 +23,12 @@ class UserInput(EvidenceModel):
     complete: bool = True
     role: Literal["user", "assistant_context"] = "user"
     unavailable_reason: str | None = None
+    monotonic_interval: tuple[float, float] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    heard_prefixes: dict[str, str] = Field(
+        default_factory=dict, exclude_if=lambda value: not value
+    )
 
 
 class BackendInput(EvidenceModel):
@@ -36,6 +42,12 @@ class BackendInput(EvidenceModel):
     internal: bool = False
     logical_id: str | None = None
     stage: int | None = None
+    submitted_monotonic: float | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    confirmed_monotonic: float | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class OperationEvidence(EvidenceModel):

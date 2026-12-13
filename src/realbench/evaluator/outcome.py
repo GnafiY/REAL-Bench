@@ -3,7 +3,7 @@
 from realbench.data_model.simulation import TerminationReason
 from realbench.data_model.tasks import RewardType
 
-GRADING_VERSION = "realbench-outcome-grading-v5"
+GRADING_VERSION = "realbench-outcome-grading-v6"
 GRADABLE_ENDINGS = frozenset(
     {
         TerminationReason.AGENT_STOP,

@@ -49,11 +49,11 @@ COMPACT_STAGE1_DATA_DIR=/path/to/compact-stage1 \
 ~~~
 
 The launcher builds the derived bundle on first use and stores it under
-`data/datasets/compact-100-three-stage`. Set `REALBENCH_DATA_DIR` to
+`data/datasets/compact-100-three-stage-v4`. Set `REALBENCH_DATA_DIR` to
 use a different output directory. To prepare the bundle separately, run
 `uv run python scripts/build_compact_three_stage.py --source PATH`.
 
-Revision `compact-100-three-stage-ascii-v3` splits ten replacement tasks from
+Revision `compact-100-three-stage-ascii-v4` splits ten replacement tasks from
 the opening requests in the Gaia2 release. Their original scenario IDs appear
 under `completed_all_three` in [simple_results.json](../simple_results.json).
 The [rewrite table](../scripts/compact_three_stage.tsv) assigns each original

@@ -693,6 +693,11 @@ class Orchestrator(BaseOrchestrator[AgentT, UserT, Message]):
 
         # Add timestamps to the message history
         message_history = self._add_timestamps(message_history)
+        recorder = getattr(self.environment, "diagnostic_recorder", None)
+        if recorder is not None:
+            recorder.initial_text_messages = len(message_history) or int(
+                not self.solo_mode
+            )
 
         if self.solo_mode:
             assert self.environment.solo_mode, "Environment should be in solo mode"

@@ -1,5 +1,5 @@
 {
-  "version": "realbench-gaia2-parameters/3",
+  "version": "tau-gaia2-parameters/4",
   "state_value_aliases": {
     "ContactsApp__add_new_contact": {
       "gender": {"Gender.FEMALE": "Female", "Gender.MALE": "Male", "Gender.OTHER": "Other", "Gender.UNKNOWN": "Unknown"},
@@ -45,6 +45,9 @@
     }
   },
   "tool_args": {
+    "CalendarApp__add_calendar_event": {
+      "attendees": "unordered_list_checker"
+    },
     "SandboxLocalFileSystem__open": {
       "path": "path_checker",
       "mode": "eq_checker",

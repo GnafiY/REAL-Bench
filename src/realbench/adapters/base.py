@@ -575,7 +575,11 @@ class DiscreteTimeAdapter(ABC):
 
     def get_run_metadata(self):
         """Return public run provenance, available after shutdown."""
-        return {}
+        return {
+            "system_metadata": {
+                "backend_delegation": {"count": None, "status": "unavailable"}
+            }
+        }
 
     @property
     def has_pending_output(self) -> bool:
@@ -590,7 +594,19 @@ class DiscreteTimeAdapter(ABC):
             del self._pending_tool_results[0]
             recorder = getattr(self, "diagnostic_recorder", None)
             if recorder is not None:
-                recorder.tool_delivered(row[0], viewer="backend")
+                call_id, result, _, error = row
+                recorder.tool_delivered(
+                    call_id,
+                    viewer="backend",
+                    delivery={
+                        "recipient": self.tool_result_recipient,
+                        "result": result,
+                        "error": error,
+                    },
+                )
+
+    # Providers with one model session can identify the speech recipient.
+    tool_result_recipient: str | None = None
 
     async def _send_tool_result(
         self, call_id: str, result: str, request_response: bool, is_error: bool

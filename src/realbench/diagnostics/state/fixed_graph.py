@@ -14,6 +14,7 @@ INDEX_FILES = (
     "gaia2.json",
     "gaia2-compact-stage1.json",
     "gaia2-compact-three-stage.json",
+    "gaia2-compact-three-stage-v4.json",
     "gaia2-hidden.json",
 )
 

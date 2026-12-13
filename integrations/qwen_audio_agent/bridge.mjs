@@ -160,7 +160,7 @@ async function initialize(message) {
       name: 'realbench', type: 'http', url: `http://127.0.0.1:${port}${mcpPath}`, headers: [],
     }],
   })
-  if (message.diagnostics_enabled) observeBackend(backend, send, getStage)
+  observeBackend(backend, send, getStage, { diagnostics: Boolean(message.diagnostics_enabled) })
   application = createGatewayApplication({ autoStart: false, agent: createBackendAgentHost(backend),
     ...(scenarioTimeEnabled ? { getCurrentTimeSnapshot } : {}),
   })
@@ -181,6 +181,7 @@ async function initialize(message) {
     ...(scenarioTimeEnabled ? { frontend_time_tool: SCENARIO_TIME_TOOL } : {}),
     ...(speech ? { speech_to_speech: speech.metadata } : {}),
     backend_protocol: 'qwen', backend_permission_mode: 'native',
+    backend_delegation_observation: true,
     backend_model: process.env.OPENAI_MODEL || null,
     backend_reasoning_effort: process.env.QWEN_CODE_REASONING_EFFORT || null,
     sandbox: JSON.parse(readFileSync(`${trial}/sandbox-proof.json`, 'utf8')),

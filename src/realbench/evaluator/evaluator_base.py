@@ -13,6 +13,7 @@ def evaluation_error_info(error: Exception) -> dict:
     """Classify a scoring failure without replacing its completed conversation."""
     components = {
         "/gaia2/scoring.py": "env_assertion",
+        "/gaia2/compact_replies.py": "reply_assertion",
         "/environment/replay.py": "env_assertion",
     }
     component = next(

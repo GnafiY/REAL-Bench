@@ -20,6 +20,7 @@ from realbench.diagnostics.collect import EvidenceRecorder, finalize_evidence
 from realbench.diagnostics.config import MetricsConfig
 from realbench.diagnostics.state.capture import CAPTURE_VERSION
 from realbench.diagnostics.state.events import recorded_events
+from realbench.diagnostics.state.metrics import evaluate_state_interaction
 from realbench.diagnostics.state.models import Interpretation
 from realbench.diagnostics.state.projector import PROJECTOR_VERSION, project_state
 from realbench.diagnostics.state.semantic import INTERPRETATION_PROTOCOL_VERSION
@@ -31,6 +32,7 @@ from realbench.diagnostics.suite import evaluate_evidence, load_evidence
 def recorder(tmp_path):
     environment = SimpleNamespace(
         get_domain_name=lambda: "mock",
+        get_tools=list,
         tools=SimpleNamespace(
             tools={},
             db=SimpleNamespace(model_dump=lambda **_: {}),
@@ -250,6 +252,147 @@ def test_confirmed_live_fragments_ignore_snapshots_and_work_on_silent_ticks(reco
         "Found Kaidën.",
     ]
     assert len({e["event_id"] for e in recorder.state_events}) == 2
+
+
+def test_groundedness_scores_played_replies_with_their_own_tool_context(recorder):
+    recorder.metrics_config = {"state_management": "grounding"}
+    for call_id, delivered_at, recipient in (
+        ("before", 100.10, "frontend"),
+        ("backend", 100.15, "backend"),
+        ("during", 100.29, "frontend"),
+    ):
+        recorder.state_event(
+            "tool_delivered",
+            "backend",
+            {"call_id": call_id},
+            ["backend"],
+            timestamp=delivered_at,
+            metadata={
+                "tool_delivery": {
+                    "recipient": recipient,
+                    "result": call_id,
+                    "error": False,
+                }
+            },
+        )
+
+    for index, fragments, intervals in (
+        (0, [], []),
+        (
+            1,
+            [dict(event_id="a", text="I found ", start_ms=250, end_ms=280)],
+            [(100.25, 100.35, "first")],
+        ),
+        (
+            2,
+            [
+                dict(event_id="b", text="the contact.", start_ms=290, end_ms=340),
+                dict(
+                    event_id="c", text="The address arrived.", start_ms=470, end_ms=520
+                ),
+            ],
+            [(100.45, 100.53, "second")],
+        ),
+    ):
+        caller = (
+            speech("Please check ", ident="overlap")
+            if index == 0
+            else speech("the updated contact.", ident="overlap", final=True)
+            if index == 1
+            else None
+        )
+        packets = [
+            dict(
+                role="agent",
+                start=start,
+                end=end,
+                response_id=response_id,
+                audio="",
+                format={},
+            )
+            for start, end, response_id in intervals
+        ]
+        if caller:
+            start, end = [(100.01, 100.17), (100.20, 100.40)][index]
+            packets.append(
+                dict(
+                    role="user",
+                    start=start,
+                    end=end,
+                    utterance_ids=["overlap"],
+                    speech_intervals=[[start, end]],
+                    audio="",
+                    format={},
+                )
+            )
+        feed(
+            recorder,
+            caller,
+            agent=AssistantMessage(
+                role="assistant",
+                contains_speech=False,
+                raw_data={
+                    "live_transcript": live(*fragments).model_dump(),
+                    "media_origin": 100,
+                    "playback_start_monotonic": 100 + index * 0.2,
+                    "played_stream_start_ms": index * 200,
+                    "played_stream_duration_ms": 200,
+                    "speech_intervals": [(start, end) for start, end, _ in intervals],
+                    "media_timeline": packets,
+                },
+            ),
+        )
+    simulation = SimulationRun(
+        id="s",
+        task_id=recorder.task.id,
+        start_time="a",
+        end_time="b",
+        duration=1,
+        termination_reason="user_stop",
+        ticks=recorder.media_ticks,
+    )
+    orchestrator = SimpleNamespace(
+        task=recorder.task, environment=recorder.environment, agent=SimpleNamespace()
+    )
+    finalize_evidence(orchestrator, simulation, recorder, recorder.directory)
+    prompts = []
+
+    class Judge:
+        def complete_sync(self, prompt, schema, *, validate):
+            prompts.append(json.loads(prompt.rsplit("\nInput:\n", 1)[1]))
+            return '{"status":"consistent","reason":"Delivered tool result."}'
+
+    result = evaluate_state_interaction(
+        recorder.task,
+        load_evidence(recorder.directory),
+        recorder.directory.parent / "evaluation",
+        Judge(),
+        management="grounding",
+    )
+    assert [call["response"] for call in prompts] == [
+        "I found the contact.",
+        "The address arrived.",
+    ]
+    tool_results = [
+        [
+            row["content"]["result"]
+            for row in call["context"]["events"]
+            if row["kind"] == "tool_delivered"
+        ]
+        for call in prompts
+    ]
+    assert tool_results == [["before"], ["before", "during"]]
+    caller_text = [
+        [
+            row["content"]
+            for row in call["context"]["events"]
+            if row["kind"] == "user_turn"
+        ]
+        for call in prompts
+    ]
+    assert caller_text == [["Please check "], ["Please check the updated contact."]]
+    assert "frontend_tool_delivery_unobserved" in prompts[0]["context"]["gaps"]
+    assert result["grounding"]["coverage"] == 1
 
 
 def test_shutdown_asr_is_published_once_and_partial_caller_is_marked(recorder):

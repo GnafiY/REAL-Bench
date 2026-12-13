@@ -42,6 +42,29 @@ def safe_error_text(value, *, secrets=()):
     return _safe_provider_message(value, secrets)
 
 
+def _safe_metadata(value, *, secrets, depth=0):
+    """Redact bounded provider metadata before it enters saved diagnostics."""
+    if depth >= 5:
+        return "[TRUNCATED]"
+    if isinstance(value, str):
+        return safe_error_text(value, secrets=secrets)
+    if isinstance(value, dict):
+        return {
+            safe_error_text(str(key), secrets=secrets) or "[REDACTED]": _safe_metadata(
+                item, secrets=secrets, depth=depth + 1
+            )
+            for key, item in list(value.items())[:50]
+        }
+    if isinstance(value, (list, tuple)):
+        return [
+            _safe_metadata(item, secrets=secrets, depth=depth + 1)
+            for item in value[:50]
+        ]
+    if isinstance(value, (int, float, bool)) or value is None:
+        return value
+    return safe_error_text(str(value), secrets=secrets)
+
+
 def _retry_after(value):
     if not isinstance(value, str):
         return None
@@ -141,11 +164,11 @@ def error_detail(error, *, include_message=False, secrets=(), _seen=None):
     seen.add(id(error))
     if isinstance(error, ProviderRequestError):
         detail.update(
-            message=str(error),
+            message=safe_error_text(str(error), secrets=secrets),
             provider=error.provider,
             operation=error.operation,
             category=error.category,
-            input_metadata=dict(error.input_metadata),
+            input_metadata=_safe_metadata(error.input_metadata, secrets=secrets),
         )
         for field in (
             "status_code",
@@ -157,7 +180,11 @@ def error_detail(error, *, include_message=False, secrets=(), _seen=None):
         ):
             value = getattr(error, field)
             if value is not None:
-                detail[field] = value
+                detail[field] = (
+                    safe_error_text(value, secrets=secrets)
+                    if field == "provider_message"
+                    else value
+                )
     elif include_message:
         # SDK exceptions may embed full requests. Keep only sanitized text and
         # typed public identifiers, never response bodies or credentials.
@@ -179,6 +206,8 @@ def error_detail(error, *, include_message=False, secrets=(), _seen=None):
         )
     if getattr(error, "_tau_user_request_retry", None):
         detail["user_request_retry"] = error._tau_user_request_retry
+    if getattr(error, "_tau_tool_call_retry", None):
+        detail["tool_call_retry"] = error._tau_tool_call_retry
     if getattr(error, "_tau_cleanup_errors", None):
         detail["cleanup_errors"] = list(error._tau_cleanup_errors)
     return detail

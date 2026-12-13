@@ -1,6 +1,6 @@
 # Compact 100 三阶段固定回答点
 
-当前 `compact-100-three-stage-ascii-v3` 的清单覆盖 100 题、300 个阶段。66 个阶段有必答点，共 90 个必答点。233 个阶段只有可选播报，0735 第三段明确免通知，清单留空。构建器根据题目版本合并首版标注和本版补充标注。 [当前清单](../data/datasets/compact-100-three-stage/realbench/feedback_points/gaia2-compact-100-three-stage.json) · [本版补充标注](../data/realbench/feedback_points/gaia2-compact-100-three-stage-ascii-v3.json)
+当前 `compact-100-three-stage-ascii-v4` 的清单覆盖 100 题、300 个阶段。66 个阶段有必答点，共 90 个必答点。233 个阶段只有可选播报，0735 第三段明确免通知，清单留空。构建器根据题目版本合并首版标注和本版补充标注。 [当前清单](../data/datasets/compact-100-three-stage-v4/realbench/feedback_points/gaia2-compact-100-three-stage.json) · [本版补充标注](../data/realbench/feedback_points/gaia2-compact-100-three-stage-ascii-v4.json)
 
 按拆分后的题面和本题参考确定期望内容。对于条件题，表里直接写参考答案采用的分支。JSON 按完整题目 ID 保存，包含英文题面、请求事件 ID、回答点及参考回复。其阶段索引从 0 开始。
 

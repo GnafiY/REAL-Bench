@@ -194,21 +194,12 @@ class Gaia2Tools(ToolKitBase):
         self.refresh_db()
 
     def assert_scenario_goal(self, source_id: str) -> bool:
-        """Check the target state and any reply obligations declared by the environment."""
+        """Check the target business state for the running scenario."""
         from realbench.domains.gaia2.scoring import check_goal
 
         if source_id != self.runtime.spec.source_id:
             raise ValueError("Scoring contract does not match the running scenario")
-        if not check_goal(self):
-            return False
-        if self.reply_assertion is None:
-            return True
-        reply_checks = self.reply_assertion()
-        from realbench.domains.gaia2.compact_replies import REPLY_ASSERTION_VERSION
-
-        self.goal_diagnostics["reply_version"] = REPLY_ASSERTION_VERSION
-        self.goal_diagnostics["reply_checks"] = reply_checks
-        return all(check["met"] for check in reply_checks)
+        return check_goal(self)
 
     @staticmethod
     def replay_result_equal(name, actual, recorded):

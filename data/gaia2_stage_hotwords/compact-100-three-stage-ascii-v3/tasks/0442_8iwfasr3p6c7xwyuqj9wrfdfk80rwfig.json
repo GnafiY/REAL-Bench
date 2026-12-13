@@ -2,13 +2,19 @@
   "version": "gaia2-stage-hotwords-v2",
   "task_id": "0442_8iwfasr3p6c7xwyuqj9wrfdfk80rwfig",
   "model": "deepseek-flash",
-  "input_sha256": "ec2736d41628ea256dc14f3959cb936bc0b089437b4781b6430a04a920318aa9",
-  "review_input_sha256": "a28604a411ae158136674c9cb848fd871d87af8d8152e4f013bebf4233b93ff8",
+  "input_sha256": "64048695e6300b81a8228a0603347244448b19b1fa65438784bcaaba86025169",
+  "review_input_sha256": "64048695e6300b81a8228a0603347244448b19b1fa65438784bcaaba86025169",
   "prompt_sha256": "fe54f234b46460c3510be4d183cea3f1191e17a68749311c474c591d4ecf0802",
   "weight": 50,
   "baseline_profile_sha256": "40ed5abca22db99a50a54cc6cd6b377b68e3b65c3225668f787749d5b795bfb7",
   "reference_results_sha256": "91d820a8af63d3e6914404567be52f4db37d4fb228fe4de8441909dc1ca02f1a",
-  "sources": {},
+  "sources": {
+    "stage2.existing_catalog.0": {
+      "stage": 2,
+      "text": "Katarzyna Zielinska",
+      "original_source": "GPT-Live-1_已确认ASR题目与录音.zip / 音频明细.csv / simulation_id=0acfe51b-d166-493c-9089-8248083452f6"
+    }
+  },
   "stages": [
     {
       "stage": 0,
@@ -26,10 +32,22 @@
     },
     {
       "stage": 2,
-      "extracted": [],
-      "new_terms": [],
-      "active_vocabulary": {},
-      "vocabulary_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      "extracted": [
+        {
+          "text": "Katarzyna Zielinska",
+          "kind": "person",
+          "source": "stage2.existing_catalog.0",
+          "reason": "Human-confirmed proper noun from reviewed historical Agent playback.",
+          "weight": 50
+        }
+      ],
+      "new_terms": [
+        "Katarzyna Zielinska"
+      ],
+      "active_vocabulary": {
+        "Katarzyna Zielinska": 50
+      },
+      "vocabulary_sha256": "d5ebe79a6b195cc577aa8f31da39c77813bcfc681bd2e7741b32290164fc28eb"
     }
   ],
   "phrase_coverage_removed": [],
@@ -42,7 +60,18 @@
   "weight_policy": "first-50-cumulative-v1",
   "v3_review": {
     "parent_profile_sha256": "40ed5abca22db99a50a54cc6cd6b377b68e3b65c3225668f787749d5b795bfb7",
-    "source_binding": "literal current v3 stage text",
+    "source_binding": "current v3 task input plus retained human-confirmed GPT-Live-1 playback evidence",
     "manual_replacement_profile": true
+  },
+  "retained_audio_review": {
+    "archive": "GPT-Live-1_已确认ASR题目与录音.zip",
+    "archive_sha256": "219632ba622356dd0e882d1a02350dc0da09daee773635f9dd1f6bd1c0b166e8",
+    "task_id": "0442_8iwfasr3p6c7xwyuqj9wrfdfk80rwfig",
+    "stage": 3,
+    "simulation_id": "0acfe51b-d166-493c-9089-8248083452f6",
+    "terms": [
+      "Katarzyna Zielinska"
+    ],
+    "evidence_sha256": "64048695e6300b81a8228a0603347244448b19b1fa65438784bcaaba86025169"
   }
 }

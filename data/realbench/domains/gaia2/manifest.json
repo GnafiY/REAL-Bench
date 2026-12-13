@@ -41,7 +41,7 @@
     "snapshots/d465dedb1519ac0e75ebefbddaeb21b9c21b0c0d1b4c41f87aa6516e22f0c492.json.gz": "6140bed5c1e6809073126d7256b33f8973e6b2f06c2223efc34a0494d84e040f",
     "snapshots/f552c8618363549f5bbb80c40edef717a2dbb17e3911f2def1ff7b3402b3e61e.json.gz": "56e8a2bc2b557387b6b115d86f93a3865c210fc727f0d1972c4cb99627858e9d"
   },
-  "runtime_sha256": "70a1c67bb40bd65a2808820f82cf535625a4a5c1e77c837d5a1be89bdb416249",
+  "runtime_sha256": "e9bed4bdb6cf9f81f8899feb88195b30d0d9eb947aa2b0b8b25095a37821f42b",
   "presets": {
     "gaia2": {
       "benchmark_version": "gaia2-v1",

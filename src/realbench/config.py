@@ -165,6 +165,9 @@ DEFAULT_TEXT_STREAMING_CONFIG = {
 # =============================================================================
 VOICE_USER_SIMULATOR_VERSION = "v1.13"  # fixed, bump on changes
 DEFAULT_USER_CANDIDATE_RETRIES = 2
+# A malformed User tool call is rejected before any side effect; give the
+# caller model one chance to emit the same turn with valid arguments.
+DEFAULT_USER_TOOL_CALL_RETRIES = 1
 DEFAULT_ASR_RECHECK_BUFFER_SECONDS = 60.0
 DEFAULT_ASR_RECHECK_MAX_SECONDS = 20.0
 DEFAULT_ASR_RECHECK_CONTEXT_SECONDS = 2.0
@@ -209,7 +212,7 @@ DEFAULT_SPEECH_EFFECTS_MODE = "regular"
 DEFAULT_AUDIO_NATIVE_AGENT_IMPLEMENTATION = "discrete_time_audio_native_agent"
 DEFAULT_AUDIO_NATIVE_USER_IMPLEMENTATION = "voice_streaming_user_simulator"
 DEFAULT_AUDIO_NATIVE_PROVIDER = (
-    "openai_live"  # overridable: openai_live, openai, xai, nova, qwen,
+    "openai"  # overridable: openai, openai_live, xai, nova, qwen,
     # avartha_pipecat, livekit
 )
 DEFAULT_TICK_DURATION_SECONDS = 0.20  # overridable

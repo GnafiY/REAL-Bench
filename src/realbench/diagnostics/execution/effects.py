@@ -103,7 +103,9 @@ class EffectEvaluator:
         self.actual = actual
         self.matching = matching
         self.candidate_checks = candidate_checks
-        self.bindings = ReferenceBindings(reference, actual, matching)
+        self.bindings = ReferenceBindings(
+            reference, actual, matching, getattr(grader, "observed_bindings", None)
+        )
         self.edges = dependency_edges(
             grader.scenario["events"], {r["id"] for r in reference}
         )
@@ -278,6 +280,15 @@ class EffectEvaluator:
                     check(name, row["passed"], "stored_text_and_native_semantic_check")
                 )
             elif name in expected:
+                if name == "attendees" and tool == "CalendarApp__add_calendar_event":
+                    policy = getattr(self.grader, "calendar_attendees", None)
+                    reviewed = (
+                        policy.check(c["operation"]["id"], values.get(name), c["call"])
+                        if policy
+                        else None
+                    )
+                    if reviewed is not None:
+                        row["passed"] = reviewed["passed"]
                 if (
                     tool.startswith("CabApp")
                     and name == "ride_time"

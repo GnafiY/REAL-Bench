@@ -236,10 +236,11 @@ usage: realbench run [-h] [--played-audio-asr-config PLAYED_AUDIO_ASR_CONFIG]
                      [--max-retries MAX_RETRIES] [--retry-delay RETRY_DELAY]
                      [--enforce-communication-protocol] [--user-persona USER_PERSONA]
                      [--saasr-config SAASR_CONFIG] [--audio-native]
-                     [--audio-native-provider {openai,xai,nova,qwen,qwen_agent,avartha_pipecat,phonic,livekit,launa}]
+                     [--audio-native-provider {openai,openai_live,xai,nova,qwen,qwen_agent,avartha_pipecat,phonic,livekit,launa}]
                      [--cascaded-config CASCADED_CONFIG]
                      [--audio-native-model AUDIO_NATIVE_MODEL]
                      [--user-simulation-config USER_SIMULATION_CONFIG]
+                     [--live-config LIVE_CONFIG]
                      [--qwen-agent-config QWEN_AGENT_CONFIG]
                      [--avartha-base-url AVARTHA_BASE_URL]
                      [--realtime-generation | --no-realtime-generation]
@@ -277,8 +278,7 @@ options:
                         tables.
   --global-limit GLOBAL_LIMIT
                         Total concurrent calls across the benchmark worker fleet.
-  --voice VOICE         OpenAI Realtime agent voice override; the released default is
-                        alloy.
+  --voice VOICE         Override the OpenAI Realtime or GPT-Live agent voice.
   --evaluation-type {env,all}
                         Gaia2 environment assertion scoring. The legacy all value is an
                         alias.
@@ -388,7 +388,7 @@ options:
   --audio-native        Enable audio-native mode using DiscreteTimeAudioNativeAgent
                         with VoiceStreamingUserSimulator. This enables full-duplex
                         voice simulation using audio native APIs.
-  --audio-native-provider {openai,xai,nova,qwen,qwen_agent,avartha_pipecat,phonic,livekit,launa}
+  --audio-native-provider {openai,openai_live,xai,nova,qwen,qwen_agent,avartha_pipecat,phonic,livekit,launa}
                         Audio native API provider. Default is 'openai'.
   --cascaded-config CASCADED_CONFIG
                         Cascaded config preset name for livekit provider. Available
@@ -401,6 +401,9 @@ options:
   --user-simulation-config USER_SIMULATION_CONFIG
                         JSON caller, dynamic followup and watchdog configuration,
                         independent of the tested Agent
+  --live-config LIVE_CONFIG
+                        GPT-Live settings as a JSON file or inline JSON.
+                        Delegation defaults to client.
   --qwen-agent-config QWEN_AGENT_CONFIG
                         JSON configuration file for the complete qwen_agent system
                         provider.
@@ -421,7 +424,7 @@ options:
                         0.2.
   --max-steps-seconds MAX_STEPS_SECONDS
                         Maximum conversation duration in seconds; 0 disables the
-                        limit. Default is 2400.
+                        limit. Default is 1200.
   --pcm-sample-rate PCM_SAMPLE_RATE
                         User simulator PCM synthesis sample rate. Default is 16000.
   --wait-to-respond-other WAIT_TO_RESPOND_OTHER

@@ -10,6 +10,7 @@ from loguru import logger
 from realbench.adapters.openai.discrete_time_adapter import DiscreteTimeOpenAIAdapter
 from realbench.adapters.openai.events import AudioDeltaEvent
 from realbench.adapters.openai.live_provider import (
+    LiveDisconnected,
     LiveInputTranscriptDelta,
     LiveTranscriptDelta,
     OpenAILiveProvider,
@@ -18,7 +19,10 @@ from realbench.config import DEFAULT_OPENAI_OUTPUT_SAMPLE_RATE
 from realbench.data_model.audio import TELEPHONY_AUDIO_FORMAT, AudioFormat
 from realbench.data_model.live_config import LiveConfig
 from realbench.voice.audio_native.async_loop import BackgroundAsyncLoop
-from realbench.voice.audio_native.audio_converter import StreamingTelephonyConverter
+from realbench.voice.audio_native.audio_converter import (
+    StreamingPcm16Converter,
+    StreamingTelephonyConverter,
+)
 from realbench.voice.audio_native.tick_result import TickResult
 
 # Live WebSocket media has no guaranteed utterance identifier.
@@ -27,6 +31,8 @@ LIVE_PHRASE_GAP_SECONDS = 0.35
 
 class DiscreteTimeOpenAILiveAdapter(DiscreteTimeOpenAIAdapter):
     """Translate continuous Live media into the shared playback and tool contract."""
+
+    tool_result_recipient = "backend"
 
     def __init__(
         self,
@@ -40,18 +46,16 @@ class DiscreteTimeOpenAILiveAdapter(DiscreteTimeOpenAIAdapter):
         trace_path: Path | None = None,
         provider: OpenAILiveProvider | None = None,
     ) -> None:
-        if audio_format is not None and audio_format != TELEPHONY_AUDIO_FORMAT:
-            raise ValueError("The Live adapter expects 8 kHz mu-law telephony audio")
+        if (
+            audio_format is not None
+            and audio_format != TELEPHONY_AUDIO_FORMAT
+            and (not audio_format.is_pcm16 or audio_format.channels != 1)
+        ):
+            raise ValueError("OpenAI Live requires telephony μ-law or mono PCM16 audio")
         super().__init__(
             tick_duration_ms=tick_duration_ms,
             send_audio_instant=send_audio_instant,
-            provider=provider
-            or OpenAILiveProvider(
-                model=model,
-                config=config,
-                reasoning_effort=reasoning_effort,
-                trace_path=trace_path,
-            ),
+            provider=provider,
             audio_format=audio_format,
         )
         self.model = model
@@ -60,11 +64,16 @@ class DiscreteTimeOpenAILiveAdapter(DiscreteTimeOpenAIAdapter):
         self._live_config = config
         self._live_reasoning_effort = reasoning_effort
         self._trace_path = trace_path
-        self._owns_provider = provider is None
-        self._converter = StreamingTelephonyConverter(
-            input_sample_rate=DEFAULT_OPENAI_OUTPUT_SAMPLE_RATE,
-            output_sample_rate=DEFAULT_OPENAI_OUTPUT_SAMPLE_RATE,
-        )
+        rate = DEFAULT_OPENAI_OUTPUT_SAMPLE_RATE
+        self._pcm_output_converter = None
+        if self.audio_format == TELEPHONY_AUDIO_FORMAT:
+            self._converter = StreamingTelephonyConverter(
+                input_sample_rate=rate, output_sample_rate=rate
+            )
+        else:
+            external_rate = self.audio_format.sample_rate
+            self._converter = StreamingPcm16Converter(external_rate, rate)
+            self._pcm_output_converter = StreamingPcm16Converter(rate, external_rate)
         self._played_audio_bytes = 0
         self._received_audio_bytes = 0
         self._received_audio_hash = hashlib.sha256()
@@ -76,16 +85,38 @@ class DiscreteTimeOpenAILiveAdapter(DiscreteTimeOpenAIAdapter):
         self._cut_anonymous_speech = False
         self._cut_item_id = None
 
-    def connect(self, system_prompt, tools, vad_config=None, modality="audio") -> None:
-        if self._provider is not None and getattr(self._provider, "_closing", False):
+    @property
+    def provider(self) -> OpenAILiveProvider:
+        if self._provider is None:
             self._provider = OpenAILiveProvider(
                 model=self.model,
                 config=self._live_config,
                 reasoning_effort=self._live_reasoning_effort,
                 trace_path=self._trace_path,
             )
-            self._owns_provider = True
+        return self._provider
+
+    @property
+    def disconnect_reason(self) -> str | None:
+        return self._provider.disconnect_reason if self._provider is not None else None
+
+    def connect(self, system_prompt, tools, vad_config=None, modality="audio") -> None:
+        if self._connected:
+            self.disconnect()
+        if (
+            self._owns_provider
+            and self._provider is not None
+            and self._provider._closing
+        ):
+            self._provider = None
         super().connect(system_prompt, tools, vad_config, modality)
+
+    async def _flush_pending_tool_results(self) -> None:
+        try:
+            await super()._flush_pending_tool_results()
+        except LiveDisconnected:
+            # Keep receiving the final frames for grading.
+            pass
 
     async def _execute_tick(
         self,
@@ -94,13 +125,17 @@ class DiscreteTimeOpenAILiveAdapter(DiscreteTimeOpenAIAdapter):
         result: TickResult,
         tick_start: float,
     ) -> None:
-        await super()._execute_tick(
-            self._converter.convert_input(user_audio),
-            tick_number,
-            result,
-            tick_start,
-            pcm_sample_rate=DEFAULT_OPENAI_OUTPUT_SAMPLE_RATE,
-        )
+        try:
+            await super()._execute_tick(
+                self._converter.convert_input(user_audio),
+                tick_number,
+                result,
+                tick_start,
+                pcm_sample_rate=DEFAULT_OPENAI_OUTPUT_SAMPLE_RATE,
+            )
+        except LiveDisconnected:
+            # The receive loop delivers the close after preceding events.
+            pass
 
     async def _process_event(self, result: TickResult, event: object) -> None:
         if isinstance(event, LiveInputTranscriptDelta):
@@ -121,7 +156,14 @@ class DiscreteTimeOpenAILiveAdapter(DiscreteTimeOpenAIAdapter):
                 )
             return
         if isinstance(event, AudioDeltaEvent):
-            audio = self._converter.convert_output(base64.b64decode(event.delta))
+            pcm = base64.b64decode(event.delta)
+            audio = (
+                self._converter.convert_output(pcm)
+                if self._pcm_output_converter is None
+                else self._pcm_output_converter.convert_output(
+                    pcm, DEFAULT_OPENAI_OUTPUT_SAMPLE_RATE
+                )
+            )
             self._received_audio_bytes += len(audio)
             self._received_audio_hash.update(audio)
             at = event.received_monotonic or time.monotonic()
@@ -209,12 +251,38 @@ class DiscreteTimeOpenAILiveAdapter(DiscreteTimeOpenAIAdapter):
             logger.debug("Live barge-in cancel dropped")
 
     def get_run_metadata(self):
-        summary = getattr(self.provider, "backend_history_summary", None)
+        provider = self._provider
+        if provider is None:
+            return super().get_run_metadata()
+        config = self._live_config
+        reasoning_effort = self._live_reasoning_effort
+        count = provider.observed_delegation_count
         return {
             "cost_available": False,
-            "system_metadata": {"live_backend_history": summary()}
-            if summary is not None
-            else {},
+            "system_metadata": {
+                "backend_delegation": {
+                    "count": count,
+                    "status": "complete" if count is not None else "unavailable",
+                },
+                "live_backend_history": provider.backend_history_summary(),
+                "openai_live": {
+                    "session_id": provider.session_id,
+                    "model": provider.model,
+                    "transport": "ws" if provider._ws_transport else "webrtc",
+                    "delegation_mode": config.delegation_mode,
+                    "backend_model": config.backend_model,
+                    "backend_reasoning_effort": (
+                        config.backend_reasoning_effort
+                        if reasoning_effort is None
+                        else reasoning_effort
+                    ),
+                    "backend_max_output_tokens": config.backend_max_output_tokens,
+                    "backend_verbosity": config.backend_verbosity,
+                    "voice": config.voice,
+                    "delegation_count": provider.delegation_count,
+                    "disconnect_reason": provider.disconnect_reason,
+                },
+            },
         }
 
     async def _async_disconnect(self) -> None:
@@ -250,6 +318,8 @@ class DiscreteTimeOpenAILiveAdapter(DiscreteTimeOpenAIAdapter):
     def disconnect(self) -> None:
         super().disconnect()
         self._converter.reset()
+        if self._pcm_output_converter is not None:
+            self._pcm_output_converter.reset()
 
     def clear_buffers(self) -> None:
         super().clear_buffers()
