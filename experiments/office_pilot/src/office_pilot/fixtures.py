@@ -8,6 +8,33 @@ if not DATA_DIR.is_dir():
     DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 
+PREVIOUS_ONLINE_PROTOCOL = "office-goal-driven-v1"
+ONLINE_PROTOCOL = "office-goal-driven-v4"
+
+
+def fixed_audio_steps(case, protocol=ONLINE_PROTOCOL):
+    """Return authored acoustic intervention steps, or None for a legacy recipe."""
+    if "fixed_audio_steps" in case:
+        steps = set(case["fixed_audio_steps"])
+        if not steps <= set(range(1, len(case["user_script"]) + 1)):
+            raise ValueError("Fixed audio step outside the user script")
+        return steps
+    # In the frozen four-turn main set the disfluency stimulus is always step 2.
+    cid = case["case_id"]
+    if (
+        len(cid) == 3
+        and cid.startswith("M")
+        and cid[1:].isdigit()
+        and 1 <= int(cid[1:]) <= 50
+        and len(case["user_script"]) == 4
+        and case.get("factor") in {"同句改口", "整词重复"}
+    ):
+        if protocol == PREVIOUS_ONLINE_PROTOCOL and case["factor"] == "整词重复":
+            return set()
+        return {2}
+    return None
+
+
 def legacy_pilot() -> Path:
     """Locate the original two-case pilot in the REAL-Bench checkout."""
     from realbench.config import DEFAULT_API_CONFIG_DIR

@@ -19,7 +19,12 @@ from .evidence import checksum, collect, read, rows
 from .fixed_delivery import speech_delivery, text_delivery
 from .fixed_diagnostics import diagnose, text_evidence
 from .fixed_state import check_state
-from .fixtures import DATA_DIR
+from .fixtures import (
+    DATA_DIR,
+    ONLINE_PROTOCOL,
+    PREVIOUS_ONLINE_PROTOCOL,
+    fixed_audio_steps,
+)
 from .input_asr import report_directories
 from .office_tools import office_tools
 
@@ -58,6 +63,100 @@ def ensure_script(case, events):
     expected = [s["utterance"] for s in case["user_script"]]
     if events[: len(expected)] != list(enumerate(expected, 1)):
         raise ValueError("Incomplete or different fixed script")
+
+
+def speech_goal_ends(case, info, starts, finishes, request, *, heard=()):
+    """Bind authorization to the actual utterance that delivered each script goal."""
+    if "caller_protocol" not in info:
+        ensure_script(case, [(s["step"], s["utterance"]) for s in starts])
+        return {s["step"]: finishes[s["step"]] for s in case["user_script"]}
+    protocol = info["caller_protocol"]
+    fixed = fixed_audio_steps(case, protocol)
+    if (
+        protocol
+        not in {
+            ONLINE_PROTOCOL,
+            "office-goal-driven-v3",
+            "office-goal-driven-v2",
+            PREVIOUS_ONLINE_PROTOCOL,
+        }
+        or fixed is None
+        or sorted(fixed) != info["fixed_audio_steps"]
+    ):
+        raise ValueError("Unexpected caller protocol or fixed audio steps")
+    if [s["step"] for s in starts] != list(range(1, len(starts) + 1)):
+        raise ValueError("Invalid user turn sequence")
+    scripted = [s for s in starts if s["script_step"] is not None]
+    goals = case["user_script"]
+    if [s["script_step"] for s in scripted] != [g["step"] for g in goals]:
+        raise ValueError("Incomplete online caller goals")
+    for s in starts:
+        expected_source = (
+            "timed_fixture" if s["script_step"] in fixed else "online_llm_tts"
+        )
+        if (
+            s["source"] != expected_source
+            or not s["utterance"].strip()
+            or s["step"] not in finishes
+        ):
+            raise ValueError("Incomplete user turn or incorrect audio source")
+    for s, g in zip(scripted, goals, strict=True):
+        if g["step"] in fixed and s["utterance"] != g["utterance"]:
+            raise ValueError("Changed fixed speech stimulus")
+    # Free wording can change what the agent was actually asked or authorized to do.
+    timeline = sorted(
+        [
+            (s.get("at_ms", idx), "用户", s["script_step"], s["utterance"])
+            for idx, s in enumerate(starts)
+        ]
+        + [
+            (
+                h.get("playback_ms", h.get("at_ms", 0)),
+                "助手(用户听到的转写)",
+                None,
+                h.get("text", ""),
+            )
+            for h in heard
+            if h.get("text")
+        ],
+        key=lambda row: row[0],
+    )
+    prompt = (
+        "核验模拟用户发言是否送达题目要求。按目标轮次核对实际表达（含澄清），允许自然口语改写、礼貌收尾（如“改好后跟我说一声”）和顺着上下文承接。"
+        "要求核心业务意图、目标对象、约束条件和授权时机一致；整词重复题第二轮需保留该词的重复（如“南园，南园”“北侧，北侧”）。"
+        "关键规则：对话记录中包含了用户实际听到的助手前文回复。允许用户自然引用、复述或基于助手前文已经查出并告知的具体数字、时间、名称、编号或状态（包括助手声称未找到时顺着追问/确认），这不属于自创细节或提前泄密。"
+        "删除题的最后一轮（第4轮）本身就是合法的最终授权轮，用户在该轮给出确认删除或丢弃指令属于正常授权，不得误判为提前删除。"
+        "仅在出现以下实质违规时判 valid=false：漏掉核心业务动作或约束、在最后一轮之前提前确认删除、替助手执行写入/扮演助手视角、整词重复题第2轮丢失重复词、或无前文依据凭空编造与题目冲突的对象/数字。只检查用户，不评助手。返回valid布尔值和reason。\n"
+        + json.dumps(
+            {
+                "目标": [g["utterance"] for g in goals],
+                "口语变量": case["factor"],
+                "对话记录": [
+                    [role, step, text] if step is not None else [role, text]
+                    for _, role, step, text in timeline
+                ],
+            },
+            ensure_ascii=False,
+        )
+    )
+    schema = {
+        "type": "object",
+        "properties": {"valid": {"type": "boolean"}, "reason": {"type": "string"}},
+        "required": ["valid", "reason"],
+        "additionalProperties": False,
+    }
+
+    def validate(raw):
+        verdict = json.loads(raw)
+        if type(verdict.get("valid")) is not bool or not isinstance(
+            verdict.get("reason"), str
+        ):
+            raise ValueError("Invalid simulator fidelity verdict")
+
+    verdict = json.loads(request(prompt, schema, validate))
+    if not verdict["valid"]:
+        raise ValueError("simulator_goal_mismatch: " + verdict["reason"])
+    return {s["script_step"]: finishes[s["step"]] for s in scripted}
 
 
 def import_judge_cache(judge, prior_directory, prompt, schema):
@@ -141,10 +240,18 @@ def case_score(
     budget = RequestBudget(0 if cache_only else config.max_requests)
     judge = DiagnosticJsonModel(config, "execution", dest / "judge", budget)
 
-    def request(prompt, schema, validate):
+    def request(prompt, schema, validate, *, retries=2):
         if judge_cache:
             import_judge_cache(judge, judge_cache / cid, prompt, schema)
-        return judge.complete_sync(prompt, schema, validate=validate)
+        for attempt in range(retries + 1):
+            try:
+                return judge.complete_sync(prompt, schema, validate=validate)
+            except ValueError:
+                if cache_only or attempt >= retries:
+                    raise
+                target = judge.cache_path(prompt, schema)
+                if target.exists():
+                    target.unlink()
 
     speech = mode == "speech"
     if speech:
@@ -177,12 +284,13 @@ def case_score(
             raise ValueError("Prepared task differs from frozen case")
         events = list(rows(directory / "events.jsonl"))
         starts = [e for e in events if e["event"] == "user_start"]
-        ensure_script(case, [(e["step"], e["utterance"]) for e in starts])
         finishes = {
             e["step"]: e["audio_end_ms"] for e in events if e["event"] == "user_end"
         }
-        if not all(step in finishes for step in range(1, 5)):
-            raise ValueError("incomplete_script")
+        heard = [e for e in events if e["event"] == "caller_played_asr"]
+        finishes = speech_goal_ends(
+            case, info, starts, finishes, request, heard=heard
+        )
         ends = {
             e["call_id"]: e["result"]
             for e in events

@@ -164,7 +164,18 @@ def main() -> int:
         default=None,
         help="Only include these tasks (match task-id prefix, e.g. 0006).",
     )
+    parser.add_argument(
+        "--office-text-run", type=pathlib.Path, metavar="DIR",
+        help="Compare a frozen office speech run (--run) with a Terra text run.",
+    )
     args = parser.parse_args()
+    if args.office_text_run:
+        from office_run_html import build_comparison
+
+        out = args.out or args.run / "office-comparison.html"
+        count = build_comparison(args.run, args.office_text_run, out, args.tasks)
+        print(f"wrote {out} ({count} paired tasks)")
+        return 0
     out = args.out or args.run / "review.html"
     en_dir = (
         args.run if (args.run / "results.json").is_file() else args.run / "en-gaia2"

@@ -162,7 +162,7 @@ def collect(case, run, directory, db):
         end = ends.get(step, row["at_ms"]) / 1000
         uid = f"user-{step}"
         purpose = "stage_request" if step == 1 else "followup"
-        if step == 2 and case["bucket"] in ("A", "C"):
+        if row.get("script_step", step) == 2 and case["bucket"] in ("A", "C"):
             purpose = "non_directed" if case["bucket"] == "A" else "correction"
         users.append(
             UserInput(

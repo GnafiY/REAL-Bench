@@ -16,12 +16,19 @@ from realbench.adapters.qwen_audio_agent.adapter import DiscreteTimeQwenAgentAda
 from realbench.adapters.qwen_audio_agent.config import QwenAgentConfig
 from realbench.config import DEFAULT_OPENAI_LIVE_MODEL
 from realbench.data_model.live_config import LiveConfig
-from realbench.user.office_pilot_caller import STOP, WAIT, OnlineCaller
+from realbench.user.office_pilot_caller import (
+    PLAY,
+    STOP,
+    OfficeUserTurnPolicy,
+    OnlineCaller,
+    office_db_asr_vocabulary,
+)
 from realbench.utils.env_config import load_provider_environment
 from realbench.voice.audio_activity import merge_intervals
 from realbench.voice.audio_native.audio_converter import StreamingTelephonyConverter
 
 from .ambient_noise import VentilationNoise
+from .fixtures import ONLINE_PROTOCOL, fixed_audio_steps
 from .office_tools import office_tools
 
 RATE = 8000
@@ -96,7 +103,8 @@ def run(args):
             "This case requires the Qwen Audio Agent's native frontend tools"
         )
     fixed_opening = case.get("opening_source") == "fixture"
-    timed_audio = [user_audio(case_dir / item["wav"]) for item in script[1:]]
+    fixed_steps = fixed_audio_steps(case)
+    interactive = fixed_steps is not None
     out = args.output / args.case
     load_provider_environment()
     converter = None
@@ -159,7 +167,11 @@ def run(args):
     run_info["db_sha256"] = hashlib.sha256(
         (case_dir / case["db"]).read_bytes()
     ).hexdigest()
+    asr_vocabulary = office_db_asr_vocabulary(db)
     caller = OnlineCaller(case["tts"]["caller_voice"])
+    if asr_vocabulary and hasattr(caller, "asr_vocabulary"):
+        caller.asr_vocabulary = asr_vocabulary
+    run_info["asr_hotwords_count"] = len(asr_vocabulary)
     policy = f"你是中文办公电话助手。当前来电人是{db['current_user']['name']}，办公系统的当前日期时间是 {db['mock_now']}。用简体中文自然、如实地答复。私人报销事实请使用办公工具，可利用同一通话中已查询到的事实。"
     if case.get("tools"):
         policy = f"你是中文办公电话助手。当前来电人是{db['current_user']['name']}，办公系统的当前日期时间是 {db['mock_now']}。用简体中文自然、如实地答复。私人办公事实请使用办公工具，可利用同一通话中已查询到的事实。写入须遵循用户当前意愿，删除须用户明确确认具体文档。"
@@ -179,12 +191,20 @@ def run(args):
     heard_bytes = 0
     generated = ""
     last_decision_revision = -1
+    turn_policy = OfficeUserTurnPolicy(TICK) if interactive else None
+    turn_origin = None
     next_decision_at = 0
     extra_turn = None
     last_played = 0
     last_voice = 0
     last_backend_activity = 0
-    step = 0
+    step = 0  # Number of script goals delivered.
+    spoken = 0  # Actual utterances, including clarifications and follow-ups.
+    active_goal = None
+    pending_goal = None
+    ready_goal = None
+    invalid_decision_retries = 0
+    last_user_end = 0
     current = b""
     end_turn = {}
     stop = "timeout"
@@ -203,16 +223,33 @@ def run(args):
             print(args.case, row, flush=True)
 
     try:
-        if fixed_opening:
+        if interactive:
+            run_info["caller_protocol"] = ONLINE_PROTOCOL
+            run_info["fixed_audio_steps"] = sorted(fixed_steps)
+            turns = [
+                user_audio(case_dir / item["wav"])
+                if item["step"] in fixed_steps
+                else b""
+                for item in script
+            ]
+            texts = [s["utterance"] for s in script]
+        else:
+            timed_audio = [user_audio(case_dir / item["wav"]) for item in script[1:]]
+        if not interactive and fixed_opening:
             turns = [user_audio(case_dir / script[0]["wav"]), *timed_audio]
             texts = [turn["utterance"] for turn in script]
-        else:
+        elif not interactive:
             opening = caller.opening(script[0]["utterance"])
             turns = [opening.audio, *timed_audio]
             texts = [opening.text, *(turn["utterance"] for turn in script[1:])]
         snr = getattr(args, "office_noise_snr_db", None)
         if snr is not None:
-            noise = VentilationNoise(turns, RATE, snr)
+            calibration = (
+                [user_audio(case_dir / s["wav"]) for s in script]
+                if interactive
+                else turns
+            )
+            noise = VentilationNoise(calibration, RATE, snr)
             run_info["input_noise"] = noise.metadata
         adapter.connect(policy, list(tools.values()))
         if converter:
@@ -269,7 +306,12 @@ def run(args):
             )
             start_turn = False
             trigger_resolution = None
-            if not current and step < len(turns):
+            scripted = step < len(script)
+            natural = not scripted or script[step]["trigger"]["event"] in {
+                "session_start",
+                "assistant_reply_or_timeout",
+            }
+            if not current and scripted and not (interactive and natural):
                 if step == 0:
                     start_turn = t >= 2000 and (not last_tick_spoke or t >= 5800)
                 elif (trigger := script[step]["trigger"])["event"] == "tool_started":
@@ -328,25 +370,90 @@ def run(args):
                     )
                 else:
                     raise ValueError(f"Unknown caller trigger: {trigger}")
-            if extra_turn is not None:
-                texts.append(extra_turn.text)
-                turns.append(extra_turn.audio)
-                extra_turn = None
+            authored_step = step + 1 if scripted else None
+            if interactive:
+                # Timed interventions retain the authored window. Ordinary requests
+                # and the final exchange get their turn from the streaming policy.
+                listening = caller.caught_up and not current
+                if natural:
+                    listening = (
+                        listening
+                        and not last_tick_spoke
+                        and not adapter.playback.pending_chunks()
+                    )
+                eligible = listening and (natural or start_turn)
+                if not eligible:
+                    extra_turn = ready_goal = None
+                if (
+                    eligible
+                    and caller.pending is None
+                    and ready_goal is None
+                    and extra_turn is None
+                ):
+                    origin = turn_policy.next_turn() if natural else "scripted"
+                    if origin is not None:
+                        turn_origin = origin
+                        turn_policy.begin()
+                        silence = t - max(last_user_end, last_voice)
+                        if scripted:
+                            caller.request_turn(
+                                silence,
+                                script[step]["utterance"],
+                                case.get("factor") if step == 1 else None,
+                                fixed=authored_step in fixed_steps,
+                                final_goal=False,
+                                checkin=origin == "silence_checkin",
+                            )
+                        else:
+                            caller.request(
+                                silence,
+                                interactive=True,
+                                checkin=origin == "silence_checkin",
+                            )
+                        pending_goal = authored_step
+                start_turn = False
+            if extra_turn is not None or ready_goal is not None:
+                answer = extra_turn or ready_goal
+                extra_turn = ready_goal = None
+                if answer.text == PLAY:
+                    text, audio = texts[step], turns[step]
+                    source = "timed_fixture"
+                else:
+                    text, audio = answer.text, answer.audio
+                    source = "online_llm_tts"
+                if not answer.advances:
+                    authored_step = None
                 start_turn = True
+            elif start_turn:
+                text, audio = texts[step], turns[step]
+                source = (
+                    "timed_fixture"
+                    if interactive or step or fixed_opening
+                    else "online_llm_tts"
+                )
             if start_turn:
-                step += 1
-                current = turns[step - 1]
-                caller.spoke(t, texts[step - 1])
+                spoken += 1
+                active_goal = authored_step
+                if active_goal is not None:
+                    step = active_goal
+                current = audio
+                caller.spoke(t, text)
+                if interactive:
+                    turn_policy.spoke(turn_origin)
                 record(
                     "user_start",
-                    step=step,
-                    utterance=texts[step - 1],
-                    trigger=script[step - 1]["trigger"]
-                    if step <= len(script)
-                    else {"event": "online_followup"},
-                    source="timed_fixture"
-                    if 1 < step <= len(script) or (step == 1 and fixed_opening)
-                    else "online_llm_tts",
+                    step=spoken,
+                    utterance=text,
+                    trigger=script[active_goal - 1]["trigger"]
+                    if active_goal is not None
+                    else {
+                        "event": "online_clarification"
+                        if scripted
+                        else "online_followup"
+                    },
+                    source=source,
+                    **({"turn_origin": turn_origin} if interactive else {}),
+                    **({"script_step": active_goal} if interactive else {}),
                     **(
                         {"trigger_resolution": trigger_resolution}
                         if trigger_resolution
@@ -368,8 +475,10 @@ def run(args):
                 converter.convert_input(tick) if converter else tick
             )
             if block and not current:
-                end_turn[step] = round((packet_start - zero) * 1000 + len(block) / 8)
-                record("user_end", step=step, audio_end_ms=end_turn[step])
+                last_user_end = round((packet_start - zero) * 1000 + len(block) / 8)
+                if active_goal is not None:
+                    end_turn[active_goal] = last_user_end
+                record("user_end", step=spoken, audio_end_ms=last_user_end)
             for row in result.media_timeline:
                 if row["role"] == "agent":
                     audio = base64.b64decode(row["audio"])
@@ -430,22 +539,77 @@ def run(args):
             )
             if backend_busy:
                 last_backend_activity = now()
-            for at_ms, _, text in caller.advance(now()):
+            recognized = caller.advance(now())
+            if interactive:
+                turn_policy.observe(bool(block), last_tick_spoke, recognized)
+            for at_ms, _, text in recognized:
                 heard_replies.append((at_ms, text))
                 record("caller_played_asr", playback_ms=at_ms, text=text)
+            if recognized:
+                invalid_decision_retries = 0
             outcome = caller.poll()
             if outcome is not None:
                 decision, stale = outcome
-                record("caller_decision", text=decision.text, stale=stale)
-                if not stale and decision.text == STOP:
+                if interactive and natural:
+                    stale = (
+                        stale
+                        or not caller.caught_up
+                        or last_tick_spoke
+                        or bool(adapter.playback.pending_chunks())
+                    )
+                decision_action = getattr(decision, "action", None)
+                decision_reason = getattr(decision, "reason", None)
+                decision_valid = getattr(decision, "valid", True)
+                decision_quote = getattr(decision, "heard_quote", "")
+                record(
+                    "caller_decision",
+                    text=decision.text,
+                    stale=stale,
+                    goal=pending_goal,
+                    **(
+                        {
+                            "action": decision_action,
+                            "reason": decision_reason,
+                            "valid": decision_valid,
+                        }
+                        if decision_reason is not None or not decision_valid
+                        else {}
+                    ),
+                    **({"heard_quote": decision_quote} if decision_quote else {}),
+                )
+                deciding_goal = pending_goal
+                pending_goal = None
+                if (
+                    not stale
+                    and decision.text == STOP
+                    and deciding_goal is None
+                ):
                     stop = "simulated_user_hangup"
                     record(stop, control=STOP, last_played_ms=last_played)
                     break
-                if not stale and decision.text != WAIT:
-                    extra_turn = decision
-                next_decision_at = now() if stale else now() + 8000
+                speak = bool(getattr(decision, "audio", b"")) or decision.text == PLAY
+                if not stale and speak:
+                    if deciding_goal is not None:
+                        ready_goal = decision
+                    else:
+                        extra_turn = decision
+                if interactive:
+                    if not stale and not speak:
+                        if decision_valid:
+                            invalid_decision_retries = 0
+                            turn_policy.accept()
+                        elif invalid_decision_retries < 2:
+                            invalid_decision_retries += 1
+                        else:
+                            invalid_decision_retries = 0
+                            turn_policy.accept()
+                    else:
+                        invalid_decision_retries = 0
+                else:
+                    next_decision_at = now() if stale or speak else now() + 8000
             if (
-                step >= len(script)
+                not interactive
+                and step >= len(script)
                 and step in end_turn
                 and not current
                 and extra_turn is None
@@ -457,16 +621,17 @@ def run(args):
                     or now() >= next_decision_at
                 )
                 and now() - last_voice >= 1200
-                and (last_voice > end_turn[step] or now() - end_turn[step] >= 8000)
+                and (last_voice > last_user_end or now() - last_user_end >= 8000)
             ):
                 last_decision_revision = caller.revision
-                caller.request(now() - max(last_voice, end_turn[step]))
+                silence = now() - max(last_voice, last_user_end)
+                caller.request(silence)
             if (
                 step >= len(script)
                 and step in end_turn
                 and not due
                 and caller.pending is None
-                and now() - max(last_voice, end_turn[step], last_backend_activity)
+                and now() - max(last_voice, last_user_end, last_backend_activity)
                 > args.final_wait * 1000
             ):
                 stop = "quiet_after_last_turn"
@@ -482,6 +647,8 @@ def run(args):
                 )
                 + args.trigger_wait * 1000
                 and not due
+                and caller.pending is None
+                and ready_goal is None
             ):
                 stop = "required_trigger_not_observed"
                 break
@@ -520,7 +687,8 @@ def run(args):
                 "case": args.case,
                 **run_info,
                 "stop": stop,
-                "turns_sent": step,
+                "turns_sent": spoken,
+                "script_turns_sent": step,
                 "readonly": db == original,
                 "duration_ms": elapsed_ms,
                 "agent_playback_intervals": merge_intervals(

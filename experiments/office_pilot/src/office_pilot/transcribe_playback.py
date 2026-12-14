@@ -6,6 +6,7 @@ import wave
 import httpx
 import numpy as np
 
+from realbench.user.office_pilot_caller import office_db_asr_vocabulary
 from realbench.utils.api_config import get_api_configuration
 from realbench.voice.qwen_asr import transcribe_qwen
 
@@ -16,6 +17,12 @@ async def observe(directory):
         api.value("REALBENCH_ASR_" + suffix)
         for suffix in ("BASE_URL", "MODEL", "API_KEY")
     ]
+    db_file = directory / "final_db.json"
+    vocabulary = (
+        office_db_asr_vocabulary(json.loads(db_file.read_text()))
+        if db_file.is_file()
+        else None
+    )
     events = [
         json.loads(line)
         for line in (directory / "events.jsonl").read_text().splitlines()
@@ -60,6 +67,7 @@ async def observe(directory):
                     samples[start:end].tobytes(),
                     rate,
                     "zh",
+                    vocabulary=vocabulary,
                     retry_transport=True,
                 )
                 rows.append(

@@ -26,6 +26,8 @@ def _commentary_parts(text: str) -> Iterator[str]:
 # Allow the last input-transcript deltas to arrive after caller playback ends.
 TRANSCRIPT_TAIL_SECONDS = 0.6
 TOOL_FOLLOWUP_GRACE_SECONDS = 0.8
+# Live supplies token intervals, but no utterance ID on transcript deltas.
+TRANSCRIPT_SEGMENT_GAP_MS = 1000
 
 
 DELIVER_PARTIAL = "deliver_partial_result"
@@ -101,7 +103,9 @@ class LiveClientDelegation:
         self.events = events
         self.send = send
         self.record = record
-        self.transcript: list[tuple[int, str, str]] = []
+        self.transcript: dict[str, list[tuple[int, int, str]]] = {
+            "assistant": [], "user": []
+        }
         self.updated = asyncio.Event()
         self.last_cutoff = -1
         self.history: list[dict] = []
@@ -148,7 +152,9 @@ class LiveClientDelegation:
                 if turn.first_user_ms is None:
                     turn.first_user_ms = data["start_ms"]
                 turn.last_user_ms = max(turn.last_user_ms, data["start_ms"])
-            self.transcript.append((data["start_ms"], role, data["delta"]))
+            self.transcript[role].append(
+                (data["start_ms"], data.get("end_ms", data["start_ms"]), data["delta"])
+            )
             self.updated.set()
 
     def delegate(self, data: dict) -> None:
@@ -176,8 +182,8 @@ class LiveClientDelegation:
         # user transcript a chance to arrive without consuming the NEXT request.
         def has_user() -> bool:
             return any(
-                self.last_cutoff < t <= cutoff and role == "user"
-                for t, role, _ in self.transcript
+                self.last_cutoff < start <= cutoff
+                for start, _, _ in self.transcript["user"]
             )
 
         if not has_user():
@@ -189,19 +195,28 @@ class LiveClientDelegation:
             except TimeoutError:
                 self.last_cutoff = max(self.last_cutoff, cutoff)
                 return []
-        messages = []
-        for t, role, delta in sorted(self.transcript, key=lambda item: item[0]):
-            if t <= self.last_cutoff:
-                continue
-            if t > cutoff:
-                break
-            if messages and messages[-1]["role"] == role:
-                messages[-1]["content"] += delta
-            else:
-                messages.append({"role": role, "content": delta})
+        segments = []
+        for role, track in self.transcript.items():
+            last_end = None
+            parts = []
+            for start, end, text in sorted(track, key=lambda item: item[0]):
+                if start <= self.last_cutoff:
+                    continue
+                if start > cutoff:
+                    break
+                if last_end is None or start - last_end >= TRANSCRIPT_SEGMENT_GAP_MS:
+                    parts = []
+                    segments.append((start, role, parts))
+                parts.append(text)
+                last_end = max(end, last_end if last_end is not None else start)
+            self.transcript[role] = [item for item in track if item[0] > cutoff]
         self.last_cutoff = max(self.last_cutoff, cutoff)
-        self.transcript = [item for item in self.transcript if item[0] > cutoff]
-        return messages
+        # Sort whole speaker segments. A simultaneous utterance on the other
+        # track must never turn one caller sentence into alternating messages.
+        return [
+            {"role": role, "content": "".join(parts)}
+            for _, role, parts in sorted(segments, key=lambda seg: seg[0])
+        ]
 
     def _record_input(self, identifier, cutoff, through, messages):
         if messages:
@@ -223,7 +238,7 @@ class LiveClientDelegation:
         # ordinary single-turn requests never take this wait.
         caller = self.caller_turn
         observed_new_input = self.audio_only and any(
-            role == "user" and t > self.last_cutoff for t, role, _ in self.transcript
+            start > self.last_cutoff for start, _, _ in self.transcript["user"]
         )
         if observed_new_input or (
             caller is not None
@@ -251,8 +266,8 @@ class LiveClientDelegation:
             else:
                 break
             if not any(
-                self.last_cutoff < t <= through and role == "user"
-                for t, role, _ in self.transcript
+                self.last_cutoff < start <= through
+                for start, _, _ in self.transcript["user"]
             ):
                 break
             self.requests.popleft()

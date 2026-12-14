@@ -142,3 +142,116 @@ def test_office_qwen_uses_audio_and_real_tool_events(
         result["turns_sent"],
         result["stop"],
     ) == ("front", "back", len(script), "simulated_user_hangup")
+
+
+@pytest.mark.parametrize("cid", ["M16", "M14"])
+def test_fixed_main_uses_online_turns_and_only_plays_the_intervention(
+    monkeypatch, tmp_path, cid
+):
+    from office_pilot.fixed_score import speech_goal_ends
+
+    from realbench.user.office_pilot_caller import PLAY, WAIT, Decision
+
+    pilot = DATA_DIR / "office70-frozen-v1/voice-main"
+    case = json.loads((pilot / cid / "case.json").read_text())
+    caller = Mock(pending=None, caught_up=True, revision=0)
+    caller.profile.model = caller.tts.model_id = caller.tts.voice_id = "test"
+    caller.api.value.return_value = "asr"
+    # A fresh audible answer can open the next ordinary turn. The script's
+    # reply-or-timeout field alone must never create one.
+    caller.advance.side_effect = (
+        lambda t: [(t, "电话里听到", "请告诉我是指哪一个？")]
+        if round(t / 200) % 35 == 0
+        else []
+    )
+    goals = case["user_script"]
+    seen = []
+
+    def decide(silence, goal, factor, *, fixed, final_goal, checkin):
+        seen.append(goal)
+        assert fixed == (goal == goals[1]["utterance"])
+        if fixed and seen.count(goal) == 1:
+            caller.pending = Decision(
+                "我指的是刚才那一条。", bytes(1600), advances=False
+            )
+        elif fixed and seen.count(goal) == 2:
+            caller.pending = Decision(WAIT)
+        elif fixed:
+            caller.pending = Decision(PLAY)
+        else:
+            caller.pending = Decision("嗯，" + goal, bytes(1600))
+
+    def poll():
+        decision, caller.pending = caller.pending, None
+        return (
+            (decision, decision.text == PLAY and seen.count(goals[1]["utterance"]) == 3)
+            if decision
+            else None
+        )
+
+    caller.poll.side_effect = poll
+    caller.request_turn.side_effect = decide
+    caller.request.side_effect = lambda _, **kwargs: setattr(
+        caller, "pending", Decision(run_live.STOP)
+    )
+    monkeypatch.setattr(run_live, "OnlineCaller", lambda _: caller)
+    monkeypatch.setattr(run_live, "load_provider_environment", lambda: None)
+    clock = [0.0]
+    monkeypatch.setattr(
+        run_live,
+        "time",
+        SimpleNamespace(monotonic=lambda: clock[0], time=lambda: clock[0]),
+    )
+    adapter = Mock()
+    adapter.playback.pending_chunks.return_value = 0
+
+    def tick(_):
+        clock[0] += 0.2
+        return SimpleNamespace(
+            media_timeline=[], contains_speech=False, events=[], tool_calls=[]
+        )
+
+    adapter.run_tick.side_effect = tick
+    adapter.model = "gpt-live-1"
+    adapter.provider.client_backend_busy = False
+    monkeypatch.setattr(run_live, "DiscreteTimeOpenAILiveAdapter", lambda **_: adapter)
+    read_audio = Mock(wraps=run_live.user_audio)
+    monkeypatch.setattr(run_live, "user_audio", read_audio)
+    run_live.run(
+        SimpleNamespace(
+            pilot=pilot,
+            case=cid,
+            output=tmp_path,
+            qwen_agent_config=None,
+            delegation_mode="client",
+            timeout=100,
+            trigger_wait=50,
+            final_wait=20,
+        )
+    )
+    assert read_audio.call_count == 1
+    out = tmp_path / cid
+    info = json.loads((out / "run.json").read_text())
+    assert info["stop"] == "simulated_user_hangup"
+    events = [
+        json.loads(line) for line in (out / "events.jsonl").read_text().splitlines()
+    ]
+    starts = [e for e in events if e["event"] == "user_start"]
+    assert [e["script_step"] for e in starts] == [1, None, 2, 3, 4]
+    assert {e["script_step"] for e in starts if e["source"] == "timed_fixture"} == {2}
+    assert starts[2]["utterance"] == goals[1]["utterance"]
+    assert seen.count(goals[1]["utterance"]) == 4
+    ends = {e["step"]: e["audio_end_ms"] for e in events if e["event"] == "user_end"}
+
+    def judged(*args):
+        return '{"valid":true,"reason":"ok"}'
+
+    assert speech_goal_ends(case, info, starts, ends, judged)[4] == ends[5]
+    with pytest.raises(ValueError, match="simulator_goal_mismatch"):
+        speech_goal_ends(
+            case,
+            info,
+            starts,
+            ends,
+            lambda *args: '{"valid":false,"reason":"漏了人数"}',
+        )

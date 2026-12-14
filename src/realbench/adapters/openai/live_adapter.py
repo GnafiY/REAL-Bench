@@ -8,7 +8,7 @@ from pathlib import Path
 from loguru import logger
 
 from realbench.adapters.openai.discrete_time_adapter import DiscreteTimeOpenAIAdapter
-from realbench.adapters.openai.events import AudioDeltaEvent
+from realbench.adapters.openai.events import AudioDeltaEvent, ResponseCancelledEvent
 from realbench.adapters.openai.live_provider import (
     LiveDisconnected,
     LiveInputTranscriptDelta,
@@ -155,6 +155,18 @@ class DiscreteTimeOpenAILiveAdapter(DiscreteTimeOpenAIAdapter):
                     }
                 )
             return
+        if isinstance(event, ResponseCancelledEvent):
+            # Some gateways send an explicit frontend cancellation. The shared
+            # player handles named items, but Live can also stream anonymous audio.
+            before = result.truncated_audio_bytes
+            await super()._process_event(result, event)
+            self.barge_discarded_bytes += result.truncated_audio_bytes - before
+            if None in self.playback.cancelled:
+                # None is shared by future utterances. Suppress only the tail
+                # of this acoustic phrase, using the usual Live phrase boundary.
+                self.playback.cancelled.discard(None)
+                self._cut_anonymous_speech = True
+            return
         if isinstance(event, AudioDeltaEvent):
             pcm = base64.b64decode(event.delta)
             audio = (
@@ -183,7 +195,7 @@ class DiscreteTimeOpenAILiveAdapter(DiscreteTimeOpenAIAdapter):
                 if event.item_id is None
                 else event.item_id == self._cut_item_id
             )
-            if cut or self._caller_active:
+            if cut or self._caller_active or event.item_id in self.playback.cancelled:
                 self.barge_discarded_bytes += len(audio)
                 result.truncated_audio_bytes += len(audio)
                 result.was_truncated = True

@@ -116,6 +116,15 @@ _PROGRESS_UPDATE_PATTERN = re.compile(
     r"pull up|investigat\w*|work on|process\w*|retrieve\w*|take a look|see what)\b",
     re.IGNORECASE,
 )
+# Match a whole status utterance. A request for information or an actual
+# result after a status prefix must still reach the caller.
+_MANDARIN_PROGRESS = re.compile(
+    r"(?:(?:好[的啊]?|嗯|没问题|请?[稍等候]+(?:一下)?)[，,。！!\s]*)*"
+    r"(?:我(?:这就|马上|现在|先|再|来|帮你|帮您|给你|给您|正在|在)*"
+    r"(?:查|看|核对|确认|查找|查询|核实|算)(?:一?[下看]|一下)?"
+    r"(?:具体时间|具体情况|相关记录|能否这样调整|[\u4e00-\u9fff]{1,10}的记录)?"
+    r"|请?[稍等候]+(?:一下|片刻)?)[。！!，,\s]*"
+)
 _WAIT_RESPONSE = re.compile(rf"{re.escape(WAIT)}(?: ([0-9]{{1,4}}))?")
 _SILENCE_CHECKIN_QUESTION = "Are you still there? Do you have an update?"
 
@@ -125,6 +134,8 @@ def _is_progress_only_agent_text(text: str | None) -> bool:
     if not text:
         return False
     normalized = " ".join(text.split())
+    if _MANDARIN_PROGRESS.fullmatch(normalized):
+        return True
     if len(normalized.split()) > 24 or "?" in normalized:
         return False
     if re.search(
@@ -174,6 +185,61 @@ class UserAudioStreamingState(
             super().info
             + f", User utterance count: {self.user_utterance_count}, Elapsed samples: {self.elapsed_samples}"
         )
+
+
+def streaming_user_input_action(
+    state: UserAudioStreamingState,
+    *,
+    scenario_pending: bool,
+    needs_tool_reply: bool,
+    silence_checkin_ticks: int,
+    last_generation_tick: int,
+) -> TurnTakingAction | None:
+    """Consume progress-only replies and schedule check-ins in the absence of input."""
+    if (
+        not state.is_talking
+        and state.input_ongoing_speech_duration() == 0
+        and state.input_total_speech_duration() > 0
+        and not state.input_from_environment()
+    ):
+        agent_text = " ".join(
+            chunk.content.strip()
+            for chunk in state.input_turn_taking_buffer
+            if isinstance(chunk, AssistantMessage)
+            and chunk.content
+            and chunk.content.strip()
+        )
+        if _is_progress_only_agent_text(agent_text):
+            state.input_turn_taking_buffer = []
+            return TurnTakingAction(action="wait", info="Ignored agent progress update")
+
+    if (
+        state.user_utterance_count > 0
+        and not state.is_talking
+        and not scenario_pending
+        and not needs_tool_reply
+        and not any(
+            isinstance(chunk, EnvironmentMessage)
+            or chunk.contains_speech
+            or chunk.content
+            for chunk in state.input_turn_taking_buffer
+        )
+    ):
+        if (
+            not state.silence_checkin_spoken
+            and state.tick_count >= (state.silence_checkin_wait_until_tick or 0)
+            and state.time_since_last_other_talk >= silence_checkin_ticks
+            and state.time_since_last_talk >= silence_checkin_ticks
+            and state.tick_count - last_generation_tick >= silence_checkin_ticks
+        ):
+            return TurnTakingAction(
+                action="generate_message",
+                info="Silence check-in due",
+                generation_origin="silence_checkin",
+            )
+        return TurnTakingAction(action="wait", info="Waiting for new agent input")
+
+    return None
 
 
 def user_interruption_policy(
@@ -1189,51 +1255,15 @@ class VoiceStreamingUserSimulator(
         """
         Decide the next action to take in the turn-taking.
         """
-        if (
-            not state.is_talking
-            and state.input_ongoing_speech_duration() == 0
-            and state.input_total_speech_duration() > 0
-            and not state.input_from_environment()
-        ):
-            agent_text = " ".join(
-                chunk.content.strip()
-                for chunk in state.input_turn_taking_buffer
-                if isinstance(chunk, AssistantMessage)
-                and chunk.content
-                and chunk.content.strip()
-            )
-            if _is_progress_only_agent_text(agent_text):
-                state.input_turn_taking_buffer = []
-                return TurnTakingAction(
-                    action="wait", info="Ignored agent progress update"
-                )
-
-        if (
-            state.user_utterance_count > 0
-            and not state.is_talking
-            and not self._scenario_inputs
-            and not self._needs_tool_reply
-            and not any(
-                isinstance(chunk, EnvironmentMessage)
-                or chunk.contains_speech
-                or chunk.content
-                for chunk in state.input_turn_taking_buffer
-            )
-        ):
-            if (
-                not state.silence_checkin_spoken
-                and state.tick_count >= (state.silence_checkin_wait_until_tick or 0)
-                and state.time_since_last_other_talk >= self._silence_checkin_ticks
-                and state.time_since_last_talk >= self._silence_checkin_ticks
-                and state.tick_count - self._last_generation_tick
-                >= self._silence_checkin_ticks
-            ):
-                return TurnTakingAction(
-                    action="generate_message",
-                    info="Silence check-in due",
-                    generation_origin="silence_checkin",
-                )
-            return TurnTakingAction(action="wait", info="Waiting for new agent input")
+        action = streaming_user_input_action(
+            state,
+            scenario_pending=bool(self._scenario_inputs),
+            needs_tool_reply=self._needs_tool_reply,
+            silence_checkin_ticks=self._silence_checkin_ticks,
+            last_generation_tick=self._last_generation_tick,
+        )
+        if action is not None:
+            return action
 
         # Prepare listener reaction callbacks
         should_interrupt_callback = None

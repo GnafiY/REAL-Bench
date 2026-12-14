@@ -208,3 +208,49 @@ def test_audio_only_ignores_simulator_boundary_and_barge_in(monkeypatch):
     adapter.cancel_in_progress_response()
     adapter.signal_caller_speech(False)
     assert not adapter._caller_active and adapter.barge_discarded_bytes == 0
+
+
+@pytest.mark.parametrize("identified", [True, False])
+def test_only_explicit_output_cancel_cuts_live_playback(identified):
+    async def run():
+        adapter = _adapter()
+        adapter._stream_result = _tick()
+        clock = [100.0]
+        adapter.playback.clock = lambda: clock[0]
+
+        async def receive(raw):
+            for event in adapter.provider._normalize_event(raw):
+                await adapter._media_event(adapter._process_event, event)
+
+        def audio(response):
+            return {
+                "type": "live.media.audio",
+                "audio": base64.b64encode(b"\x00\x40" * 2400).decode(),
+                "received_monotonic": clock[0],
+                **({"response_id": response} if identified else {}),
+            }
+
+        await receive(audio("r1"))
+        queued = adapter.playback.pending_chunks()
+        assert queued
+        await receive({"type": "session.input_audio.muted"})
+        assert adapter.playback.pending_chunks() == queued
+        if identified:
+            await receive(audio("r2"))
+        await receive(
+            {
+                "type": "response.cancelled",
+                **({"response_id": "r1"} if identified else {}),
+            }
+        )
+        assert adapter.barge_discarded_bytes == len(queued[0][0])
+        assert [item for _, item in adapter.playback.pending_chunks()] == (
+            ["r2"] if identified else []
+        )
+        await receive(audio("r1"))
+        assert adapter.barge_discarded_bytes > len(queued[0][0])
+        clock[0] += 1.0
+        await receive(audio("r3"))
+        assert adapter.playback.pending_chunks()
+
+    asyncio.run(run())

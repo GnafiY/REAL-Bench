@@ -32,6 +32,7 @@ from av.audio.resampler import AudioResampler
 from loguru import logger
 
 from realbench.adapters.openai.events import (
+    AudioDeltaEvent,
     AudioTranscriptDeltaEvent,
     BaseRealtimeEvent,
     TimeoutEvent,
@@ -988,15 +989,12 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
         event_type = data["type"]
         if event_type == "live.media.audio":
             return [
-                parse_realtime_event(
-                    {
-                        "type": "response.output_audio.delta",
-                        "delta": data["audio"],
-                        "item_id": data.get("item_id") or data.get("response_id"),
-                        "received_monotonic": data.get(
-                            "received_monotonic", time.monotonic()
-                        ),
-                    }
+                AudioDeltaEvent(
+                    type="response.output_audio.delta",
+                    delta=data["audio"],
+                    item_id=data.get("item_id") or data.get("response_id"),
+                    response_id=data.get("response_id"),
+                    received_monotonic=data.get("received_monotonic", time.monotonic()),
                 )
             ]
         if event_type == "session.output_transcript.delta":
