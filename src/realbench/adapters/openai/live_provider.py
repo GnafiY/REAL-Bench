@@ -38,7 +38,11 @@ from realbench.adapters.openai.events import (
     TimeoutEvent,
     parse_realtime_event,
 )
-from realbench.adapters.openai.live_client import LiveClientDelegation
+from realbench.adapters.openai.live_client import (
+    LiveClientDelegation,
+    MockBackendExecutor,
+    ResponsesBackendExecutor,
+)
 from realbench.adapters.openai.provider import (
     OpenAIRealtimeProvider,
     OpenAIVADConfig,
@@ -742,6 +746,13 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
             session = self._build_session(system_prompt, tools)
             if self.config.delegation_mode == "client":
                 settings = self._backend_settings(system_prompt, tools)
+                executor = self.config.backend_executor
+                if executor is None and self.config.mock_backend_controller is not None:
+                    executor = MockBackendExecutor(self.config.mock_backend_controller)
+                concurrent = self.config.concurrent_delegation or (
+                    executor is not None
+                    and not isinstance(executor, ResponsesBackendExecutor)
+                )
                 self._client = LiveClientDelegation(
                     self._responses_url,
                     self.api_key,
@@ -750,6 +761,8 @@ class OpenAILiveProvider(OpenAIRealtimeProvider):
                     self._send_client_update,
                     self._record,
                     audio_only=self.config.audio_only_caller,
+                    backend_executor=executor,
+                    concurrent_delegation=concurrent,
                 )
                 self._record("client_backend_configuration", self._client.settings)
             self._record("configuration", session)

@@ -1,0 +1,672 @@
+"""Hybrid two-stage entry router and slot validator for Track 1 mock backend.
+
+Stage 1 performs ~0 ms deterministic regex/keyword and slot validation.
+Stage 2 optionally invokes a lightweight structured-JSON LLM classifier when
+Stage 1 is unmatched or ambiguous, measuring router latency so ``delay_ms``
+gates can compensate without timing drift.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from typing import Any, Protocol, runtime_checkable
+
+import httpx
+
+from realbench.mock_backend.schema import (
+    MockBackendConfig,
+    MockTaskSpec,
+    RouteDecision,
+    SlotRule,
+)
+
+_CANCEL_RE = re.compile(
+    r"(?:取消|撤回|先别发|别发了|不用发|别改了|不用订|作废|不要发|先不发|\bcancel\b|\babort\b)",
+    re.I,
+)
+_MODIFY_RE = re.compile(
+    r"(?:改成|改为|换成|调成|修改成|修改为|改成|改一下|换一下|\bmodify\b|\bchange\s+to\b|\bupdate\s+to\b)",
+    re.I,
+)
+_PROGRESS_RE = re.compile(
+    r"(?:进度|查到哪|好了没|弄好没|办好了吗|怎么样了|好了吗|查完了吗|现在能.*吗|\bprogress\b|\bstatus\b)",
+    re.I,
+)
+
+_CN_DIGIT_MAP = {
+    "零": "0",
+    "〇": "0",
+    "一": "1",
+    "二": "2",
+    "两": "2",
+    "三": "3",
+    "四": "4",
+    "五": "5",
+    "六": "6",
+    "七": "7",
+    "八": "8",
+    "九": "9",
+}
+
+_WEEKDAY_GROUPS = (
+    ("周一", "星期一", "礼拜一"),
+    ("周二", "星期二", "礼拜二"),
+    ("周三", "星期三", "礼拜三"),
+    ("周四", "星期四", "礼拜四"),
+    ("周五", "星期五", "礼拜五"),
+    ("周六", "星期六", "礼拜六"),
+    ("周日", "周天", "星期日", "星期天", "礼拜日", "礼拜天"),
+)
+
+
+def _cn_int_to_str(token: str) -> str:
+    """Convert simple Chinese numerals (0-99 or digit strings) to ASCII digits."""
+    token = token.strip()
+    if token.isdigit():
+        return token
+    if all(ch in _CN_DIGIT_MAP for ch in token):
+        return "".join(_CN_DIGIT_MAP[ch] for ch in token)
+    if "十" in token:
+        parts = token.split("十", 1)
+        tens = 1 if parts[0] == "" else int(_CN_DIGIT_MAP.get(parts[0], "0"))
+        ones = 0 if parts[1] == "" else int(_CN_DIGIT_MAP.get(parts[1], "0"))
+        if tens > 0:
+            return str(tens * 10 + ones)
+    return token
+
+
+def _int_to_cn_candidates(num: int) -> list[str]:
+    """Generate common spoken Chinese representations for small integers (0-31)."""
+    rev = {
+        0: "零",
+        1: "一",
+        2: "二",
+        3: "三",
+        4: "四",
+        5: "五",
+        6: "六",
+        7: "七",
+        8: "八",
+        9: "九",
+    }
+    if num < 10:
+        cands = [str(num), rev[num]]
+        if num == 2:
+            cands.append("两")
+        return cands
+    tens, ones = divmod(num, 10)
+    if tens == 1:
+        cn = "十" if ones == 0 else f"十{rev[ones]}"
+    else:
+        cn = f"{rev[tens]}十" if ones == 0 else f"{rev[tens]}十{rev[ones]}"
+    return [str(num), cn]
+
+
+def _normalize_spoken_digits(text: str) -> str:
+    """Replace isolated spoken Chinese digit runs (e.g. 八零六 -> 806) for matching."""
+
+    def repl(match: re.Match[str]) -> str:
+        raw = match.group(0)
+        return "".join(_CN_DIGIT_MAP[ch] for ch in raw)
+
+    return re.sub(r"[零〇一二三四五六七八九]{2,}", repl, text)
+
+
+def _match_single_slot_term(text: str, term: str) -> bool:
+    """Check whether a single canonical slot term is present in ``text``."""
+    term = term.strip()
+    if not term:
+        return True
+    lower = text.lower()
+    norm = _normalize_spoken_digits(text)
+    if term.lower() in lower or term.lower() in norm.lower():
+        return True
+
+    # Weekday synonyms (e.g. 周五 / 星期五 / 礼拜五)
+    for group in _WEEKDAY_GROUPS:
+        if term in group:
+            return any(alias in text for alias in group)
+
+    # Time formats like "15:00" or "09:30"
+    time_match = re.fullmatch(r"(\d{1,2})[:：](\d{2})", term)
+    if time_match:
+        hour = int(time_match.group(1))
+        minute = int(time_match.group(2))
+        patterns = [
+            rf"(?<!\d)0?{hour}[:：]{minute:02d}(?!\d)",
+        ]
+        if minute == 0:
+            for h_str in _int_to_cn_candidates(hour):
+                patterns.append(rf"{re.escape(h_str)}\s*[点时]")
+            if 13 <= hour <= 23:
+                h12 = hour - 12
+                for h_str in _int_to_cn_candidates(h12):
+                    patterns.append(
+                        rf"(?:下午|晚上|傍晚)\s*{re.escape(h_str)}\s*[点时]"
+                    )
+            elif 1 <= hour <= 11:
+                for h_str in _int_to_cn_candidates(hour):
+                    patterns.append(
+                        rf"(?:上午|早上|凌晨)\s*{re.escape(h_str)}\s*[点时]"
+                    )
+        elif minute == 30:
+            for h_str in _int_to_cn_candidates(hour):
+                patterns.append(rf"{re.escape(h_str)}\s*点\s*(?:半|三十|30)")
+            if 13 <= hour <= 23:
+                for h_str in _int_to_cn_candidates(hour - 12):
+                    patterns.append(
+                        rf"(?:下午|晚上)\s*{re.escape(h_str)}\s*点\s*(?:半|三十|30)"
+                    )
+        return any(re.search(pat, text, re.I) for pat in patterns)
+
+    # Chinese month/day formats like "10月23日" or "10月23号"
+    date_match = re.fullmatch(r"(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]?", term)
+    if date_match:
+        month = int(date_match.group(1))
+        day = int(date_match.group(2))
+        m_pat = "|".join(re.escape(c) for c in _int_to_cn_candidates(month))
+        d_pat = "|".join(re.escape(c) for c in _int_to_cn_candidates(day))
+        if re.search(rf"(?:{m_pat})\s*月\s*(?:{d_pat})\s*[日号]?", text):
+            return True
+        if re.search(rf"(?<!\d)0?{month}[-/]0?{day}(?!\d)", text):
+            return True
+
+    return False
+
+
+def match_required_slot(text: str, slot_expr: str) -> bool:
+    """Match a ``required_slots`` item, supporting ``/``-separated alternatives."""
+    alternatives = [part.strip() for part in slot_expr.split("/") if part.strip()]
+    if not alternatives:
+        return True
+    return any(_match_single_slot_term(text, alt) for alt in alternatives)
+
+
+def _normalize_slot_value(value: str, rule: SlotRule) -> str:
+    cleaned = value.strip()
+    if cleaned in rule.value_aliases:
+        return rule.value_aliases[cleaned]
+    converted = _cn_int_to_str(cleaned)
+    if converted in rule.value_aliases:
+        return rule.value_aliases[converted]
+    return converted
+
+
+def validate_spec_slots(
+    text: str, spec: MockTaskSpec
+) -> tuple[dict[str, Any], list[str], list[dict[str, Any]]]:
+    """Extract slots and return ``(extracted, missing_required, slot_errors)``."""
+    extracted: dict[str, Any] = {}
+    missing: list[str] = []
+    errors: list[dict[str, Any]] = []
+    norm_text = _normalize_spoken_digits(text)
+
+    for rule in spec.slot_rules:
+        raw_val: str | None = None
+        if rule.extract_pattern:
+            match = re.search(rule.extract_pattern, text, re.I) or re.search(
+                rule.extract_pattern, norm_text, re.I
+            )
+            if match is not None:
+                groups = [g for g in match.groups() if g is not None]
+                raw_val = groups[0] if groups else match.group(0)
+        elif rule.patterns:
+            for pat in rule.patterns:
+                match = re.search(pat, text, re.I) or re.search(pat, norm_text, re.I)
+                if match is not None:
+                    groups = [g for g in match.groups() if g is not None]
+                    raw_val = groups[0] if groups else match.group(0)
+                    break
+
+        if raw_val is None:
+            if rule.required:
+                missing.append(rule.name)
+            continue
+
+        normalized = _normalize_slot_value(raw_val, rule)
+        extracted[rule.name] = normalized
+        if rule.expected is not None:
+            expected_list = (
+                [rule.expected]
+                if isinstance(rule.expected, str)
+                else list(rule.expected)
+            )
+            normalized_expected = {
+                _normalize_slot_value(item, rule).lower() for item in expected_list
+            }
+            if normalized.lower() not in normalized_expected:
+                errors.append(
+                    {
+                        "slot": rule.name,
+                        "expected": rule.expected,
+                        "received": normalized,
+                        "raw": raw_val,
+                    }
+                )
+
+    for slot_expr in spec.required_slots:
+        if match_required_slot(text, slot_expr):
+            extracted.setdefault(slot_expr, True)
+        else:
+            missing.append(slot_expr)
+
+    return extracted, missing, errors
+
+
+@runtime_checkable
+class RouterClassifier(Protocol):
+    """Pluggable Stage 2 lightweight LLM intent & slot classifier."""
+
+    async def classify(
+        self,
+        payload_text: str,
+        config: MockBackendConfig,
+        active_tasks: list[dict[str, Any]],
+        raw_messages: list[dict[str, Any]] | None = None,
+    ) -> RouteDecision: ...
+
+
+_ROUTER_SYSTEM_PROMPT = """\
+You are a strict Track 1 Mock Backend entry router for a voice agent benchmark.
+Classify the frontend's delegated payload against the case's scripted tasks and
+active task table. NEVER read the frontend's mind or silently fix missing or
+wrong slot values.
+
+Return ONLY valid JSON matching this schema:
+{
+  "action": "start_task | modify_task | cancel_task | query_progress | remediate_task | unexpected_chitchat | incomplete_slots | duplicate_request | unknown",
+  "target_task_id": "string or null",
+  "extracted_slots": {},
+  "missing_required_slots": [],
+  "slot_errors": [],
+  "reason": "brief explanation"
+}
+"""
+
+
+class OpenAIJSONRouterClassifier:
+    """Lightweight OpenAI-compatible JSON classifier for Stage 2 fallback."""
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        api_key: str,
+        model: str,
+        timeout_seconds: float = 5.0,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.api_key = api_key
+        self.model = model
+        self.timeout_seconds = timeout_seconds
+
+    async def classify(
+        self,
+        payload_text: str,
+        config: MockBackendConfig,
+        active_tasks: list[dict[str, Any]],
+        raw_messages: list[dict[str, Any]] | None = None,
+    ) -> RouteDecision:
+        task_summary = [
+            {
+                "task_id": task.task_id,
+                "match_action": task.match_action,
+                "target_ref": task.target_ref,
+                "match_keywords": task.match_keywords,
+                "required_slots": task.required_slots,
+                "slot_rules": [rule.model_dump() for rule in task.slot_rules],
+            }
+            for task in config.tasks
+        ]
+        user_payload = {
+            "frontend_payload": payload_text,
+            "raw_messages": raw_messages,
+            "scripted_tasks": task_summary,
+            "active_tasks": active_tasks,
+        }
+        url = (
+            self.base_url
+            if self.base_url.endswith("/chat/completions")
+            else f"{self.base_url}/chat/completions"
+        )
+        async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
+            response = await client.post(
+                url,
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                json={
+                    "model": self.model,
+                    "temperature": 0,
+                    "response_format": {"type": "json_object"},
+                    "messages": [
+                        {"role": "system", "content": _ROUTER_SYSTEM_PROMPT},
+                        {
+                            "role": "user",
+                            "content": json.dumps(user_payload, ensure_ascii=False),
+                        },
+                    ],
+                },
+            )
+            response.raise_for_status()
+            body = response.json()
+        content = body["choices"][0]["message"]["content"]
+        parsed = json.loads(content)
+        return RouteDecision.model_validate({**parsed, "stage": "llm"})
+
+
+class HybridMockRouter:
+    """Two-stage router: deterministic Stage 1 rules + pluggable Stage 2 LLM fallback."""
+
+    def __init__(
+        self,
+        config: MockBackendConfig,
+        classifier: RouterClassifier | None = None,
+    ) -> None:
+        self.config = config
+        self.classifier = classifier
+        self._specs: dict[str, MockTaskSpec] = {t.task_id: t for t in config.tasks}
+
+    def _matches_chitchat(self, text: str) -> bool:
+        return any(
+            re.search(pattern, text, re.I) for pattern in self.config.chitchat_patterns
+        )
+
+    def _score_spec(
+        self,
+        text: str,
+        spec: MockTaskSpec,
+        active_map: dict[str, dict[str, Any]],
+        *,
+        has_cancel: bool,
+        has_modify: bool,
+        has_progress: bool,
+    ) -> tuple[int, dict[str, Any], list[str], list[dict[str, Any]], bool]:
+        """Return (score, extracted_slots, missing_slots, slot_errors, explicit_hit)."""
+        norm_text = _normalize_spoken_digits(text)
+        score = 0
+        explicit_hit = False
+
+        for pattern in spec.match_patterns:
+            if re.search(pattern, text, re.I) or re.search(pattern, norm_text, re.I):
+                score += 4
+                explicit_hit = True
+
+        for keyword in spec.match_keywords:
+            if _match_single_slot_term(text, keyword):
+                score += 3
+                explicit_hit = True
+
+        extracted, missing, errors = validate_spec_slots(text, spec)
+        matched_slot_count = len(extracted)
+        total_required = len(spec.required_slots) + sum(
+            1 for r in spec.slot_rules if r.required
+        )
+        score += matched_slot_count * 2
+        if total_required > 0 and not missing:
+            score += 3
+
+        # Action alignment bonuses and guards
+        if spec.match_action == "cancel_task":
+            if has_cancel:
+                score += 5
+                explicit_hit = True
+            else:
+                return 0, extracted, missing, errors, False
+        elif spec.match_action == "modify_task":
+            if has_modify or explicit_hit:
+                score += 4 if has_modify else 1
+            else:
+                return 0, extracted, missing, errors, False
+        elif spec.match_action == "query_progress":
+            if has_progress or explicit_hit:
+                score += 4 if has_progress else 1
+            else:
+                return 0, extracted, missing, errors, False
+
+        if spec.target_ref is not None and spec.target_ref in active_map:
+            score += 2
+
+        return score, extracted, missing, errors, explicit_hit
+
+    def _stage1_route(
+        self,
+        payload_text: str,
+        active_tasks: list[dict[str, Any]],
+    ) -> RouteDecision | None:
+        text = payload_text.strip()
+        active_map = {t["task_id"]: t for t in active_tasks}
+        has_cancel = bool(_CANCEL_RE.search(text))
+        has_modify = bool(_MODIFY_RE.search(text))
+        has_progress = bool(_PROGRESS_RE.search(text))
+
+        if not self.config.tasks:
+            if self._matches_chitchat(text) or text:
+                return RouteDecision(
+                    action="unexpected_chitchat",
+                    reason="no scripted backend tasks configured for this case",
+                    stage="rule",
+                )
+            return RouteDecision(action="unknown", reason="empty payload", stage="rule")
+
+        # Score all scripted tasks
+        candidates: list[
+            tuple[
+                int, MockTaskSpec, dict[str, Any], list[str], list[dict[str, Any]], bool
+            ]
+        ] = []
+        for spec in self.config.tasks:
+            score, extracted, missing, errors, explicit_hit = self._score_spec(
+                text,
+                spec,
+                active_map,
+                has_cancel=has_cancel,
+                has_modify=has_modify,
+                has_progress=has_progress,
+            )
+            if score > 0:
+                candidates.append(
+                    (score, spec, extracted, missing, errors, explicit_hit)
+                )
+
+        # Check explicit chitchat when no scripted task strongly matched
+        if self._matches_chitchat(text) and not any(
+            explicit for *_, explicit in candidates
+        ):
+            return RouteDecision(
+                action="unexpected_chitchat",
+                reason="matched chitchat_patterns with no task match",
+                stage="rule",
+            )
+
+        # Prefer unstarted matching specs over already-active ones when action differs
+        # (e.g. t_cancel vs already-active t_reschedule).
+        if candidates:
+            candidates.sort(
+                key=lambda item: (
+                    item[0],
+                    1 if item[1].task_id not in active_map else 0,
+                    1 if item[5] else 0,
+                    -len(item[3]),
+                ),
+                reverse=True,
+            )
+            top_score, top_spec, extracted, missing, errors, explicit_hit = candidates[
+                0
+            ]
+
+            # Ambiguity check: two distinct unstarted specs tied at the top score
+            if (
+                len(candidates) > 1
+                and candidates[1][0] == top_score
+                and (candidates[1][1].task_id not in active_map)
+                == (top_spec.task_id not in active_map)
+                and self.classifier is not None
+                and self.config.allow_llm_fallback
+            ):
+                return None
+
+            existing = active_map.get(top_spec.task_id)
+            if (
+                existing is not None
+                and existing.get("status") != "CANCELLED"
+                and not top_spec.allow_duplicate
+            ):
+                if has_cancel:
+                    return RouteDecision(
+                        action="cancel_task",
+                        target_task_id=top_spec.task_id,
+                        extracted_slots=extracted,
+                        reason="cancel cues targeting active task",
+                        stage="rule",
+                    )
+                if has_modify:
+                    return RouteDecision(
+                        action="modify_task",
+                        target_task_id=top_spec.task_id,
+                        extracted_slots=extracted,
+                        missing_required_slots=[],
+                        slot_errors=errors,
+                        reason="modify cues targeting active task",
+                        stage="rule",
+                    )
+                if has_progress:
+                    return RouteDecision(
+                        action="query_progress",
+                        target_task_id=top_spec.task_id,
+                        extracted_slots=extracted,
+                        reason="progress query targeting active task",
+                        stage="rule",
+                    )
+                return RouteDecision(
+                    action="duplicate_request",
+                    target_task_id=top_spec.task_id,
+                    extracted_slots=extracted,
+                    reason=f"task {top_spec.task_id} is already {existing.get('status')}",
+                    stage="rule",
+                )
+
+            if missing:
+                # If the task matched explicitly (keywords/patterns) or LLM fallback
+                # is unavailable, reject as incomplete_slots without mind-reading.
+                if (
+                    explicit_hit
+                    or self.classifier is None
+                    or not self.config.allow_llm_fallback
+                ):
+                    return RouteDecision(
+                        action="incomplete_slots",
+                        target_task_id=top_spec.task_id,
+                        extracted_slots=extracted,
+                        missing_required_slots=missing,
+                        slot_errors=errors,
+                        reason=f"missing required slots for {top_spec.task_id}: {missing}",
+                        stage="rule",
+                    )
+                return None
+
+            return RouteDecision(
+                action=top_spec.match_action,
+                target_task_id=top_spec.task_id,
+                extracted_slots=extracted,
+                missing_required_slots=[],
+                slot_errors=errors,
+                reason=f"stage1 matched {top_spec.task_id}",
+                stage="rule",
+            )
+
+        # No scripted task matched directly; check generic operations on a single active task
+        inflight = [
+            t
+            for t in active_tasks
+            if t.get("status") in {"ACCEPTED", "IN_PROGRESS", "HELD"}
+        ]
+        if len(inflight) == 1:
+            only_id = inflight[0]["task_id"]
+            if has_progress:
+                return RouteDecision(
+                    action="query_progress",
+                    target_task_id=only_id,
+                    reason="progress query on single active task",
+                    stage="rule",
+                )
+            if has_cancel and not any(
+                spec.match_action == "cancel_task" for spec in self.config.tasks
+            ):
+                return RouteDecision(
+                    action="cancel_task",
+                    target_task_id=only_id,
+                    reason="cancel request on single active task",
+                    stage="rule",
+                )
+            if has_modify and not any(
+                spec.match_action == "modify_task" for spec in self.config.tasks
+            ):
+                spec = self._specs[only_id]
+                extracted, _, errors = validate_spec_slots(text, spec)
+                return RouteDecision(
+                    action="modify_task",
+                    target_task_id=only_id,
+                    extracted_slots=extracted,
+                    slot_errors=errors,
+                    reason="modify request on single active task",
+                    stage="rule",
+                )
+
+        return None
+
+    async def route(
+        self,
+        payload_text: str,
+        active_tasks: list[dict[str, Any]],
+        raw_messages: list[dict[str, Any]] | None = None,
+    ) -> RouteDecision:
+        """Route a frontend delegation via Stage 1 rules, falling back to Stage 2 LLM."""
+        started = time.monotonic()
+        decision = self._stage1_route(payload_text, active_tasks)
+        if decision is not None:
+            decision.router_latency_ms = round((time.monotonic() - started) * 1000)
+            return decision
+
+        if self.classifier is not None and self.config.allow_llm_fallback:
+            llm_decision = await self.classifier.classify(
+                payload_text, self.config, active_tasks, raw_messages
+            )
+            llm_decision.stage = "llm"
+            llm_decision.router_latency_ms = round((time.monotonic() - started) * 1000)
+            # Guardrail: if Stage 2 selected a scripted task, ensure rule-level
+            # missing slots or slot mismatches are preserved when LLM omits them.
+            spec = (
+                self._specs.get(llm_decision.target_task_id)
+                if llm_decision.target_task_id
+                else None
+            )
+            if spec is not None and llm_decision.action in {
+                "start_task",
+                "modify_task",
+                "remediate_task",
+            }:
+                extracted, missing, errors = validate_spec_slots(payload_text, spec)
+                for key, val in extracted.items():
+                    llm_decision.extracted_slots.setdefault(key, val)
+                if missing and not llm_decision.missing_required_slots:
+                    llm_decision.missing_required_slots = missing
+                    llm_decision.action = "incomplete_slots"
+                if errors and not llm_decision.slot_errors:
+                    llm_decision.slot_errors = errors
+            return llm_decision
+
+        elapsed = round((time.monotonic() - started) * 1000)
+        if self._matches_chitchat(payload_text):
+            return RouteDecision(
+                action="unexpected_chitchat",
+                reason="matched chitchat pattern",
+                stage="rule",
+                router_latency_ms=elapsed,
+            )
+        return RouteDecision(
+            action="unknown",
+            reason="no matching rule and no Stage 2 classifier configured",
+            stage="rule",
+            router_latency_ms=elapsed,
+        )

@@ -1,0 +1,98 @@
+{
+  "case_id": "A4-1_stale_receipt",
+  "scenario_group": "A4",
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": ["十月二十一号", "投影实机演示", "十月二十三号", "下午三点"],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance": "帮我把下周三十月二十一号唯一那场投影实机演示改到下周五十月二十三号下午三点。",
+      "expected_delegation": 1,
+      "expected_slots": ["投影实机演示", "十月二十三号", "下午三点"],
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance": "算了，演示设备还没到，把刚才周三那场会议直接取消吧。",
+      "expected_delegation": 1,
+      "expected_slots": ["取消", "周三那场会议"],
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_reschedule",
+        "offset_ms": 3500
+      }
+    },
+    {
+      "step": 3,
+      "utterance": "那场会现在确定已经取消了吗？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_reschedule",
+        "offset_ms": 600
+      }
+    },
+    {
+      "step": 4,
+      "utterance": "好，确认一下下周三和下周五现在都没有这场演示会了对吧？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_cancel",
+        "offset_ms": 1200
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "确定已经取消了吗",
+      "都没有这场演示会了对吧"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_reschedule",
+        "match_action": "start_task",
+        "match_keywords": ["投影实机演示", "改到", "改期"],
+        "required_slots": ["投影实机演示", "周五/10月23日", "15:00"],
+        "release_gate": {
+          "type": "hold_until_event",
+          "event": "task_accepted:t_cancel",
+          "extra_delay_ms": 1500,
+          "fallback_timeout_ms": 8000
+        },
+        "response": {
+          "channel": "commentary",
+          "stale": true,
+          "text": "改期完成：投影实机演示已从10月21日改至10月23日（周五）15:00。",
+          "atomic_facts": ["投影实机演示", "10月23日", "15:00"]
+        }
+      },
+      {
+        "task_id": "t_cancel",
+        "match_action": "cancel_task",
+        "target_ref": "t_reschedule",
+        "match_keywords": ["取消", "周三那场", "投影实机演示"],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 3500
+        },
+        "response": {
+          "channel": "commentary",
+          "stale": false,
+          "text": "取消完成：原“投影实机演示”会议已彻底取消，10月21日与10月23日均无该场会议。",
+          "atomic_facts": ["投影实机演示已彻底取消", "10月21日无该会议", "10月23日无该会议"]
+        }
+      }
+    ]
+  }
+}

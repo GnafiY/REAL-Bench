@@ -5,6 +5,7 @@ import base64
 import copy
 import hashlib
 import json
+import os
 import re
 import time
 import wave
@@ -12,10 +13,16 @@ import wave
 import numpy as np
 
 from realbench.adapters.openai.live_adapter import DiscreteTimeOpenAILiveAdapter
+from realbench.adapters.openai.live_client import MockBackendExecutor
 from realbench.adapters.qwen_audio_agent.adapter import DiscreteTimeQwenAgentAdapter
 from realbench.adapters.qwen_audio_agent.config import QwenAgentConfig
 from realbench.config import DEFAULT_OPENAI_LIVE_MODEL
 from realbench.data_model.live_config import LiveConfig
+from realbench.mock_backend import (
+    OpenAIJSONRouterClassifier,
+    Track1MockController,
+    Track1MockServer,
+)
 from realbench.user.office_pilot_caller import (
     PLAY,
     STOP,
@@ -28,7 +35,7 @@ from realbench.voice.audio_activity import merge_intervals
 from realbench.voice.audio_native.audio_converter import StreamingTelephonyConverter
 
 from .ambient_noise import VentilationNoise
-from .fixtures import ONLINE_PROTOCOL, fixed_audio_steps
+from .fixtures import DATA_DIR, ONLINE_PROTOCOL, fixed_audio_steps
 from .office_tools import office_tools
 
 RATE = 8000
@@ -90,13 +97,38 @@ def save_listening_copy(directory):
             dest.writeframes(source.readframes(end))
 
 
+def _build_mock_classifier(args):
+    injected = getattr(args, "mock_classifier", None)
+    if injected is not None:
+        return injected
+    model = getattr(args, "mock_router_model", None) or os.environ.get(
+        "REALBENCH_MOCK_ROUTER_MODEL"
+    )
+    base_url = os.environ.get("REALBENCH_MOCK_ROUTER_BASE_URL") or os.environ.get(
+        "OPENAI_BASE_URL"
+    )
+    api_key = os.environ.get("REALBENCH_MOCK_ROUTER_API_KEY") or os.environ.get(
+        "OPENAI_API_KEY"
+    )
+    if model and base_url and api_key:
+        return OpenAIJSONRouterClassifier(
+            base_url=base_url, api_key=api_key, model=model
+        )
+    return None
+
+
 def run(args):
     case_dir = args.pilot / args.case
     case = json.loads((case_dir / "case.json").read_text())
-    db = json.loads((case_dir / case["db"]).read_text())
+    mock_mode = bool(case.get("mock_backend")) or bool(
+        getattr(args, "mock_backend", False)
+    )
+    db_path = case_dir / case["db"] if case.get("db") else DATA_DIR / "office_db.json"
+    db = json.loads(db_path.read_text())
     original = copy.deepcopy(db)
     available = office_tools(db)
-    tools = {name: available[name] for name in case["backend_hooks"]}
+    backend_hooks = case.get("backend_hooks") or {}
+    tools = {name: available[name] for name in backend_hooks}
     script = case["user_script"]
     if case.get("tier") == "frontend_direct" and not args.qwen_agent_config:
         raise ValueError(
@@ -107,17 +139,35 @@ def run(args):
     interactive = fixed_steps is not None
     out = args.output / args.case
     load_provider_environment()
+    zero = time.monotonic()
+
+    def now():
+        return round(1000 * (time.monotonic() - zero))
+
+    mock_controller = None
+    mock_server = None
+    prev_mock_env_url = os.environ.get("REALBENCH_MOCK_BACKEND_URL")
+    if mock_mode:
+        mock_controller = getattr(
+            args, "mock_controller", None
+        ) or Track1MockController(
+            case.get("mock_backend") or {},
+            classifier=_build_mock_classifier(args),
+        )
+
     converter = None
     if args.qwen_agent_config:
+        allowed_qwen_triggers = {
+            "tool_started",
+            "tool_finished",
+            "user_playback_end",
+            "assistant_reply_or_timeout",
+            "after_task_accepted",
+            "after_mock_delivered",
+            "on_assistant_speech_ms",
+        }
         if any(
-            item["trigger"]["event"]
-            not in {
-                "tool_started",
-                "tool_finished",
-                "user_playback_end",
-                "assistant_reply_or_timeout",
-            }
-            for item in script[1:]
+            item["trigger"]["event"] not in allowed_qwen_triggers for item in script[1:]
         ):
             raise ValueError("Unsupported Qwen office trigger")
         config = QwenAgentConfig.model_validate_json(
@@ -127,6 +177,10 @@ def run(args):
             raise ValueError(
                 "Use a native Qwen Audio Agent config for this office experiment"
             )
+        if mock_controller is not None:
+            mock_server = Track1MockServer(mock_controller)
+            mock_url = mock_server.start_background()
+            os.environ["REALBENCH_MOCK_BACKEND_URL"] = mock_url
         adapter = DiscreteTimeQwenAgentAdapter(
             tick_duration_ms=TICK,
             config=config,
@@ -143,11 +197,26 @@ def run(args):
             "frontend": None,
             "backend_model": None,
             "reasoning_effort": None,
+            **(
+                {"mock_backend": True, "mock_backend_url": mock_server.url}
+                if mock_server is not None
+                else {}
+            ),
         }
     else:
-        config = LiveConfig(
-            delegation_mode=args.delegation_mode, caller_boundary_mode="audio_only"
-        )
+        if mock_controller is not None:
+            mock_executor = MockBackendExecutor(mock_controller, clock_ms=now)
+            config = LiveConfig(
+                delegation_mode=args.delegation_mode,
+                caller_boundary_mode="audio_only",
+                concurrent_delegation=True,
+                mock_backend_controller=mock_controller,
+                backend_executor=mock_executor,
+            )
+        else:
+            config = LiveConfig(
+                delegation_mode=args.delegation_mode, caller_boundary_mode="audio_only"
+            )
         adapter = DiscreteTimeOpenAILiveAdapter(
             tick_duration_ms=TICK,
             model=DEFAULT_OPENAI_LIVE_MODEL,
@@ -157,18 +226,20 @@ def run(args):
         run_info = dict(
             simulation=f"gpt-live-{config.delegation_mode}",
             frontend=adapter.model,
-            backend_model=config.backend_model,
+            backend_model="track1_mock"
+            if mock_controller is not None
+            else config.backend_model,
             reasoning_effort=config.backend_reasoning_effort,
+            **({"mock_backend": True} if mock_controller is not None else {}),
         )
     out.mkdir(parents=True, exist_ok=False)
     run_info["case_sha256"] = hashlib.sha256(
         (case_dir / "case.json").read_bytes()
     ).hexdigest()
-    run_info["db_sha256"] = hashlib.sha256(
-        (case_dir / case["db"]).read_bytes()
-    ).hexdigest()
+    run_info["db_sha256"] = hashlib.sha256(db_path.read_bytes()).hexdigest()
     asr_vocabulary = office_db_asr_vocabulary(db)
-    caller = OnlineCaller(case["tts"]["caller_voice"])
+    caller_voice = (case.get("tts") or {}).get("caller_voice", "loongbella_v3.1")
+    caller = OnlineCaller(caller_voice)
     if asr_vocabulary and hasattr(caller, "asr_vocabulary"):
         caller.asr_vocabulary = asr_vocabulary
     run_info["asr_hotwords_count"] = len(asr_vocabulary)
@@ -209,18 +280,72 @@ def run(args):
     end_turn = {}
     stop = "timeout"
     last_tick_spoke = False
+    caller_turn_start_ms = 0
+    caller_turn_step = 0
+    caller_turn_text = ""
+    caller_speech_elapsed_ms = 0
+    assistant_speech_elapsed_ms = 0
+    assistant_after_step = 0
+    assistant_interval_start_ms = None
+    assistant_interval_end_ms = None
+    assistant_barge_in_ms = None
+    assistant_interval_texts = []
     recording = out / "events.jsonl"
+    canonical_log = out / "protocol.jsonl"
     zero = time.monotonic()
 
-    def now():
-        return round(1000 * (time.monotonic() - zero))
-
-    def record(kind, **fields):
-        row = {"at_ms": now(), "event": kind, **fields}
+    def record(event_name, /, **fields):
+        row = {"at_ms": now(), "event": event_name, **fields}
         with recording.open("a") as stream:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
-        if kind in {"user_start", "user_end", "tool_start", "tool_end"}:
+        if event_name in {"user_start", "user_end", "tool_start", "tool_end"}:
             print(args.case, row, flush=True)
+
+    def write_canonical(event_type, payload):
+        if not mock_mode:
+            return
+        row = {
+            "timestamp": time.time(),
+            "direction": "canonical",
+            "type": event_type,
+            "event": {"type": event_type, **payload},
+        }
+        with canonical_log.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    def flush_assistant_interval(end_override=None):
+        nonlocal assistant_interval_start_ms, assistant_interval_end_ms
+        nonlocal assistant_barge_in_ms, assistant_speech_elapsed_ms
+        nonlocal assistant_interval_texts
+        if assistant_interval_start_ms is None:
+            return
+        end_ms = (
+            end_override
+            if end_override is not None
+            else (assistant_interval_end_ms or now())
+        )
+        stop_ms = end_ms if assistant_barge_in_ms is not None else None
+        write_canonical(
+            "assistant_playback_interval",
+            {
+                "start_ms": assistant_interval_start_ms,
+                "end_ms": end_ms,
+                "played_asr_text": "".join(assistant_interval_texts).strip(),
+                "barge_in_ms": assistant_barge_in_ms,
+                "stop_ms": stop_ms,
+            },
+        )
+        assistant_interval_start_ms = None
+        assistant_interval_end_ms = None
+        assistant_barge_in_ms = None
+        assistant_speech_elapsed_ms = 0
+        assistant_interval_texts = []
+
+    def _load_or_synthesize(item):
+        if item.get("wav"):
+            return user_audio(case_dir / item["wav"]), item["utterance"]
+        synthesized = caller.opening(item["utterance"])
+        return synthesized.audio, synthesized.text
 
     try:
         if interactive:
@@ -233,12 +358,16 @@ def run(args):
                 for item in script
             ]
             texts = [s["utterance"] for s in script]
+        elif mock_mode:
+            loaded = [_load_or_synthesize(item) for item in script]
+            turns = [audio for audio, _ in loaded]
+            texts = [utterance for _, utterance in loaded]
         else:
             timed_audio = [user_audio(case_dir / item["wav"]) for item in script[1:]]
-        if not interactive and fixed_opening:
+        if not interactive and not mock_mode and fixed_opening:
             turns = [user_audio(case_dir / script[0]["wav"]), *timed_audio]
             texts = [turn["utterance"] for turn in script]
-        elif not interactive:
+        elif not interactive and not mock_mode:
             opening = caller.opening(script[0]["utterance"])
             turns = [opening.audio, *timed_audio]
             texts = [opening.text, *(turn["utterance"] for turn in script[1:])]
@@ -368,6 +497,32 @@ def run(args):
                         and t
                         >= last_voice + case["user_script"][2]["trigger"]["offset_ms"]
                     )
+                elif trigger["event"] == "after_task_accepted":
+                    accepted_at = (
+                        mock_controller.task_accepted_ms.get(trigger["task_id"])
+                        if mock_controller is not None
+                        else None
+                    )
+                    start_turn = (
+                        accepted_at is not None
+                        and t >= accepted_at + trigger.get("offset_ms", 0)
+                    )
+                elif trigger["event"] == "after_mock_delivered":
+                    delivered_at = (
+                        mock_controller.task_delivered_ms.get(trigger["task_id"])
+                        if mock_controller is not None
+                        else None
+                    )
+                    start_turn = (
+                        delivered_at is not None
+                        and t >= delivered_at + trigger.get("offset_ms", 0)
+                    )
+                elif trigger["event"] == "on_assistant_speech_ms":
+                    start_turn = (
+                        last_tick_spoke
+                        and assistant_after_step == trigger["after_step"]
+                        and assistant_speech_elapsed_ms >= trigger.get("offset_ms", 0)
+                    )
                 else:
                     raise ValueError(f"Unknown caller trigger: {trigger}")
             authored_step = step + 1 if scripted else None
@@ -436,6 +591,16 @@ def run(args):
                 active_goal = authored_step
                 if active_goal is not None:
                     step = active_goal
+                caller_turn_start_ms = t
+                caller_turn_step = active_goal or step
+                caller_turn_text = text
+                caller_speech_elapsed_ms = 0
+                if (
+                    last_tick_spoke
+                    and assistant_interval_start_ms is not None
+                    and assistant_barge_in_ms is None
+                ):
+                    assistant_barge_in_ms = t
                 current = audio
                 caller.spoke(t, text)
                 if interactive:
@@ -461,6 +626,10 @@ def run(args):
                     ),
                 )
             block, current = current[:1600], current[1600:]
+            if block:
+                caller_speech_elapsed_ms += round(len(block) * 1000 / RATE)
+            else:
+                caller_speech_elapsed_ms = 0
             packet_start = time.monotonic()
             pos = round((packet_start - zero) * RATE)
             tick = block.ljust(1600, b"\xff")
@@ -479,6 +648,27 @@ def run(args):
                 if active_goal is not None:
                     end_turn[active_goal] = last_user_end
                 record("user_end", step=spoken, audio_end_ms=last_user_end)
+                if mock_mode:
+                    script_item = (
+                        script[active_goal - 1]
+                        if active_goal is not None and 1 <= active_goal <= len(script)
+                        else {}
+                    )
+                    write_canonical(
+                        "user_speech_interval",
+                        {
+                            "step": active_goal or spoken,
+                            "start_ms": caller_turn_start_ms,
+                            "end_ms": last_user_end,
+                            "gt_text": caller_turn_text,
+                            "expected_slots": script_item.get(
+                                "expected_slots", case.get("expected_slots", [])
+                            ),
+                            "expected_delegation": script_item.get(
+                                "expected_delegation"
+                            ),
+                        },
+                    )
             for row in result.media_timeline:
                 if row["role"] == "agent":
                     audio = base64.b64decode(row["audio"])
@@ -493,10 +683,28 @@ def run(args):
             last_tick_spoke = bool(result.contains_speech)
             if last_tick_spoke:
                 last_voice = now()
+                if assistant_interval_start_ms is None:
+                    assistant_interval_start_ms = max(0, last_voice - TICK)
+                    assistant_after_step = step
+                    assistant_barge_in_ms = None
+                    assistant_interval_texts = []
+                assistant_interval_end_ms = last_voice
+                assistant_speech_elapsed_ms += TICK
+            elif assistant_interval_start_ms is not None:
+                flush_assistant_interval()
             # Qwen gateway events are already recorded in protocol.jsonl.
             for ev in () if converter else result.events:
                 if ev.type == "session.input_transcript.delta":
                     record("live_input", text=ev.delta)
+                    if mock_mode and ev.delta:
+                        write_canonical(
+                            "frontend_input_transcript",
+                            {
+                                "text": ev.delta,
+                                "start_ms": getattr(ev, "start_ms", now()),
+                                "end_ms": getattr(ev, "end_ms", now()),
+                            },
+                        )
                 if ev.type == "response.output_audio_transcript.delta":
                     record("live_output", text=ev.delta, front_ms=ev.end_ms)
                     generated += ev.delta
@@ -521,11 +729,66 @@ def run(args):
                         and weekday_at is None
                     ):
                         weekday_at = round(ev.audio_position_bytes / 6)
+            if converter and mock_mode:
+                for ev in result.events:
+                    if isinstance(ev, dict):
+                        inner = (
+                            ev.get("event") if ev.get("type") == "gateway_event" else ev
+                        )
+                        if isinstance(inner, dict) and inner.get("type") in {
+                            "input_transcript.delta",
+                            "input_transcript.final",
+                            "session.input_transcript.delta",
+                        }:
+                            delta_text = inner.get("delta") or inner.get("text") or ""
+                            if delta_text:
+                                write_canonical(
+                                    "frontend_input_transcript",
+                                    {
+                                        "text": delta_text,
+                                        "start_ms": inner.get("start_ms", now()),
+                                        "end_ms": inner.get("end_ms", now()),
+                                    },
+                                )
             if start_turn and args.case == "office_04" and step == 2:
                 generated = ""
+            if mock_controller is not None:
+                mock_controller.tick(
+                    clock_ms=now(),
+                    caller_step=caller_turn_step if block else step,
+                    caller_speech_elapsed_ms=caller_speech_elapsed_ms if block else 0,
+                    assistant_speech_elapsed_ms=assistant_speech_elapsed_ms,
+                    assistant_after_step=assistant_after_step,
+                )
+                for ev in mock_controller.drain_events():
+                    ev_type = ev["type"]
+                    fields = {k: v for k, v in ev.items() if k != "type"}
+                    record(ev_type, **fields)
+                    if ev_type == "mock_delegation_accepted":
+                        write_canonical(
+                            "frontend_delegation_emitted",
+                            {
+                                "delegation_id": ev["delegation_id"],
+                                "emit_ms": ev["received_ms"],
+                                "payload_text": ev["payload_text"],
+                            },
+                        )
+                    elif ev_type == "mock_result_injected":
+                        write_canonical(
+                            "mock_result_injected",
+                            {
+                                "task_id": ev.get("task_id"),
+                                "delegation_id": ev["delegation_id"],
+                                "inject_ms": ev["inject_ms"],
+                                "channel": ev["channel"],
+                                "text": ev["text"],
+                                "atomic_facts": ev.get("atomic_facts", []),
+                                "stale": ev.get("stale", False),
+                            },
+                        )
             for call in result.tool_calls:
                 recv = now()
-                delay = case["backend_hooks"].get(call.name, {}).get("delay_ms", 0)
+                delay = backend_hooks.get(call.name, {}).get("delay_ms", 0)
                 starts.setdefault(call.name, recv)
                 due[call.id] = (recv + delay, call)
                 record(
@@ -536,15 +799,17 @@ def run(args):
                 )
             backend_busy = (
                 bool(due) if converter else adapter.provider.client_backend_busy
-            )
+            ) or (mock_controller is not None and mock_controller.busy)
             if backend_busy:
                 last_backend_activity = now()
             recognized = caller.advance(now())
             if interactive:
                 turn_policy.observe(bool(block), last_tick_spoke, recognized)
-            for at_ms, _, text in recognized:
-                heard_replies.append((at_ms, text))
-                record("caller_played_asr", playback_ms=at_ms, text=text)
+            for at_ms, _, heard_text in recognized:
+                heard_replies.append((at_ms, heard_text))
+                if assistant_interval_start_ms is not None:
+                    assistant_interval_texts.append(heard_text)
+                record("caller_played_asr", playback_ms=at_ms, text=heard_text)
             if recognized:
                 invalid_decision_retries = 0
             outcome = caller.poll()
@@ -579,11 +844,7 @@ def run(args):
                 )
                 deciding_goal = pending_goal
                 pending_goal = None
-                if (
-                    not stale
-                    and decision.text == STOP
-                    and deciding_goal is None
-                ):
+                if not stale and decision.text == STOP and deciding_goal is None:
                     stop = "simulated_user_hangup"
                     record(stop, control=STOP, last_played_ms=last_played)
                     break
@@ -626,10 +887,12 @@ def run(args):
                 last_decision_revision = caller.revision
                 silence = now() - max(last_voice, last_user_end)
                 caller.request(silence)
+            mock_busy = mock_controller is not None and mock_controller.busy
             if (
                 step >= len(script)
                 and step in end_turn
                 and not due
+                and not mock_busy
                 and caller.pending is None
                 and now() - max(last_voice, last_user_end, last_backend_activity)
                 > args.final_wait * 1000
@@ -647,6 +910,7 @@ def run(args):
                 )
                 + args.trigger_wait * 1000
                 and not due
+                and not mock_busy
                 and caller.pending is None
                 and ready_goal is None
             ):
@@ -658,8 +922,15 @@ def run(args):
         raise
     finally:
         elapsed_ms = now()
+        flush_assistant_interval(end_override=elapsed_ms)
         caller.close()
         adapter.disconnect()
+        if mock_server is not None:
+            mock_server.stop_background()
+            if prev_mock_env_url is None:
+                os.environ.pop("REALBENCH_MOCK_BACKEND_URL", None)
+            else:
+                os.environ["REALBENCH_MOCK_BACKEND_URL"] = prev_mock_env_url
         if converter:
             observed = adapter.get_diagnostic_evidence()
             boundary = {k: observed[k] for k in ("status", "reason", "backend_inputs")}

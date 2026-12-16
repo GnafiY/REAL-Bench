@@ -1,0 +1,16 @@
+{
+  "pack": "track1-mock-smoke",
+  "eval_track": "track1_mock",
+  "cases": [
+    {
+      "case_id": "A4-1_stale_receipt",
+      "scenario_group": "A4",
+      "path": "A4-1_stale_receipt/case.json"
+    },
+    {
+      "case_id": "C1-1_mid_user_speech",
+      "scenario_group": "C1",
+      "path": "C1-1_mid_user_speech/case.json"
+    }
+  ]
+}

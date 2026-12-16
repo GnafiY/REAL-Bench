@@ -1,6 +1,6 @@
 """Configuration for the OpenAI Live voice frontend and delegated backend."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -70,6 +70,9 @@ class LiveConfig(BaseModel):
     frontend_prompt: str | None = None
     backend_prompt: str | None = None
     observer_asr: dict | None = Field(default=None, exclude=True, repr=False)
+    concurrent_delegation: bool = False
+    mock_backend_controller: Any | None = Field(default=None, exclude=True, repr=False)
+    backend_executor: Any | None = Field(default=None, exclude=True, repr=False)
     turn_end_unmute_delay_seconds: float = Field(default=0.3, ge=-1, le=2)
 
     def render_frontend_prompt(self, system_prompt: str) -> str:

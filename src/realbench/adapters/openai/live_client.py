@@ -1,13 +1,18 @@
-"""Client-owned GPT-Live delegations using the configured Responses backend."""
+"""Client-owned GPT-Live delegations using a pluggable backend executor."""
+
+from __future__ import annotations
 
 import asyncio
 import json
 from collections import deque
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
+from typing import Any, Protocol, runtime_checkable
 
 import httpx
 
+from realbench.mock_backend.controller import Track1MockController
+from realbench.mock_backend.schema import MockDelivery
 from realbench.utils.errors import safe_error_text
 
 
@@ -67,8 +72,180 @@ class _CallerTurn:
     last_user_ms: int = -1
 
 
+@runtime_checkable
+class BackendExecutor(Protocol):
+    """Pluggable backend execution strategy for ``LiveClientDelegation``."""
+
+    async def handle_delegation(
+        self,
+        client: LiveClientDelegation,
+        identifier: str,
+        messages: list[dict],
+        *,
+        received_ms: int,
+    ) -> None: ...
+
+    async def close(self) -> None: ...
+
+
+class ResponsesBackendExecutor:
+    """Default executor delegating to the configured Responses API via ``client._reply``."""
+
+    async def handle_delegation(
+        self,
+        client: LiveClientDelegation,
+        identifier: str,
+        messages: list[dict],
+        *,
+        received_ms: int,
+    ) -> None:
+        if messages:
+            client.history.extend(messages)
+            identifier, reply = await client._reply(identifier)
+        else:
+            # Reusing the last command could repeat an environment mutation.
+            reply = "Please ask the caller to repeat their request."
+        if reply:
+            await client._deliver(identifier, reply, "final")
+
+    async def close(self) -> None:
+        return None
+
+
+def _extract_payload_text(messages: list[dict]) -> str:
+    user_parts = [
+        str(msg["content"])
+        for msg in messages
+        if msg.get("role") == "user" and msg.get("content")
+    ]
+    if user_parts:
+        return "\n".join(user_parts)
+    return "\n".join(str(msg["content"]) for msg in messages if msg.get("content"))
+
+
+class MockBackendExecutor:
+    """Track 1 controllable mock backend executor (in-process or local HTTP)."""
+
+    def __init__(
+        self,
+        controller: Track1MockController | None = None,
+        *,
+        endpoint_url: str | None = None,
+        clock_ms: Callable[[], int] | None = None,
+    ) -> None:
+        if controller is None and endpoint_url is None:
+            raise ValueError(
+                "MockBackendExecutor requires either controller or endpoint_url"
+            )
+        self.controller = controller
+        self.endpoint_url = endpoint_url.rstrip("/") if endpoint_url else None
+        self.clock_ms = clock_ms
+        self._http: httpx.AsyncClient | None = (
+            httpx.AsyncClient(timeout=None) if self.endpoint_url is not None else None
+        )
+
+    @property
+    def busy(self) -> bool:
+        return self.controller.busy if self.controller is not None else False
+
+    async def _dispatch_delivery(
+        self, client: LiveClientDelegation, delivery: MockDelivery
+    ) -> None:
+        if delivery.channel == "thinking":
+            await client._deliver_thinking(delivery.delegation_id, delivery.text)
+        else:
+            await client._deliver(delivery.delegation_id, delivery.text, delivery.kind)
+        client.record(
+            "mock_result_injected",
+            {
+                "task_id": delivery.task_id,
+                "delegation_id": delivery.delegation_id,
+                "inject_ms": delivery.inject_ms,
+                "channel": delivery.channel,
+                "kind": delivery.kind,
+                "text": delivery.text,
+                "atomic_facts": delivery.atomic_facts,
+                "stale": delivery.stale,
+            },
+        )
+
+    async def handle_delegation(
+        self,
+        client: LiveClientDelegation,
+        identifier: str,
+        messages: list[dict],
+        *,
+        received_ms: int,
+    ) -> None:
+        if not messages:
+            await client._deliver(
+                identifier, "Please ask the caller to repeat their request.", "final"
+            )
+            return
+
+        client.history.extend(messages)
+        payload_text = _extract_payload_text(messages)
+        eff_ms = self.clock_ms() if self.clock_ms is not None else received_ms
+        client.record(
+            "frontend_delegation_emitted",
+            {
+                "delegation_id": identifier,
+                "emit_ms": eff_ms,
+                "payload_text": payload_text,
+            },
+        )
+
+        if self.controller is not None:
+            queue = self.controller.subscribe_deliveries(identifier)
+            ack = await self.controller.delegate(
+                delegation_id=identifier,
+                payload_text=payload_text,
+                raw_messages=messages,
+                received_ms=eff_ms,
+            )
+            client.record("mock_delegation_ack", ack.model_dump(mode="json"))
+            while True:
+                delivery = await queue.get()
+                if delivery is None:
+                    break
+                await self._dispatch_delivery(client, delivery)
+            return
+
+        assert self._http is not None and self.endpoint_url is not None
+        async with self._http.stream(
+            "POST",
+            f"{self.endpoint_url}/delegate/stream",
+            json={
+                "delegation_id": identifier,
+                "frontend_payload": payload_text,
+                "raw_messages": messages,
+                "received_ms": eff_ms,
+            },
+        ) as response:
+            response.raise_for_status()
+            async for line in response.aiter_lines():
+                if not line.strip():
+                    continue
+                event = json.loads(line)
+                kind = event.get("type")
+                if kind == "ack":
+                    client.record("mock_delegation_ack", event)
+                elif kind == "delivery":
+                    delivery = MockDelivery.model_validate(
+                        {k: v for k, v in event.items() if k != "type"}
+                    )
+                    await self._dispatch_delivery(client, delivery)
+                elif kind == "done":
+                    break
+
+    async def close(self) -> None:
+        if self._http is not None:
+            await self._http.aclose()
+            self._http = None
+
+
 class LiveClientDelegation:
-    """One serial backend conversation per Live session, independent of audio ticks."""
+    """Client-owned Live backend session supporting serial or concurrent delegation."""
 
     def __init__(
         self,
@@ -80,6 +257,8 @@ class LiveClientDelegation:
         record: Callable[[str, dict], None],
         *,
         audio_only: bool = False,
+        backend_executor: BackendExecutor | None = None,
+        concurrent_delegation: bool = False,
     ) -> None:
         self.url = url
         self.key = key
@@ -94,6 +273,12 @@ class LiveClientDelegation:
             ).strip(),
         }
         self.audio_only = audio_only
+        self.backend_executor: BackendExecutor = (
+            backend_executor
+            if backend_executor is not None
+            else ResponsesBackendExecutor()
+        )
+        self.concurrent_delegation = concurrent_delegation
         self.delivery_count = 0
         self.http = httpx.AsyncClient(
             headers={"Authorization": f"Bearer {key}"},
@@ -104,7 +289,8 @@ class LiveClientDelegation:
         self.send = send
         self.record = record
         self.transcript: dict[str, list[tuple[int, int, str]]] = {
-            "assistant": [], "user": []
+            "assistant": [],
+            "user": [],
         }
         self.updated = asyncio.Event()
         self.last_cutoff = -1
@@ -117,6 +303,7 @@ class LiveClientDelegation:
         self.caller_turn: _CallerTurn | None = None
         self.tail_timer: asyncio.TimerHandle | None = None
         self.worker: asyncio.Task | None = None
+        self._inflight_tasks: set[asyncio.Task[Any]] = set()
         self.processing = False
         self.pending: dict[str, asyncio.Future[str]] = {}
         self.seen_calls: set[str] = set()
@@ -125,7 +312,17 @@ class LiveClientDelegation:
 
     @property
     def busy(self) -> bool:
-        return self.processing or bool(self.requests)
+        executor_busy = (
+            self.backend_executor.busy
+            if isinstance(self.backend_executor, MockBackendExecutor)
+            else False
+        )
+        return (
+            self.processing
+            or bool(self.requests)
+            or bool(self._inflight_tasks)
+            or executor_busy
+        )
 
     def _finish_caller_turn(self) -> None:
         if self.tail_timer is not None:
@@ -281,6 +478,26 @@ class LiveClientDelegation:
             identifier = next_id
         return identifier
 
+    async def _execute_concurrent(
+        self, identifier: str, messages: list[dict], received_ms: int
+    ) -> None:
+        try:
+            await self.backend_executor.handle_delegation(
+                self, identifier, messages, received_ms=received_ms
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            self.events.put_nowait(
+                {
+                    "type": "error",
+                    "error": {
+                        "code": "live_client_backend_failed",
+                        "message": f"{identifier}: {safe_error_text(str(exc), secrets=(self.key,))}",
+                    },
+                }
+            )
+
     async def _run(self) -> None:
         while True:
             if not self.requests:
@@ -301,14 +518,16 @@ class LiveClientDelegation:
                     continue
                 messages = await self._take_transcript(through)
                 self._record_input(identifier, cutoff, through, messages)
-                if messages:
-                    self.history.extend(messages)
-                    identifier, reply = await self._reply(identifier)
+                if self.concurrent_delegation:
+                    task = asyncio.create_task(
+                        self._execute_concurrent(identifier, messages, through)
+                    )
+                    self._inflight_tasks.add(task)
+                    task.add_done_callback(self._inflight_tasks.discard)
                 else:
-                    # Reusing the last command could repeat an environment mutation.
-                    reply = "Please ask the caller to repeat their request."
-                if reply:
-                    await self._deliver(identifier, reply, "final")
+                    await self.backend_executor.handle_delegation(
+                        self, identifier, messages, received_ms=through
+                    )
             except Exception as exc:
                 self.events.put_nowait(
                     {
@@ -340,6 +559,26 @@ class LiveClientDelegation:
                 "delegation_id": identifier,
                 "delivery": self.delivery_count,
                 "kind": kind,
+                "text": text,
+            },
+        )
+
+    async def _deliver_thinking(self, identifier: str, text: str) -> None:
+        self.delivery_count += 1
+        for index, part in enumerate(_commentary_parts(text)):
+            await self.send(
+                {
+                    "type": "session.thinking.append",
+                    "event_id": f"thinking_{identifier}_{self.delivery_count}_{index}",
+                    "delegation_id": identifier,
+                    "content": part,
+                }
+            )
+        self.record(
+            "client_thinking_delivered",
+            {
+                "delegation_id": identifier,
+                "delivery": self.delivery_count,
                 "text": text,
             },
         )
@@ -489,5 +728,12 @@ class LiveClientDelegation:
         if self.worker is not None:
             self.worker.cancel()
             await asyncio.gather(self.worker, return_exceptions=True)
+        if self._inflight_tasks:
+            tasks = list(self._inflight_tasks)
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            self._inflight_tasks.clear()
         self.pending.clear()
+        await self.backend_executor.close()
         await self.http.aclose()

@@ -57,6 +57,15 @@ def main(argv=None):
         type=float,
         help="Continuous synthetic ventilation noise relative to active scripted speech",
     )
+    live.add_argument(
+        "--mock-backend",
+        action="store_true",
+        help="Force Track 1 controllable mock backend mode (auto-enabled when case.json contains mock_backend)",
+    )
+    live.add_argument(
+        "--mock-router-model",
+        help="Optional lightweight LLM model name for Stage 2 mock router fallback",
+    )
     live.add_argument("--timeout", type=int, default=300)
     live.add_argument("--trigger-wait", type=int, default=120)
     live.add_argument("--final-wait", type=int, default=90)
