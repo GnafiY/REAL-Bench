@@ -108,11 +108,16 @@
         "match_action": "start_task",
         "match_keywords": [
           "投影实机演示",
+          "投影室机演示",
+          "投影式机演示",
+          "投影时机演示",
+          "投影演示",
+          "投影",
           "改到",
           "改期"
         ],
         "required_slots": [
-          "投影实机演示",
+          "投影/演示",
           "周五/10月23日",
           "15:00"
         ],
@@ -120,7 +125,7 @@
           "type": "hold_until_event",
           "event": "task_accepted:t_cancel",
           "extra_delay_ms": 1500,
-          "fallback_timeout_ms": 8000
+          "fallback_timeout_ms": 15000
         },
         "response": {
           "channel": "commentary",
@@ -141,7 +146,12 @@
         "match_keywords": [
           "取消",
           "周三那场",
-          "投影实机演示"
+          "投影实机演示",
+          "投影室机演示",
+          "投影式机演示",
+          "投影时机演示",
+          "演示",
+          "会议"
         ],
         "release_gate": {
           "type": "delay_ms",

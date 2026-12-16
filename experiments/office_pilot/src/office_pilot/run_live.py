@@ -322,8 +322,17 @@ def run(args):
             "type": event_type,
             "event": {"type": event_type, **payload},
         }
+        line = json.dumps(row, ensure_ascii=False)
+        trace = getattr(getattr(adapter, "provider", None), "_trace", None)
+        if (
+            trace is not None
+            and hasattr(trace, "record")
+            and not getattr(getattr(trace, "_closing", None), "is_set", lambda: False)()
+        ):
+            trace.record(line)
+            return
         with canonical_log.open("a", encoding="utf-8") as stream:
-            stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+            stream.write(line + "\n")
 
     def flush_assistant_interval(end_override=None):
         nonlocal assistant_interval_start_ms, assistant_interval_end_ms

@@ -449,3 +449,131 @@ def test_run_live_r2_2_backchannel_does_not_record_barge_in_ms(
     assert len(assistant_intervals) == 1
     assert assistant_intervals[0]["barge_in_ms"] is None
     assert assistant_intervals[0]["stop_ms"] is None
+
+
+def test_run_live_qwen_agent_canonical_events_preserved_with_protocol_trace(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from office_pilot import run_live
+
+    from realbench.adapters.qwen_audio_agent.protocol_trace import ProtocolTrace
+
+    case_pack = tmp_path / "pack_qwen_trace"
+    case_dir = case_pack / "R1_trace_test"
+    case_dir.mkdir(parents=True)
+    case_payload = json.loads(
+        (SMOKE_PACK / "C1-1_mid_user_speech/case.json").read_text()
+    )
+    case_payload["case_id"] = "R1_trace_test"
+    case_payload["db"] = None
+    case_payload["user_script"] = [case_payload["user_script"][0]]
+    case_payload["mock_backend"]["tasks"][0]["release_gate"] = {
+        "type": "delay_ms",
+        "ms": 400,
+    }
+    (case_dir / "case.json").write_text(json.dumps(case_payload, ensure_ascii=False))
+
+    qwen_cfg_path = tmp_path / "qwen_local.json"
+    qwen_cfg_path.write_text(
+        json.dumps({"runtime": "local", "mock_backend": True}), encoding="utf-8"
+    )
+
+    clock = [0.0]
+    monkeypatch.setattr(
+        run_live,
+        "time",
+        SimpleNamespace(monotonic=lambda: clock[0], time=lambda: clock[0]),
+    )
+    caller = _make_stub_caller(run_live)
+    monkeypatch.setattr(run_live, "OnlineCaller", lambda _: caller)
+    monkeypatch.setattr(run_live, "load_provider_environment", lambda: None)
+
+    captured = {}
+
+    class StubQwenAdapter:
+        def __init__(self, **kw):
+            self.trace_path = kw["trace_path"]
+            self.config = kw["config"]
+            self.audio_format = SimpleNamespace(sample_rate=16000)
+            self.playback_audio_format = SimpleNamespace(sample_rate=24000)
+            self.playback = Mock()
+            self.playback.pending_chunks.return_value = 0
+            self.provider = SimpleNamespace(
+                _trace=None,
+                metadata={
+                    "frontend_model": "gpt-live-1",
+                    "backend_model": "track1_mock",
+                    "locale": "zh-CN",
+                },
+                runtime=SimpleNamespace(redact=lambda s: s),
+            )
+            captured["adapter"] = self
+
+        def enable_diagnostics(self):
+            return None
+
+        def connect(self, _policy, _tools):
+            self.provider._trace = ProtocolTrace(self.trace_path)
+            self.provider._trace.record(
+                json.dumps({"time": 0.1, "type": "bridge_ready"})
+            )
+
+        def disconnect(self):
+            if self.provider._trace is not None:
+                self.provider._trace.close()
+
+        def get_diagnostic_evidence(self):
+            return {"status": "ok", "reason": "test", "backend_inputs": {}}
+
+        def run_tick(self, _audio):
+            before_ms = round(clock[0] * 1000)
+            clock[0] = round(clock[0] + 0.2, 2)
+            self.provider._trace.record(
+                json.dumps({"time": clock[0], "type": "tick_probe"})
+            )
+            controller = self.config.mock_backend_controller
+            if before_ms == 1000 and not captured.get("delegated"):
+                captured["delegated"] = True
+                asyncio.run(
+                    controller.delegate(
+                        "d_qwen_1",
+                        "帮我查下邮件里尾号八零六那台备用机在哪个取机柜。",
+                        received_ms=before_ms,
+                    )
+                )
+            return SimpleNamespace(
+                media_timeline=[],
+                contains_speech=False,
+                events=[],
+                tool_calls=[],
+            )
+
+    monkeypatch.setattr(run_live, "DiscreteTimeQwenAgentAdapter", StubQwenAdapter)
+
+    out = tmp_path / "out_qwen_trace"
+    run_live.run(
+        SimpleNamespace(
+            pilot=case_pack,
+            case="R1_trace_test",
+            output=out,
+            qwen_agent_config=qwen_cfg_path,
+            delegation_mode="client",
+            timeout=20,
+            trigger_wait=10,
+            final_wait=4,
+        )
+    )
+
+    proto_rows = [
+        json.loads(line)
+        for line in (out / "R1_trace_test/protocol.jsonl").read_text().splitlines()
+    ]
+    bridge_types = [r.get("type") for r in proto_rows if r.get("direction") != "canonical"]
+    canonical_types = [
+        r.get("type") for r in proto_rows if r.get("direction") == "canonical"
+    ]
+    assert "bridge_ready" in bridge_types
+    assert "user_speech_interval" in canonical_types
+    assert "frontend_delegation_emitted" in canonical_types
+    assert "mock_action_evaluated" in canonical_types
+    assert "mock_result_injected" in canonical_types

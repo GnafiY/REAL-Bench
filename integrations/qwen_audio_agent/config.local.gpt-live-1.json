@@ -1,0 +1,13 @@
+{
+  "runtime": "local",
+  "qwen_root": "../qwen-audio-agent",
+  "node_bin": "../tools/node/bin/node",
+  "api_config_dir": "config",
+  "voice_frontend": {
+    "provider": "openai",
+    "model": "gpt-live-1",
+    "api_key_env": "OPENAI_LIVE_API_KEY",
+    "base_url_env": "OPENAI_LIVE_BASE_URL",
+    "voice": ""
+  }
+}

@@ -91,11 +91,14 @@
         "match_action": "start_task",
         "match_keywords": [
           "青禾发布交接",
+          "清河发布交接",
           "青禾",
-          "发布条件"
+          "清河",
+          "发布条件",
+          "发布交接"
         ],
         "required_slots": [
-          "青禾"
+          "青禾/清河/青河/轻河/清禾"
         ],
         "release_gate": {
           "type": "delay_ms",

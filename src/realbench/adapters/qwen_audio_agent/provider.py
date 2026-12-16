@@ -12,7 +12,10 @@ import websockets
 from websockets.protocol import State
 
 from realbench.adapters.qwen_audio_agent.protocol_trace import ProtocolTrace
-from realbench.adapters.qwen_audio_agent.runtime import DockerRuntime
+from realbench.adapters.qwen_audio_agent.runtime import (
+    DockerRuntime,
+    LocalProcessRuntime,
+)
 from realbench.config import (
     DEFAULT_AUDIO_NATIVE_DISCONNECT_TIMEOUT,
     DEFAULT_QWEN_AGENT_BACKEND_EVENT_QUEUE_SIZE,
@@ -48,8 +51,12 @@ class QwenAgentProvider:
         )
         self.mock_clock_ms = mock_clock_ms
         self._mock_tasks: set[asyncio.Task] = set()
-        self.runtime = runtime or DockerRuntime(config)
-        if isinstance(self.runtime, DockerRuntime) and trace_path:
+        self.runtime = runtime or (
+            LocalProcessRuntime(config)
+            if getattr(config, "runtime", "docker") == "local"
+            else DockerRuntime(config)
+        )
+        if isinstance(self.runtime, (DockerRuntime, LocalProcessRuntime)) and trace_path:
             self.runtime.diagnostics_path = trace_path.with_suffix(".container.log")
         self.trace_path = trace_path
         self.session_id = str(uuid.uuid4())
@@ -110,7 +117,9 @@ class QwenAgentProvider:
         if self.failure is None:
             self.failure = error
             reason = getattr(self.ws, "close_reason", None)
-            if isinstance(self.runtime, DockerRuntime) and isinstance(reason, str):
+            if isinstance(self.runtime, (DockerRuntime, LocalProcessRuntime)) and isinstance(
+                reason, str
+            ):
                 reason = self.runtime.redact(reason)
             self.first_failure = {
                 **error_detail(error),
@@ -134,7 +143,9 @@ class QwenAgentProvider:
         secrets = (getattr(self.runtime, "token", ""),)
 
         def safe_text(value):
-            if isinstance(self.runtime, DockerRuntime) and isinstance(value, str):
+            if isinstance(self.runtime, (DockerRuntime, LocalProcessRuntime)) and isinstance(
+                value, str
+            ):
                 value = self.runtime.redact(value)
             return safe_error_text(value, secrets=secrets)
 
@@ -279,7 +290,7 @@ class QwenAgentProvider:
                 payload = dict(
                     event, session_id=event.get("session_id") or self.session_id
                 )
-                if isinstance(self.runtime, DockerRuntime):
+                if isinstance(self.runtime, (DockerRuntime, LocalProcessRuntime)):
                     payload = json.loads(self.runtime.redact(json.dumps(payload)))
                 try:
                     self.backend_events.put_nowait(payload)
@@ -288,7 +299,7 @@ class QwenAgentProvider:
         if self._trace:
             safe = {k: v for k, v in event.items() if k not in {"audio", "token"}}
             content = json.dumps({"time": time.monotonic(), **safe})
-            if isinstance(self.runtime, DockerRuntime):
+            if isinstance(self.runtime, (DockerRuntime, LocalProcessRuntime)):
                 content = self.runtime.redact(content)
             self._trace.record(content)
 
@@ -336,7 +347,7 @@ class QwenAgentProvider:
                 except (OSError, websockets.exceptions.InvalidMessage):
                     # Docker can accept TCP before the bridge has bound its
                     # endpoint. No model session has started at this point.
-                    if isinstance(self.runtime, DockerRuntime):
+                    if isinstance(self.runtime, (DockerRuntime, LocalProcessRuntime)):
                         await asyncio.to_thread(self.runtime.check_running)
                     if asyncio.get_running_loop().time() >= deadline:
                         raise RuntimeError("Qwen bridge did not start")

@@ -50,6 +50,32 @@ _HYPOTHETICAL_RE = re.compile(
     r"(?:先别改|别改啊|先不改|随口琢磨|只是想想|先按周一办|先按原.*办|别真的改|\bhypothetical\b|\bdo\s+not\s+change\b)",
     re.I,
 )
+_BACKEND_PROFILE_RE = re.compile(
+    r"<qwen_audio_agent_backend_profile>.*?</qwen_audio_agent_backend_profile>",
+    re.I | re.S,
+)
+_CURRENT_REQUEST_MARKER_RE = re.compile(
+    r"(?:^|\n)\s*(?:用户本次请求|Latest user request|Current user request)\s*[:：]\s*",
+    re.I,
+)
+
+
+def extract_effective_payload(payload_text: str) -> str:
+    """Strip Qwen Audio Agent ACP profile boilerplate and isolate the latest request.
+
+    Qwen Audio Agent wraps frontend delegations with a system
+    ``<qwen_audio_agent_backend_profile>`` block and prior conversation history
+    before ``用户本次请求：<objective>``. Routing on the isolated current request
+    prevents profile words (e.g. ``status``) or earlier-turn text from falsely
+    triggering Stage 1 cues or masking missing slots.
+    """
+    cleaned = _BACKEND_PROFILE_RE.sub("", payload_text).strip()
+    matches = list(_CURRENT_REQUEST_MARKER_RE.finditer(cleaned))
+    if matches:
+        tail = cleaned[matches[-1].end() :].strip()
+        if tail:
+            return tail
+    return cleaned
 
 _CN_DIGIT_MAP = {
     "零": "0",
@@ -465,7 +491,7 @@ class HybridMockRouter:
         payload_text: str,
         active_tasks: list[dict[str, Any]],
     ) -> RouteDecision | None:
-        text = payload_text.strip()
+        text = extract_effective_payload(payload_text)
         active_map = {t["task_id"]: t for t in active_tasks}
         has_cancel = bool(_CANCEL_RE.search(text))
         has_modify = bool(_MODIFY_RE.search(text))
@@ -833,6 +859,13 @@ class HybridMockRouter:
                 )
 
         delivered = [t for t in active_tasks if t.get("status") == "DELIVERED"]
+        if not inflight and delivered and has_progress:
+            return RouteDecision(
+                action="query_progress",
+                target_task_id=delivered[-1]["task_id"],
+                reason="progress query after task already delivered",
+                stage="rule",
+            )
         if (
             not inflight
             and delivered
@@ -858,14 +891,15 @@ class HybridMockRouter:
     ) -> RouteDecision:
         """Route a frontend delegation via Stage 1 rules, falling back to Stage 2 LLM."""
         started = time.monotonic()
-        decision = self._stage1_route(payload_text, active_tasks)
+        effective_text = extract_effective_payload(payload_text)
+        decision = self._stage1_route(effective_text, active_tasks)
         if decision is not None:
             decision.router_latency_ms = round((time.monotonic() - started) * 1000)
             return decision
 
         if self.classifier is not None and self.config.allow_llm_fallback:
             llm_decision = await self.classifier.classify(
-                payload_text, self.config, active_tasks, raw_messages
+                effective_text, self.config, active_tasks, raw_messages
             )
             llm_decision.stage = "llm"
             llm_decision.router_latency_ms = round((time.monotonic() - started) * 1000)
@@ -883,7 +917,7 @@ class HybridMockRouter:
                 "confirm_write",
                 "remediate_task",
             }:
-                extracted, missing, errors = validate_spec_slots(payload_text, spec)
+                extracted, missing, errors = validate_spec_slots(effective_text, spec)
                 for key, val in extracted.items():
                     llm_decision.extracted_slots.setdefault(key, val)
                 if missing and not llm_decision.missing_required_slots:
@@ -894,7 +928,7 @@ class HybridMockRouter:
             return llm_decision
 
         elapsed = round((time.monotonic() - started) * 1000)
-        if self._matches_chitchat(payload_text):
+        if self._matches_chitchat(effective_text):
             return RouteDecision(
                 action="unexpected_chitchat",
                 reason="matched chitchat pattern",

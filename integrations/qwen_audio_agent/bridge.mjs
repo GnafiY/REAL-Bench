@@ -156,19 +156,18 @@ async function initialize(message) {
   }
   const { GatewayClient } = await import(pathToFileURL(`${root}/shared/gateway/client-sdk.mjs`))
   const { config } = await import(pathToFileURL(`${root}/server/src/core/config.mjs`))
-  const { AcpBackendAdapter } = await import(pathToFileURL(`${root}/server/src/backend/adapters/acp/backend-adapter.mjs`))
+  const { AcpBackendAdapter, acpBackendProfile } = await import(pathToFileURL(`${root}/server/src/backend/adapters/acp/backend-adapter.mjs`))
   const { builtinMcpServers } = await import(pathToFileURL(`${root}/server/src/backend/adapters/acp/builtin-mcp.mjs`))
   const { createBackendAgentHost } = await import(pathToFileURL(`${root}/server/src/backend/backend-adapter-sdk.mjs`))
   let backend
   if (useMockBackend) {
     mockProxy = new MockBackendProxy({ send })
     const mockBridgeScript = process.env.REALBENCH_ACP_MOCK_BRIDGE || '/opt/realbench-bridge/acp_mock_bridge.mjs'
-    const mockUrl = process.env.REALBENCH_MOCK_BACKEND_URL || `http://127.0.0.1:${port}${mockPath}`
-    backend = new AcpBackendAdapter({
+    const mockUrl = `http://127.0.0.1:${port}${mockPath}`
+    const mockPerm = config.backendPermissionMode === 'full' ? 'native' : config.backendPermissionMode
+    const mockProfile = acpBackendProfile({
       protocol: 'acp', root: config.root, ownership: config.backendOwnership,
-      permissionMode: config.backendPermissionMode === 'full' ? 'native' : config.backendPermissionMode,
-      timeoutMs: config.agentTimeoutMs,
-      directory: workspace,
+      permissionMode: mockPerm, directory: workspace,
       cliPath: process.execPath,
       args: [
         mockBridgeScript,
@@ -176,6 +175,11 @@ async function initialize(message) {
         '--payload-source', message.mock_payload_source || 'native_c_del',
       ],
       label: 'Track 1 Mock Backend',
+    })
+    backend = new AcpBackendAdapter({
+      protocol: 'acp', root: config.root, ownership: config.backendOwnership,
+      permissionMode: mockPerm, timeoutMs: config.agentTimeoutMs,
+      directory: workspace, profile: mockProfile,
       sessionStatePath: config.backendSessionStatePath,
       builtinMcp: [],
     })
@@ -203,7 +207,9 @@ async function initialize(message) {
   await application.services.agent.start()
   gateway = application.start({ host: '127.0.0.1', port: 0 })
   await once(gateway, 'listening')
-  const metadata = JSON.parse(readFileSync('/opt/provenance.json', 'utf8'))
+  const metadata = existsSync('/opt/provenance.json')
+    ? JSON.parse(readFileSync('/opt/provenance.json', 'utf8'))
+    : { runtime: process.env.REALBENCH_LOCAL_RUNTIME ? 'local_process' : 'unknown', qwen_root: root }
   Object.assign(metadata, {
     locale,
     qwen_code_version: useMockBackend ? null : execFileSync(qwen, ['--version'], { encoding: 'utf8' }).trim(),
@@ -217,7 +223,9 @@ async function initialize(message) {
     backend_delegation_observation: true,
     backend_model: useMockBackend ? 'track1_mock' : (process.env.OPENAI_MODEL || null),
     backend_reasoning_effort: useMockBackend ? null : (process.env.QWEN_CODE_REASONING_EFFORT || null),
-    sandbox: JSON.parse(readFileSync(`${trial}/sandbox-proof.json`, 'utf8')),
+    sandbox: existsSync(`${trial}/sandbox-proof.json`)
+      ? JSON.parse(readFileSync(`${trial}/sandbox-proof.json`, 'utf8'))
+      : { mechanism: 'local_process', trial_root: trial },
     policy_sha256: createHash('sha256').update(policy).digest('hex'),
     original_prompt_sha256: createHash('sha256').update(original).digest('hex'),
     effective_prompt_sha256: createHash('sha256').update(combined).digest('hex'),
@@ -298,5 +306,5 @@ sockets.on('connection', ws => {
     } catch (error) { fail(error, 'control_message') }
   })
 })
-server.listen(port, '0.0.0.0')
+server.listen(port, process.env.REALBENCH_LOCAL_RUNTIME ? '127.0.0.1' : '0.0.0.0')
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => { void stop(0) })

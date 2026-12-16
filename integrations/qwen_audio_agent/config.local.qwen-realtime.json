@@ -1,0 +1,6 @@
+{
+  "runtime": "local",
+  "qwen_root": "../qwen-audio-agent",
+  "node_bin": "../tools/node/bin/node",
+  "api_config_dir": "config"
+}

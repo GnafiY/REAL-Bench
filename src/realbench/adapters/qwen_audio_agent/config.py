@@ -147,6 +147,9 @@ class QwenAgentConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
     image: str = DEFAULT_QWEN_AGENT_IMAGE
+    runtime: Literal["docker", "local"] = "docker"
+    qwen_root: str | None = None
+    node_bin: str | None = None
     domain: str | None = Field(default=None, exclude=True)
     api_config_dir: str = DEFAULT_API_CONFIG_DIR
 
@@ -220,7 +223,23 @@ class QwenAgentConfig(BaseModel):
         api = get_api_configuration(self.api_config_dir, "qw")
         use_mock = bool(self.mock_backend or self.mock_backend_controller is not None)
         if not self.speech_to_speech and not self.voice_frontend:
-            return api.agent_environment()
+            try:
+                return api.agent_environment()
+            except ValueError:
+                if not use_mock:
+                    raise
+                result = {}
+                for target, source in (
+                    ("QWEN_AUDIO_REALTIME_PROVIDER", "QWEN_AUDIO_REALTIME_PROVIDER"),
+                    ("QWEN_AUDIO_REALTIME_MODEL", "QWEN_AUDIO_REALTIME_MODEL"),
+                    ("QWEN_AUDIO_REALTIME_URL", "QWEN_AUDIO_REALTIME_BASE_URL"),
+                    ("QWEN_AUDIO_REALTIME_API_KEY", "DASHSCOPE_API_KEY"),
+                ):
+                    value = api.value(source)
+                    if not value:
+                        raise ValueError(f"Missing Agent setting {source}")
+                    result[target] = value
+                return result
         try:
             selected = api.agent_environment(include_realtime=False)
         except ValueError:

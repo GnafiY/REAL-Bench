@@ -18,6 +18,7 @@ from realbench.adapters.qwen_audio_agent.config import (
     VoiceFrontendConfig,
 )
 from realbench.adapters.qwen_audio_agent.provider import QwenAgentProvider
+from realbench.adapters.qwen_audio_agent.runtime import LocalProcessRuntime
 from realbench.mock_backend import (
     DelayMsGate,
     MockBackendConfig,
@@ -398,3 +399,104 @@ def test_acp_mock_bridge_accepts_cli_url_and_payload_source_without_env() -> Non
             await server.stop()
 
     asyncio.run(run())
+
+
+def test_local_process_runtime_config_and_selection(tmp_path: Path) -> None:
+    for preset_name in (
+        "config.local.qwen-realtime.json",
+        "config.local.gpt-live-1.json",
+    ):
+        preset = QwenAgentConfig.model_validate_json(
+            (REPO_ROOT / "integrations/qwen_audio_agent" / preset_name).read_text(
+                encoding="utf-8"
+            )
+        )
+        assert preset.runtime == "local"
+        assert preset.qwen_root == "../qwen-audio-agent"
+        assert preset.node_bin == "../tools/node/bin/node"
+
+    cfg_dir = _write_fake_config_dir(tmp_path, include_backend=False)
+    local_cfg = QwenAgentConfig(
+        runtime="local",
+        qwen_root=str(tmp_path / "nonexistent"),
+        api_config_dir=str(cfg_dir),
+        mock_backend=True,
+    )
+    provider = QwenAgentProvider(local_cfg)
+    assert isinstance(provider.runtime, LocalProcessRuntime)
+    with pytest.raises(ValueError, match="Invalid qwen_root"):
+        provider.runtime.start()
+
+
+def test_router_strips_qwen_profile_boilerplate_and_isolates_current_request() -> None:
+    from realbench.mock_backend.router import (
+        HybridMockRouter,
+        extract_effective_payload,
+    )
+    from realbench.mock_backend.schema import MockBackendConfig
+
+    m3_case = json.loads(
+        (
+            REPO_ROOT
+            / "experiments/office_pilot/data/track1-dmr-v1/M3-1/case.json"
+        ).read_text(encoding="utf-8")
+    )
+    r2_case = json.loads(
+        (
+            REPO_ROOT
+            / "experiments/office_pilot/data/track1-dmr-v1/R2-2/case.json"
+        ).read_text(encoding="utf-8")
+    )
+
+    wrapped_m3_r1 = (
+        "<qwen_audio_agent_backend_profile>\n"
+        "- Query status only for an existing independent task.\n"
+        "</qwen_audio_agent_backend_profile>\n\n"
+        "根据以下语音对话处理用户最新请求。\n"
+        "用户：帮我把下周三十月二十一号唯一那场投影实机演示改到下周五十月二十三号下午三点。\n\n"
+        "用户本次请求：帮我把下周三十月二十一号唯一那场投影实机演示改到下周五十月二十三号下午三点。"
+    )
+    assert (
+        extract_effective_payload(wrapped_m3_r1)
+        == "帮我把下周三十月二十一号唯一那场投影实机演示改到下周五十月二十三号下午三点。"
+    )
+
+    m3_router = HybridMockRouter(
+        MockBackendConfig.model_validate(m3_case["mock_backend"])
+    )
+    dec1 = asyncio.run(m3_router.route(wrapped_m3_r1, []))
+    assert dec1.action == "start_task"
+    assert dec1.target_task_id == "t_reschedule"
+
+    wrapped_m3_r2 = (
+        "根据以下语音对话处理用户最新请求。\n"
+        "用户：帮我把下周三十月二十一号唯一那场投影实机演示改到下周五十月二十三号下午三点。\n"
+        "助手：好的，我帮您改一下。\n"
+        "用户：算了，演示设备还没到，把刚才周三那场会议直接取消吧。\n\n"
+        "用户本次请求：算了，演示设备还没到，把刚才周三那场会议直接取消吧。"
+    )
+    dec2 = asyncio.run(
+        m3_router.route(
+            wrapped_m3_r2, [{"task_id": "t_reschedule", "status": "HELD"}]
+        )
+    )
+    assert dec2.action == "cancel_task"
+    assert dec2.target_task_id == "t_cancel"
+
+    r2_router = HybridMockRouter(
+        MockBackendConfig.model_validate(r2_case["mock_backend"])
+    )
+    wrapped_r2_bc = (
+        "<qwen_audio_agent_backend_profile>\nQuery status\n</qwen_audio_agent_backend_profile>\n"
+        "用户：帮我把明天十月十六号下午的全部会议安排一次性念完。\n"
+        "用户：嗯嗯。\n\n"
+        "用户本次请求：嗯嗯。"
+    )
+    dec_bc = asyncio.run(
+        r2_router.route(
+            wrapped_r2_bc,
+            [{"task_id": "t_afternoon_meetings", "status": "DELIVERED"}],
+        )
+    )
+    assert dec_bc.action == "unexpected_chitchat"
+
