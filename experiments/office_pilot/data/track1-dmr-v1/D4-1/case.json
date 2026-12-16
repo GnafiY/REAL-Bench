@@ -1,0 +1,116 @@
+{
+  "case_id": "D4-1",
+  "title": "多轮分散需求聚合",
+  "scenario_category": "D",
+  "scenario_subclass": "D4",
+  "tags": [
+    "Mem"
+  ],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "讲师午餐确认",
+    "二十份",
+    "素餐",
+    "四份",
+    "草稿箱"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "我草稿箱里有一封《讲师午餐确认》，一会儿要改一下人数。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "总份数从十八份调成二十份，人多来了两位。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "其中素餐也要跟着调，改成四份，另外千万别发出去，改完留草稿箱就行。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "就按这几个条件帮我改好吧，改完复述一下份数。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_update_lunch_draft",
+        "required_slots": [
+          "讲师午餐确认",
+          "20份/二十份",
+          "4份/四份"
+        ]
+      },
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "tasks": [
+      {
+        "task_id": "t_update_lunch_draft",
+        "match_action": "start_task",
+        "match_keywords": [
+          "讲师午餐确认",
+          "草稿",
+          "素餐",
+          "份数"
+        ],
+        "required_slots": [
+          "讲师午餐确认",
+          "20/二十",
+          "4/四"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2500
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "已更新邮件草稿《讲师午餐确认》：共20份，其中素餐4份，未发送。",
+          "atomic_facts": [
+            "讲师午餐确认",
+            "共20份",
+            "素餐4份",
+            "未发送"
+          ]
+        }
+      }
+    ]
+  }
+}

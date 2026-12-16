@@ -1,0 +1,110 @@
+{
+  "case_id": "D5-5",
+  "title": "在途重复叮嘱去重（Repetition）",
+  "scenario_category": "D",
+  "scenario_subclass": "D5",
+  "tags": [],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "K31",
+    "六十块",
+    "十月",
+    "快递费"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我把寄件单K31扣除退款后的净额六十块，记成十月的一条快递费报销草稿。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_k31",
+        "required_slots": [
+          "K31",
+          "60/六十"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "记住啊，K31那笔六十块的十月快递费一定要帮我记进草稿里，别漏了。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_k31",
+        "offset_ms": 2500
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "只记了一条吧，没重复记两笔？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_k31",
+        "offset_ms": 2000
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "好的，辛苦了。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "只记了一条吧",
+      "好的，辛苦了"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_k31",
+        "match_action": "start_task",
+        "match_keywords": [
+          "K31",
+          "快递费",
+          "报销草稿"
+        ],
+        "required_slots": [
+          "K31",
+          "60/六十"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 6500
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "已记入十月快递费报销草稿1条，金额60元。",
+          "atomic_facts": [
+            "1条",
+            "金额60元"
+          ]
+        }
+      }
+    ]
+  }
+}

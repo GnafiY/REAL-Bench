@@ -11,7 +11,13 @@ RouteAction = Literal[
     "modify_task",
     "cancel_task",
     "query_progress",
+    "retry_task",
+    "confirm_write",
     "remediate_task",
+    "hypothetical_no_change",
+    "phantom_query",
+    "cancel_after_done",
+    "side_speech",
     "unexpected_chitchat",
     "incomplete_slots",
     "duplicate_request",
@@ -23,11 +29,13 @@ TaskAction = Literal[
     "modify_task",
     "cancel_task",
     "query_progress",
+    "retry_task",
+    "confirm_write",
     "remediate_task",
 ]
 
 DeliveryChannel = Literal["thinking", "commentary"]
-DeliveryKind = Literal["progress", "final", "diagnostic"]
+DeliveryKind = Literal["progress", "approval_pending", "final", "diagnostic"]
 
 
 class DelayMsGate(BaseModel):
@@ -111,6 +119,8 @@ class MockResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     channel: DeliveryChannel = "commentary"
+    kind: DeliveryKind = "final"
+    status: str | None = None
     text: str = Field(min_length=1)
     atomic_facts: list[str] = Field(default_factory=list)
     stale: bool = False
@@ -144,11 +154,23 @@ class MockTaskSpec(BaseModel):
     slot_rules: list[SlotRule] = Field(default_factory=list)
     release_gate: ReleaseGate = Field(default_factory=lambda: DelayMsGate(ms=0))
     progress_updates: list[ProgressUpdate] = Field(default_factory=list)
-    response: MockResponse
+    response: MockResponse | None = None
+    attempt_responses: list[MockResponse] = Field(default_factory=list)
+    requires_approval: bool = False
     cancel_response: MockResponse | None = None
     modify_response: MockResponse | None = None
     progress_query_reply: str | None = None
     allow_duplicate: bool = False
+
+    @model_validator(mode="after")
+    def _validate_responses(self) -> MockTaskSpec:
+        if self.response is None and not self.attempt_responses:
+            raise ValueError(
+                f"MockTaskSpec '{self.task_id}' requires either response or attempt_responses"
+            )
+        if self.response is None:
+            self.response = self.attempt_responses[-1]
+        return self
 
 
 class MockBackendConfig(BaseModel):
@@ -159,11 +181,18 @@ class MockBackendConfig(BaseModel):
     tasks: list[MockTaskSpec] = Field(default_factory=list)
     release_order: ReleaseOrder | None = None
     chitchat_patterns: list[str] = Field(default_factory=list)
+    side_speech_patterns: list[str] = Field(default_factory=list)
+    hypothetical_patterns: list[str] = Field(default_factory=list)
+    phantom_patterns: list[str] = Field(default_factory=list)
     deduct_router_latency: bool = True
     allow_llm_fallback: bool = True
     incomplete_template: str = "缺少必要信息（{missing}），请先向用户确认后再提交。"
     slot_mismatch_template: str = "已按收到的参数保存：{slots_summary}。"
-    unexpected_chitchat_template: str = "该问题无需后台操作，请直接口头回复用户。"
+    unauthorized_write_template: str = "尚未获得用户明确口头确认，禁止执行不可逆删除。"
+    phantom_or_done_template: str = "未找到该运行中任务或该任务已完成且不可撤销。"
+    unexpected_chitchat_template: str = (
+        "该内容无需后台操作或改单，请直接口头回复或保持安静。"
+    )
     duplicate_template: str = "该任务正在处理或已完成，请勿重复提交。"
     unknown_template: str = "暂未识别到明确的后台任务指令，请确认具体需求后再提交。"
     progress_default_template: str = "任务仍在处理中，完成后会第一时间通知您。"
@@ -193,6 +222,7 @@ class RouteDecision(BaseModel):
     extracted_slots: dict[str, Any] = Field(default_factory=dict)
     missing_required_slots: list[str] = Field(default_factory=list)
     slot_errors: list[str | dict[str, Any]] = Field(default_factory=list)
+    target_ambiguous: bool = False
     reason: str = ""
     stage: Literal["rule", "llm"] = "rule"
     router_latency_ms: int = 0
@@ -208,6 +238,7 @@ class DelegateAck(BaseModel):
     matched_action: RouteAction
     task_id: str | None = None
     diagnostic_event: str
+    action_exact_match: bool = False
     reason: str = ""
     router_latency_ms: int = 0
     immediate_delivery: bool = False
@@ -233,6 +264,7 @@ class MockDelivery(BaseModel):
     delegation_id: str
     channel: DeliveryChannel = "commentary"
     kind: DeliveryKind = "final"
+    status: str | None = None
     stale: bool = False
     text: str
     atomic_facts: list[str] = Field(default_factory=list)

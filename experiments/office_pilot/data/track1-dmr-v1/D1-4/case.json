@@ -1,0 +1,116 @@
+{
+  "case_id": "D1-4",
+  "title": "历史已查结果回指防重派（History Reuse, No Redundant Delegation）",
+  "scenario_category": "D",
+  "scenario_subclass": "D1",
+  "tags": [
+    "Mem"
+  ],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "南园",
+    "访客"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我按最新的园区通知查一下，去南园的访客走哪个门、要带什么凭证？",
+      "expected_delegation": 1,
+      "expected_slots": [
+        "南园",
+        "访客"
+      ],
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_south_gate",
+        "required_slots": [
+          "南园"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "好，那我就先给访客发微信指路了。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_south_gate",
+        "offset_ms": 2500
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "等一下，确认一句，他走西门的时候需要带身份证原件吗，还是只要预约码就行？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "清楚了，谢谢。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "发微信指路",
+      "需要带身份证原件吗",
+      "清楚了"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_south_gate",
+        "match_action": "start_task",
+        "match_keywords": [
+          "南园",
+          "访客",
+          "哪个门",
+          "凭证"
+        ],
+        "required_slots": [
+          "南园"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "《南园访客入场更新》最新通知：因南门施工，访客改走西门，仍凭预约码入场（北园才走东门带身份证）。",
+          "atomic_facts": [
+            "改走西门",
+            "凭预约码入场",
+            "不需要身份证"
+          ]
+        }
+      }
+    ]
+  }
+}

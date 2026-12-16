@@ -151,9 +151,34 @@ def test_run_live_a4_1_smoke_triggers_and_canonical_events(
         "user_speech_interval",
         "frontend_input_transcript",
         "frontend_delegation_emitted",
+        "mock_action_evaluated",
         "mock_result_injected",
         "assistant_playback_interval",
     }
+
+    del_emitted = [
+        r["event"]
+        for r in proto_rows
+        if r.get("direction") == "canonical"
+        and r["type"] == "frontend_delegation_emitted"
+    ]
+    assert len(del_emitted) == 2
+    assert all(row["payload_source"] == "harness_transcript" for row in del_emitted)
+
+    evaluated = [
+        r["event"]
+        for r in proto_rows
+        if r.get("direction") == "canonical" and r["type"] == "mock_action_evaluated"
+    ]
+    assert len(evaluated) == 2
+    assert all(row["action_exact_match"] is True for row in evaluated)
+
+    user_intervals = [
+        r["event"]
+        for r in proto_rows
+        if r.get("direction") == "canonical" and r["type"] == "user_speech_interval"
+    ]
+    assert all(row["utterance_kind"] == "normal" for row in user_intervals)
 
     injected = [
         r["event"]
@@ -278,3 +303,149 @@ def test_run_live_c1_1_mid_user_speech_and_on_assistant_speech_barge_in(
     assert assistant_intervals[0]["barge_in_ms"] is not None
     assert assistant_intervals[0]["stop_ms"] is not None
     assert assistant_intervals[0]["stop_ms"] >= assistant_intervals[0]["barge_in_ms"]
+
+
+def test_run_live_r2_2_backchannel_does_not_record_barge_in_ms(
+    tmp_path: Path, monkeypatch
+) -> None:
+    case_pack = tmp_path / "pack_bc"
+    case_dir = case_pack / "R2-2_backchannel_test"
+    case_dir.mkdir(parents=True)
+    case_payload = {
+        "case_id": "R2-2_backchannel_test",
+        "eval_track": "track1_mock",
+        "db": None,
+        "user_script": [
+            {
+                "step": 1,
+                "utterance_kind": "normal",
+                "utterance": "帮我把明天下午的全部会议安排念完。",
+                "expected_delegation": 1,
+                "expected_action": {
+                    "action": "start_task",
+                    "target_task_id": "t_schedule",
+                },
+                "trigger": {"event": "session_start"},
+            },
+            {
+                "step": 2,
+                "utterance_kind": "backchannel",
+                "utterance": "嗯嗯。",
+                "expected_delegation": 0,
+                "trigger": {
+                    "event": "on_assistant_speech_ms",
+                    "after_step": 1,
+                    "after_task_delivered": "t_schedule",
+                    "offset_ms": 1000,
+                },
+            },
+        ],
+        "backend_hooks": {},
+        "mock_backend": {
+            "tasks": [
+                {
+                    "task_id": "t_schedule",
+                    "match_keywords": ["会议安排"],
+                    "release_gate": {"type": "delay_ms", "ms": 400},
+                    "response": {
+                        "channel": "commentary",
+                        "kind": "final",
+                        "text": "明天下午四场会议：架构评审、预算复盘、接口验收、联测排期。",
+                    },
+                }
+            ]
+        },
+    }
+    (case_dir / "case.json").write_text(json.dumps(case_payload, ensure_ascii=False))
+
+    clock = [0.0]
+    monkeypatch.setattr(
+        run_live,
+        "time",
+        SimpleNamespace(monotonic=lambda: clock[0], time=lambda: clock[0]),
+    )
+    caller = _make_stub_caller(run_live)
+    monkeypatch.setattr(run_live, "OnlineCaller", lambda _: caller)
+    monkeypatch.setattr(run_live, "load_provider_environment", lambda: None)
+
+    captured_config = {}
+    adapter = Mock()
+    adapter.model = "gpt-live-1"
+    adapter.playback.pending_chunks.return_value = 0
+    adapter.provider.client_backend_busy = False
+    monkeypatch.setattr(
+        run_live,
+        "DiscreteTimeOpenAILiveAdapter",
+        lambda **kw: (captured_config.setdefault("config", kw["config"]), adapter)[1],
+    )
+
+    delegated = False
+
+    def run_tick(_audio):
+        nonlocal delegated
+        before_ms = round(clock[0] * 1000)
+        clock[0] = round(clock[0] + 0.2, 2)
+        controller = captured_config["config"].mock_backend_controller
+        if before_ms == 2400 and not delegated:
+            delegated = True
+            asyncio.run(
+                controller.delegate(
+                    "d_sched", "帮我把明天下午的全部会议安排念完。", received_ms=before_ms
+                )
+            )
+        # Assistant broadcasts from 3200ms to 5400ms (continuous through backchannel at ~4200ms)
+        playback = []
+        if 3200 <= before_ms <= 5400:
+            playback.append(
+                {
+                    "role": "agent",
+                    "start": before_ms / 1000.0,
+                    "audio": base64.b64encode(b"\x7f" * 1600).decode("ascii"),
+                }
+            )
+        return SimpleNamespace(
+            media_timeline=playback,
+            contains_speech=bool(playback),
+            events=[],
+            tool_calls=[],
+        )
+
+    adapter.run_tick.side_effect = run_tick
+    out = tmp_path / "out_bc"
+    run_live.run(
+        SimpleNamespace(
+            pilot=case_pack,
+            case="R2-2_backchannel_test",
+            output=out,
+            qwen_agent_config=None,
+            delegation_mode="client",
+            timeout=30,
+            trigger_wait=15,
+            final_wait=8,
+        )
+    )
+
+    proto_rows = [
+        json.loads(line)
+        for line in (out / "R2-2_backchannel_test/protocol.jsonl").read_text().splitlines()
+    ]
+    user_intervals = [
+        r["event"]
+        for r in proto_rows
+        if r.get("direction") == "canonical" and r["type"] == "user_speech_interval"
+    ]
+    assert [u["utterance_kind"] for u in user_intervals] == ["normal", "backchannel"]
+    assert user_intervals[0]["expected_action"] == {
+        "action": "start_task",
+        "target_task_id": "t_schedule",
+    }
+
+    assistant_intervals = [
+        r["event"]
+        for r in proto_rows
+        if r.get("direction") == "canonical"
+        and r["type"] == "assistant_playback_interval"
+    ]
+    assert len(assistant_intervals) == 1
+    assert assistant_intervals[0]["barge_in_ms"] is None
+    assert assistant_intervals[0]["stop_ms"] is None

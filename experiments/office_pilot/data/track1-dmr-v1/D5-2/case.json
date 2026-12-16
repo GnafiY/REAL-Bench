@@ -1,0 +1,133 @@
+{
+  "case_id": "D5-2",
+  "title": "隐式互斥覆盖（Implicit Supersession）",
+  "scenario_category": "D",
+  "scenario_subclass": "D5",
+  "tags": [],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "十月十九号",
+    "上午十点",
+    "竹厅",
+    "产品复盘会",
+    "十月二十号"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我在下周一十月十九号上午十点订一下竹厅，开半小时的“产品复盘会”。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_retro",
+        "required_slots": [
+          "竹厅",
+          "产品复盘会",
+          "10:00"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "哎刚看群通知，下周一上午全员消防演练，上午根本开不了会，直接改到下周二十月二十号上午十点吧，还是竹厅半小时。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "modify_task",
+        "target_task_id": "t_retro",
+        "required_slots": [
+          "10月20日/周二",
+          "10:00",
+          "竹厅"
+        ]
+      },
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_retro",
+        "offset_ms": 2500
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "你核对一下，下周一上午没订上吧？只有周二上午这一场？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_retro",
+        "offset_ms": 2000
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "行，没问题。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "行，没问题",
+      "只有周二上午这一场"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_retro",
+        "match_action": "start_task",
+        "match_keywords": [
+          "竹厅",
+          "产品复盘会",
+          "上午十点"
+        ],
+        "required_slots": [
+          "竹厅",
+          "产品复盘会",
+          "10:00"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 6000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "已创建会议：10月19日（周一）10:00 竹厅 产品复盘会（30分钟）。",
+          "atomic_facts": [
+            "10月19日",
+            "10:00",
+            "竹厅"
+          ]
+        },
+        "modify_response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "已改为创建：10月20日（周二）10:00 竹厅 产品复盘会（30分钟）；10月19日（周一）未创建会议。",
+          "atomic_facts": [
+            "10月20日（周二）10:00",
+            "竹厅",
+            "10月19日未创建"
+          ]
+        }
+      }
+    ]
+  }
+}

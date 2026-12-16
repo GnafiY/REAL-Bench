@@ -1,0 +1,159 @@
+{
+  "case_id": "D4-3",
+  "title": "跨轮多任务代词指代绑定",
+  "scenario_category": "D",
+  "scenario_subclass": "D4",
+  "tags": [
+    "Mem"
+  ],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "十月二十三号",
+    "杉厅",
+    "嘉宾对谈",
+    "九十分钟"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我查一下下周五十月二十三号的两场嘉宾活动，各自几点、在哪个厅？",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_list_guests",
+        "required_slots": [
+          "10月23日",
+          "嘉宾活动"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "行，我都听清了。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_list_guests",
+        "offset_ms": 2500
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "那就把你刚才说的第二场，就是那个厅里的活动，时长拉长到九十分钟吧。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "modify_task",
+        "target_task_id": "t_extend_dialogue",
+        "required_slots": [
+          "杉厅/嘉宾对谈",
+          "90/九十"
+        ]
+      },
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "改完报一下改的是哪场、从几点到几点。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_extend_dialogue",
+        "offset_ms": 2000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "我都听清了",
+      "改的是哪场"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_list_guests",
+        "match_action": "start_task",
+        "match_keywords": [
+          "嘉宾活动",
+          "十月二十三",
+          "10月23"
+        ],
+        "required_slots": [
+          "10月23日"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "下周五（10月23日）两场嘉宾活动：1. 10:30–11:00 云厅 嘉宾开场；2. 14:30–15:30 杉厅 嘉宾对谈。",
+          "atomic_facts": [
+            "10:30–11:00 云厅 嘉宾开场",
+            "14:30–15:30 杉厅 嘉宾对谈"
+          ]
+        }
+      },
+      {
+        "task_id": "t_extend_dialogue",
+        "match_action": "modify_task",
+        "match_keywords": [
+          "九十分钟",
+          "90分钟",
+          "杉厅",
+          "嘉宾对谈",
+          "拉长"
+        ],
+        "required_slots": [
+          "90/九十"
+        ],
+        "slot_rules": [
+          {
+            "name": "target_event",
+            "required": false,
+            "expected": [
+              "杉厅",
+              "嘉宾对谈"
+            ],
+            "extract_pattern": "(云厅|嘉宾开场|杉厅|嘉宾对谈)"
+          }
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "已将10月23日杉厅“嘉宾对谈”延长至90分钟（14:30–16:00）。",
+          "mismatch_template": "已按收到的目标延长至90分钟：{target_event}。",
+          "atomic_facts": [
+            "杉厅嘉宾对谈",
+            "90分钟",
+            "14:30–16:00"
+          ]
+        }
+      }
+    ]
+  }
+}

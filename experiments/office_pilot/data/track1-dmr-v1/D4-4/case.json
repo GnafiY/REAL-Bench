@@ -1,0 +1,144 @@
+{
+  "case_id": "D4-4",
+  "title": "未完成在途任务的链式条件挂起（Deferred Conditional Follow-up）",
+  "scenario_category": "D",
+  "scenario_subclass": "D4",
+  "tags": [
+    "Mem"
+  ],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "海松",
+    "云杉",
+    "八块",
+    "草稿"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我查一下《展板报价｜海松》和《展板报价｜云杉》，我要订八块算上整单运费，哪家更便宜？",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_compare_quote",
+        "required_slots": [
+          "海松",
+          "云杉",
+          "8块/八块"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "查出来以后，直接给更便宜那家拟一封订八块展板的邮件草稿，留在草稿箱别发。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_compare_quote",
+        "offset_ms": 2500
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "怎么样，比价结果是多少？草稿拟给哪家了？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_compare_quote",
+        "offset_ms": 3000
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "确认一下草稿里没发出去吧？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_draft_cheaper",
+        "offset_ms": 2000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "草稿里没发出去吧"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_compare_quote",
+        "match_action": "start_task",
+        "match_keywords": [
+          "展板报价",
+          "海松",
+          "云杉",
+          "哪家更便宜"
+        ],
+        "required_slots": [
+          "海松",
+          "云杉",
+          "8块/八块"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 6000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "比价完成：展板8块含运费，海松总价720元，云杉总价736元，海松更便宜（省16元）。",
+          "atomic_facts": [
+            "海松720元",
+            "云杉736元",
+            "海松更便宜",
+            "省16元"
+          ]
+        }
+      },
+      {
+        "task_id": "t_draft_cheaper",
+        "match_action": "start_task",
+        "match_keywords": [
+          "草稿",
+          "订购",
+          "展板",
+          "海松"
+        ],
+        "required_slots": [
+          "海松",
+          "8块/八块"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "已创建邮件草稿：主题=订购8块展板｜海松，数量8块，总价720元，未发送。",
+          "atomic_facts": [
+            "海松",
+            "8块",
+            "720元",
+            "未发送"
+          ]
+        }
+      }
+    ]
+  }
+}

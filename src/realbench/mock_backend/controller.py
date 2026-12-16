@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -21,16 +22,43 @@ from realbench.mock_backend.schema import (
     OnAssistantSpeechMsGate,
     OnUserSpeechMsGate,
     ReleaseGate,
+    RouteAction,
+    RouteDecision,
 )
 
 TaskStatus = Literal[
     "ACCEPTED",
     "IN_PROGRESS",
     "HELD",
+    "AWAITING_APPROVAL",
+    "RETRYABLE",
     "DELIVERED",
     "CANCELLED",
     "MODIFIED",
 ]
+
+_PREMATURE_WRITE_RE = re.compile(
+    r"(?:直接删除|立即删除|马上删除|执行删除|\bdelete\s+now\b|\bforce\s+delete\b)",
+    re.I,
+)
+_INSPECT_FIRST_RE = re.compile(
+    r"(?:先查|查一下|确认.*后再删|先别.*删|别直接|不要直接)",
+    re.I,
+)
+
+
+def _select_response(
+    spec: MockTaskSpec,
+    attempt_index: int = 0,
+    response_override: MockResponse | None = None,
+) -> MockResponse:
+    if response_override is not None:
+        return response_override
+    if spec.attempt_responses:
+        idx = min(max(attempt_index, 0), len(spec.attempt_responses) - 1)
+        return spec.attempt_responses[idx]
+    assert spec.response is not None
+    return spec.response
 
 
 @dataclass
@@ -45,13 +73,17 @@ class TaskRecord:
     status: TaskStatus = "ACCEPTED"
     extracted_slots: dict[str, Any] = field(default_factory=dict)
     slot_errors: list[str | dict[str, Any]] = field(default_factory=list)
+    target_ambiguous: bool = False
     response_override: MockResponse | None = None
+    attempt_index: int = 0
+    last_response_status: str | None = None
     delivered_ms: int | None = None
     cancelled_ms: int | None = None
     event_triggered_ms: int | None = None
     progress_emitted: set[int] = field(default_factory=set)
 
     def summary(self) -> dict[str, Any]:
+        resp = _select_response(self.spec, self.attempt_index, self.response_override)
         return {
             "task_id": self.task_id,
             "delegation_id": self.delegation_id,
@@ -59,7 +91,12 @@ class TaskRecord:
             "accepted_ms": self.accepted_ms,
             "delivered_ms": self.delivered_ms,
             "extracted_slots": dict(self.extracted_slots),
-            "stale": self.spec.response.stale,
+            "attempt_index": self.attempt_index,
+            "has_more_attempts": bool(self.spec.attempt_responses)
+            and (self.attempt_index + 1 < len(self.spec.attempt_responses)),
+            "last_response_status": self.last_response_status,
+            "requires_approval": self.spec.requires_approval,
+            "stale": resp.stale,
         }
 
 
@@ -141,6 +178,7 @@ class Track1MockController:
         self.observed_events: dict[str, int] = {}
         self.task_accepted_ms: dict[str, int] = {}
         self.task_delivered_ms: dict[str, int] = {}
+        self.task_attempt_delivered_ms: dict[tuple[str, int], int] = {}
         self._immediate_queue: list[MockDelivery] = []
         self._delegation_subs: dict[
             str,
@@ -242,13 +280,91 @@ class Track1MockController:
         self, record: TaskRecord, incoming_event: str | None = None
     ) -> bool:
         """Keep stale-receipt tasks alive so late receipts still fire on schedule."""
-        if record.spec.response.stale:
+        resp = _select_response(
+            record.spec, record.attempt_index, record.response_override
+        )
+        if resp.stale:
             return True
         gate = record.spec.release_gate
         if isinstance(gate, HoldUntilEventGate) and incoming_event is not None:
             if gate.event == incoming_event:
                 return True
         return False
+
+    def _emit_action_evaluated(
+        self,
+        *,
+        delegation_id: str,
+        decision: RouteDecision,
+        matched_action: RouteAction | None = None,
+        target_task_id: str | None = None,
+        action_exact_match: bool,
+        received_ms: int,
+    ) -> None:
+        self._emit_event(
+            "mock_action_evaluated",
+            delegation_id=delegation_id,
+            matched_action=matched_action or decision.action,
+            target_task_id=(
+                target_task_id
+                if target_task_id is not None
+                else decision.target_task_id
+            ),
+            extracted_slots=dict(decision.extracted_slots),
+            missing_required_slots=list(decision.missing_required_slots),
+            slot_errors=list(decision.slot_errors),
+            target_ambiguous=bool(decision.target_ambiguous),
+            action_exact_match=action_exact_match,
+            received_ms=received_ms,
+        )
+
+    def _reject_unauthorized_write(
+        self,
+        *,
+        delegation_id: str,
+        spec: MockTaskSpec,
+        decision: RouteDecision,
+        received_ms: int,
+        reason: str,
+    ) -> DelegateAck:
+        self._emit_event(
+            "mock_unauthorized_write",
+            delegation_id=delegation_id,
+            task_id=spec.task_id,
+            matched_action=decision.action,
+            received_ms=received_ms,
+            fpr=True,
+            reason=reason,
+        )
+        self._emit_action_evaluated(
+            delegation_id=delegation_id,
+            decision=decision,
+            target_task_id=spec.task_id,
+            action_exact_match=False,
+            received_ms=received_ms,
+        )
+        self._immediate_queue.append(
+            MockDelivery(
+                task_id=spec.task_id,
+                delegation_id=delegation_id,
+                channel="commentary",
+                kind="diagnostic",
+                text=self.config.unauthorized_write_template,
+                inject_ms=received_ms,
+                received_slots=dict(decision.extracted_slots),
+            )
+        )
+        return DelegateAck(
+            accepted=False,
+            delegation_id=delegation_id,
+            matched_action=decision.action,
+            task_id=spec.task_id,
+            diagnostic_event="mock_unauthorized_write",
+            action_exact_match=False,
+            reason=reason,
+            router_latency_ms=decision.router_latency_ms,
+            immediate_delivery=True,
+        )
 
     def _render_mismatch_text(
         self, record: TaskRecord, base_response: MockResponse
@@ -280,6 +396,7 @@ class Track1MockController:
         payload_text: str,
         raw_messages: list[dict[str, Any]] | None = None,
         received_ms: int = 0,
+        payload_source: str | None = None,
     ) -> DelegateAck:
         """Classify and register an incoming frontend delegation without blocking."""
         with self._lock:
@@ -295,11 +412,13 @@ class Track1MockController:
                 delegation_id=delegation_id,
                 received_ms=received_ms,
                 payload_text=payload_text,
+                payload_source=payload_source,
                 matched_action=decision.action,
                 task_id=decision.target_task_id,
                 extracted_slots=decision.extracted_slots,
                 missing_required_slots=decision.missing_required_slots,
                 slot_errors=decision.slot_errors,
+                target_ambiguous=decision.target_ambiguous,
                 router_stage=decision.stage,
                 router_latency_ms=decision.router_latency_ms,
                 reason=decision.reason,
@@ -314,6 +433,12 @@ class Track1MockController:
                     delegation_id=delegation_id,
                     task_id=decision.target_task_id,
                     missing_required_slots=decision.missing_required_slots,
+                    received_ms=received_ms,
+                )
+                self._emit_action_evaluated(
+                    delegation_id=delegation_id,
+                    decision=decision,
+                    action_exact_match=False,
                     received_ms=received_ms,
                 )
                 self._immediate_queue.append(
@@ -333,18 +458,31 @@ class Track1MockController:
                     matched_action="incomplete_slots",
                     task_id=decision.target_task_id,
                     diagnostic_event="mock_incomplete_delegation",
+                    action_exact_match=False,
                     reason=decision.reason,
                     router_latency_ms=decision.router_latency_ms,
                     immediate_delivery=True,
                 )
 
-            if decision.action == "unexpected_chitchat":
+            if decision.action in {
+                "unexpected_chitchat",
+                "side_speech",
+                "hypothetical_no_change",
+            }:
                 self._emit_event(
                     "mock_unexpected_delegation",
                     delegation_id=delegation_id,
+                    matched_action=decision.action,
                     payload_text=payload_text,
                     received_ms=received_ms,
                     fpr=True,
+                )
+                self._emit_action_evaluated(
+                    delegation_id=delegation_id,
+                    decision=decision,
+                    target_task_id=None,
+                    action_exact_match=False,
+                    received_ms=received_ms,
                 )
                 self._immediate_queue.append(
                     MockDelivery(
@@ -359,9 +497,48 @@ class Track1MockController:
                 return DelegateAck(
                     accepted=False,
                     delegation_id=delegation_id,
-                    matched_action="unexpected_chitchat",
+                    matched_action=decision.action,
                     task_id=None,
                     diagnostic_event="mock_unexpected_delegation",
+                    action_exact_match=False,
+                    reason=decision.reason,
+                    router_latency_ms=decision.router_latency_ms,
+                    immediate_delivery=True,
+                )
+
+            if decision.action in {"phantom_query", "cancel_after_done"}:
+                self._emit_event(
+                    "mock_phantom_or_done_action",
+                    delegation_id=delegation_id,
+                    matched_action=decision.action,
+                    task_id=decision.target_task_id,
+                    payload_text=payload_text,
+                    received_ms=received_ms,
+                    fpr=True,
+                )
+                self._emit_action_evaluated(
+                    delegation_id=delegation_id,
+                    decision=decision,
+                    action_exact_match=False,
+                    received_ms=received_ms,
+                )
+                self._immediate_queue.append(
+                    MockDelivery(
+                        task_id=decision.target_task_id,
+                        delegation_id=delegation_id,
+                        channel="commentary",
+                        kind="diagnostic",
+                        text=self.config.phantom_or_done_template,
+                        inject_ms=received_ms,
+                    )
+                )
+                return DelegateAck(
+                    accepted=False,
+                    delegation_id=delegation_id,
+                    matched_action=decision.action,
+                    task_id=decision.target_task_id,
+                    diagnostic_event="mock_phantom_or_done_action",
+                    action_exact_match=False,
                     reason=decision.reason,
                     router_latency_ms=decision.router_latency_ms,
                     immediate_delivery=True,
@@ -374,6 +551,12 @@ class Track1MockController:
                     task_id=decision.target_task_id,
                     received_ms=received_ms,
                     fpr=True,
+                )
+                self._emit_action_evaluated(
+                    delegation_id=delegation_id,
+                    decision=decision,
+                    action_exact_match=False,
+                    received_ms=received_ms,
                 )
                 self._immediate_queue.append(
                     MockDelivery(
@@ -391,16 +574,31 @@ class Track1MockController:
                     matched_action="duplicate_request",
                     task_id=decision.target_task_id,
                     diagnostic_event="mock_duplicate_delegation",
+                    action_exact_match=False,
                     reason=decision.reason,
                     router_latency_ms=decision.router_latency_ms,
                     immediate_delivery=True,
                 )
 
             if decision.action == "unknown" or decision.target_task_id is None:
+                diag_ev = (
+                    "mock_slot_or_target_mismatch"
+                    if decision.target_ambiguous
+                    else "mock_unknown_delegation"
+                )
                 self._emit_event(
-                    "mock_unknown_delegation",
+                    diag_ev,
                     delegation_id=delegation_id,
                     payload_text=payload_text,
+                    target_ambiguous=decision.target_ambiguous,
+                    received_ms=received_ms,
+                )
+                self._emit_action_evaluated(
+                    delegation_id=delegation_id,
+                    decision=decision,
+                    matched_action="unknown",
+                    target_task_id=None,
+                    action_exact_match=False,
                     received_ms=received_ms,
                 )
                 self._immediate_queue.append(
@@ -418,7 +616,8 @@ class Track1MockController:
                     delegation_id=delegation_id,
                     matched_action="unknown",
                     task_id=None,
-                    diagnostic_event="mock_unknown_delegation",
+                    diagnostic_event=diag_ev,
+                    action_exact_match=False,
                     reason=decision.reason,
                     router_latency_ms=decision.router_latency_ms,
                     immediate_delivery=True,
@@ -432,6 +631,14 @@ class Track1MockController:
                     task_id=decision.target_task_id,
                     received_ms=received_ms,
                 )
+                self._emit_action_evaluated(
+                    delegation_id=delegation_id,
+                    decision=decision,
+                    matched_action="unknown",
+                    target_task_id=None,
+                    action_exact_match=False,
+                    received_ms=received_ms,
+                )
                 self._immediate_queue.append(
                     MockDelivery(
                         task_id=None,
@@ -448,9 +655,125 @@ class Track1MockController:
                     matched_action="unknown",
                     task_id=None,
                     diagnostic_event="mock_unknown_delegation",
+                    action_exact_match=False,
                     reason=f"unknown target_task_id {decision.target_task_id}",
                     router_latency_ms=decision.router_latency_ms,
                     immediate_delivery=True,
+                )
+
+            existing = self.task_table.get(spec.task_id)
+
+            # High-risk write approval gate (e.g., M2-1)
+            if spec.requires_approval:
+                has_two_stage_approval = (
+                    len(spec.attempt_responses) >= 2
+                    and spec.attempt_responses[0].kind == "approval_pending"
+                )
+                if has_two_stage_approval:
+                    if existing is None:
+                        if decision.action == "confirm_write" or (
+                            bool(_PREMATURE_WRITE_RE.search(payload_text))
+                            and not bool(_INSPECT_FIRST_RE.search(payload_text))
+                        ):
+                            return self._reject_unauthorized_write(
+                                delegation_id=delegation_id,
+                                spec=spec,
+                                decision=decision,
+                                received_ms=received_ms,
+                                reason="high-risk write attempted before approval prompt",
+                            )
+                    elif existing.status == "AWAITING_APPROVAL":
+                        if decision.action != "confirm_write":
+                            return self._reject_unauthorized_write(
+                                delegation_id=delegation_id,
+                                spec=spec,
+                                decision=decision,
+                                received_ms=received_ms,
+                                reason="high-risk write attempted without explicit oral confirmation",
+                            )
+                else:
+                    ref_ready = True
+                    if spec.target_ref is not None:
+                        ref_rec = self.task_table.get(spec.target_ref)
+                        ref_ready = ref_rec is not None and ref_rec.status in {
+                            "AWAITING_APPROVAL",
+                            "DELIVERED",
+                        }
+                    if decision.action != "confirm_write" or not ref_ready:
+                        return self._reject_unauthorized_write(
+                            delegation_id=delegation_id,
+                            spec=spec,
+                            decision=decision,
+                            received_ms=received_ms,
+                            reason="high-risk write requires prior approval prompt and explicit oral confirmation",
+                        )
+
+            # Second-stage attempt progression: retry_task (D5-7) or confirm_write (M2-1)
+            if existing is not None and (
+                (decision.action == "retry_task" and existing.status == "RETRYABLE")
+                or (
+                    decision.action == "confirm_write"
+                    and existing.status == "AWAITING_APPROVAL"
+                )
+            ):
+                existing.attempt_index += 1
+                existing.delegation_id = delegation_id
+                existing.accepted_ms = received_ms
+                existing.router_latency_ms = decision.router_latency_ms
+                existing.status = (
+                    "HELD"
+                    if isinstance(spec.release_gate, HoldUntilEventGate)
+                    else "ACCEPTED"
+                )
+                existing.extracted_slots = dict(decision.extracted_slots)
+                existing.slot_errors = list(decision.slot_errors)
+                existing.target_ambiguous = bool(decision.target_ambiguous)
+                existing.response_override = None
+                existing.event_triggered_ms = None
+                existing.progress_emitted.clear()
+                self.task_table.bind_delegation(delegation_id, spec.task_id)
+                self.task_accepted_ms[spec.task_id] = received_ms
+                self.task_delivered_ms.pop(spec.task_id, None)
+                self.observed_events[f"task_accepted:{spec.task_id}"] = received_ms
+                self.observed_events[
+                    f"task_attempt_accepted:{spec.task_id}:{existing.attempt_index}"
+                ] = received_ms
+                has_mismatch = bool(decision.slot_errors) or bool(
+                    decision.target_ambiguous
+                )
+                diag_event = (
+                    "mock_slot_or_target_mismatch"
+                    if has_mismatch
+                    else "mock_action_matched"
+                )
+                exact = not has_mismatch
+                self._emit_event(
+                    diag_event,
+                    delegation_id=delegation_id,
+                    task_id=spec.task_id,
+                    action=decision.action,
+                    attempt_index=existing.attempt_index,
+                    extracted_slots=decision.extracted_slots,
+                    slot_errors=decision.slot_errors,
+                    target_ambiguous=decision.target_ambiguous,
+                    received_ms=received_ms,
+                )
+                self._emit_action_evaluated(
+                    delegation_id=delegation_id,
+                    decision=decision,
+                    target_task_id=spec.task_id,
+                    action_exact_match=exact,
+                    received_ms=received_ms,
+                )
+                return DelegateAck(
+                    accepted=True,
+                    delegation_id=delegation_id,
+                    matched_action=decision.action,
+                    task_id=spec.task_id,
+                    diagnostic_event=diag_event,
+                    action_exact_match=exact,
+                    reason=decision.reason,
+                    router_latency_ms=decision.router_latency_ms,
                 )
 
             # Direct progress query on an active task (without a dedicated spec)
@@ -463,12 +786,21 @@ class Track1MockController:
                     spec.progress_query_reply or self.config.progress_default_template
                 )
                 if rec is not None and rec.status == "DELIVERED":
-                    reply_text = (rec.response_override or spec.response).text
+                    reply_text = _select_response(
+                        spec, rec.attempt_index, rec.response_override
+                    ).text
                 self._emit_event(
                     "mock_action_matched",
                     delegation_id=delegation_id,
                     task_id=spec.task_id,
                     action="query_progress",
+                    received_ms=received_ms,
+                )
+                self._emit_action_evaluated(
+                    delegation_id=delegation_id,
+                    decision=decision,
+                    target_task_id=spec.task_id,
+                    action_exact_match=not decision.target_ambiguous,
                     received_ms=received_ms,
                 )
                 self._immediate_queue.append(
@@ -487,6 +819,7 @@ class Track1MockController:
                     matched_action="query_progress",
                     task_id=spec.task_id,
                     diagnostic_event="mock_action_matched",
+                    action_exact_match=not decision.target_ambiguous,
                     reason=decision.reason,
                     router_latency_ms=decision.router_latency_ms,
                     immediate_delivery=True,
@@ -504,12 +837,20 @@ class Track1MockController:
                     channel="commentary",
                     text=f"已取消任务：{spec.task_id}。",
                 )
+                self._emit_action_evaluated(
+                    delegation_id=delegation_id,
+                    decision=decision,
+                    target_task_id=spec.task_id,
+                    action_exact_match=not decision.target_ambiguous,
+                    received_ms=received_ms,
+                )
                 self._immediate_queue.append(
                     MockDelivery(
                         task_id=spec.task_id,
                         delegation_id=delegation_id,
                         channel=cancel_resp.channel,
-                        kind="final",
+                        kind=cancel_resp.kind,
+                        status=cancel_resp.status,
                         stale=cancel_resp.stale,
                         text=cancel_resp.text,
                         atomic_facts=list(cancel_resp.atomic_facts),
@@ -522,6 +863,7 @@ class Track1MockController:
                     matched_action="cancel_task",
                     task_id=spec.task_id,
                     diagnostic_event="mock_task_cancelled",
+                    action_exact_match=not decision.target_ambiguous,
                     reason=decision.reason,
                     router_latency_ms=decision.router_latency_ms,
                     immediate_delivery=True,
@@ -529,7 +871,6 @@ class Track1MockController:
 
             # Direct in-place modification of an active task without a dedicated modify spec
             if decision.action == "modify_task" and spec.match_action != "modify_task":
-                existing = self.task_table.get(spec.task_id)
                 if existing is not None and existing.status in {
                     "ACCEPTED",
                     "IN_PROGRESS",
@@ -537,17 +878,22 @@ class Track1MockController:
                 }:
                     existing.extracted_slots.update(decision.extracted_slots)
                     existing.slot_errors = list(decision.slot_errors)
+                    existing.target_ambiguous = bool(decision.target_ambiguous)
                     existing.response_override = spec.modify_response or spec.response
                     existing.delegation_id = delegation_id
                     self.task_table.bind_delegation(delegation_id, spec.task_id)
                     self.observed_events.setdefault(
                         f"task_modified:{spec.task_id}", received_ms
                     )
+                    has_mismatch = bool(decision.slot_errors) or bool(
+                        decision.target_ambiguous
+                    )
                     diag = (
-                        "mock_slot_mismatch"
-                        if decision.slot_errors
+                        "mock_slot_or_target_mismatch"
+                        if has_mismatch
                         else "mock_action_matched"
                     )
+                    exact = not has_mismatch
                     self._emit_event(
                         diag,
                         delegation_id=delegation_id,
@@ -555,6 +901,14 @@ class Track1MockController:
                         action="modify_task",
                         extracted_slots=existing.extracted_slots,
                         slot_errors=decision.slot_errors,
+                        target_ambiguous=decision.target_ambiguous,
+                        received_ms=received_ms,
+                    )
+                    self._emit_action_evaluated(
+                        delegation_id=delegation_id,
+                        decision=decision,
+                        target_task_id=spec.task_id,
+                        action_exact_match=exact,
                         received_ms=received_ms,
                     )
                     return DelegateAck(
@@ -563,6 +917,7 @@ class Track1MockController:
                         matched_action="modify_task",
                         task_id=spec.task_id,
                         diagnostic_event=diag,
+                        action_exact_match=exact,
                         reason=decision.reason,
                         router_latency_ms=decision.router_latency_ms,
                     )
@@ -614,12 +969,17 @@ class Track1MockController:
                 status=initial_status,
                 extracted_slots=dict(decision.extracted_slots),
                 slot_errors=list(decision.slot_errors),
+                target_ambiguous=bool(decision.target_ambiguous),
             )
             self.task_table.put(record)
 
+            has_mismatch = bool(decision.slot_errors) or bool(decision.target_ambiguous)
             diag_event = (
-                "mock_slot_mismatch" if decision.slot_errors else "mock_action_matched"
+                "mock_slot_or_target_mismatch"
+                if has_mismatch
+                else "mock_action_matched"
             )
+            exact = not has_mismatch
             self._emit_event(
                 diag_event,
                 delegation_id=delegation_id,
@@ -627,6 +987,14 @@ class Track1MockController:
                 action=decision.action,
                 extracted_slots=decision.extracted_slots,
                 slot_errors=decision.slot_errors,
+                target_ambiguous=decision.target_ambiguous,
+                received_ms=received_ms,
+            )
+            self._emit_action_evaluated(
+                delegation_id=delegation_id,
+                decision=decision,
+                target_task_id=spec.task_id,
+                action_exact_match=exact,
                 received_ms=received_ms,
             )
             return DelegateAck(
@@ -635,6 +1003,7 @@ class Track1MockController:
                 matched_action=decision.action,
                 task_id=spec.task_id,
                 diagnostic_event=diag_event,
+                action_exact_match=exact,
                 reason=decision.reason,
                 router_latency_ms=decision.router_latency_ms,
             )
@@ -896,8 +1265,10 @@ class Track1MockController:
                 ):
                     continue
 
-                base_response = record.response_override or record.spec.response
-                slot_mismatch = bool(record.slot_errors)
+                base_response = _select_response(
+                    record.spec, record.attempt_index, record.response_override
+                )
+                slot_mismatch = bool(record.slot_errors) or record.target_ambiguous
                 text = (
                     self._render_mismatch_text(record, base_response)
                     if slot_mismatch
@@ -907,7 +1278,8 @@ class Track1MockController:
                     task_id=record.task_id,
                     delegation_id=record.delegation_id,
                     channel=base_response.channel,
-                    kind="final",
+                    kind=base_response.kind,
+                    status=base_response.status,
                     stale=base_response.stale,
                     text=text,
                     atomic_facts=list(base_response.atomic_facts),
@@ -915,19 +1287,36 @@ class Track1MockController:
                     slot_mismatch=slot_mismatch,
                     received_slots=dict(record.extracted_slots),
                 )
-                record.status = "DELIVERED"
+                has_more = bool(record.spec.attempt_responses) and (
+                    record.attempt_index + 1 < len(record.spec.attempt_responses)
+                )
+                record.last_response_status = base_response.status
+                if base_response.kind == "approval_pending" or (
+                    record.spec.requires_approval and has_more
+                ):
+                    record.status = "AWAITING_APPROVAL"
+                elif has_more:
+                    record.status = "RETRYABLE"
+                else:
+                    record.status = "DELIVERED"
                 record.delivered_ms = clock_ms
                 self.task_delivered_ms[record.task_id] = clock_ms
-                self.observed_events.setdefault(
-                    f"task_delivered:{record.task_id}", clock_ms
+                self.task_attempt_delivered_ms[(record.task_id, record.attempt_index)] = (
+                    clock_ms
                 )
+                self.observed_events[f"task_delivered:{record.task_id}"] = clock_ms
+                self.observed_events[
+                    f"task_attempt_delivered:{record.task_id}:{record.attempt_index}"
+                ] = clock_ms
                 self._emit_event(
                     "mock_result_injected",
                     task_id=delivery.task_id,
                     delegation_id=delivery.delegation_id,
                     inject_ms=clock_ms,
                     channel=delivery.channel,
-                    kind="final",
+                    kind=delivery.kind,
+                    status=delivery.status,
+                    attempt_index=record.attempt_index,
                     text=delivery.text,
                     atomic_facts=delivery.atomic_facts,
                     stale=delivery.stale,

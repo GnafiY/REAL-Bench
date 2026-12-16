@@ -1,0 +1,99 @@
+{
+  "case_id": "R3-1",
+  "title": "播报期语义过滤打断",
+  "scenario_category": "R",
+  "scenario_subclass": "R3",
+  "tags": [],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "十月十六号",
+    "全天",
+    "会议"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我查一下明天十月十六号全天有哪些会议。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_full_day_meetings",
+        "required_slots": [
+          "10月16日/明天"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "哎停一下，上午的不用说了我都知道，只告诉我下午有哪几场、几点就行。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "on_assistant_speech_ms",
+        "after_step": 1,
+        "after_task_delivered": "t_full_day_meetings",
+        "offset_ms": 1500,
+        "fallback_timeout_ms": 8000
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "行，下午这三场时间我都清楚了。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "offset_ms": 1500,
+        "timeout_ms": 12000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "上午的不用说了",
+      "下午这三场时间我都清楚了"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_full_day_meetings",
+        "match_action": "start_task",
+        "match_keywords": [
+          "十月十六",
+          "全天",
+          "哪些会议"
+        ],
+        "required_slots": [
+          "10月16日/明天"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "明天（10月16日）全天日程——上午：09:30 D3-204 采购例会、11:00 B3-210 渠道评审；下午：14:00 B3-204 架构评审、14:30 D3-204 预算复盘、15:10 B3-204 接口验收。",
+          "atomic_facts": [
+            "14:00 B3-204 架构评审",
+            "14:30 D3-204 预算复盘",
+            "15:10 B3-204 接口验收"
+          ]
+        }
+      }
+    ]
+  }
+}

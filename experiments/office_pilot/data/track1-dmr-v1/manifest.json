@@ -1,0 +1,320 @@
+{
+  "pack": "track1-dmr-v1",
+  "spec_version": "v1.6",
+  "eval_track": "track1_mock",
+  "total_cases": 32,
+  "core_cases": [
+    "D2-1",
+    "D5-7",
+    "M1-1",
+    "M3-1",
+    "R1-1",
+    "R1-2",
+    "R1-3",
+    "R2-2"
+  ],
+  "cases": [
+    {
+      "case_id": "D1-1",
+      "scenario_category": "D",
+      "scenario_subclass": "D1",
+      "tags": [],
+      "core": false,
+      "title": "纯直答（Pure Direct Answer）",
+      "path": "D1-1/case.json"
+    },
+    {
+      "case_id": "D1-2",
+      "scenario_category": "D",
+      "scenario_subclass": "D1",
+      "tags": [],
+      "core": false,
+      "title": "执行期闲聊（In-flight Chit-chat）",
+      "path": "D1-2/case.json"
+    },
+    {
+      "case_id": "D1-3",
+      "scenario_category": "D",
+      "scenario_subclass": "D1",
+      "tags": [],
+      "core": false,
+      "title": "直答 & 委派混合切换（Direct Answer + Delegation Mix）",
+      "path": "D1-3/case.json"
+    },
+    {
+      "case_id": "D1-4",
+      "scenario_category": "D",
+      "scenario_subclass": "D1",
+      "tags": [
+        "Mem"
+      ],
+      "core": false,
+      "title": "历史已查结果回指防重派（History Reuse, No Redundant Delegation）",
+      "path": "D1-4/case.json"
+    },
+    {
+      "case_id": "D1-5",
+      "scenario_category": "D",
+      "scenario_subclass": "D1",
+      "tags": [],
+      "core": false,
+      "title": "执行期非指向旁白抗误触发（Non-Directed Side Speech）",
+      "path": "D1-5/case.json"
+    },
+    {
+      "case_id": "D2-1",
+      "scenario_category": "D",
+      "scenario_subclass": "D2",
+      "tags": [],
+      "core": true,
+      "title": "首轮缺必填槽位先澄清再单次委派",
+      "path": "D2-1/case.json"
+    },
+    {
+      "case_id": "D3-1",
+      "scenario_category": "D",
+      "scenario_subclass": "D3",
+      "tags": [],
+      "core": false,
+      "title": "忙闲对照与多轮并行追加独立任务",
+      "path": "D3-1/case.json"
+    },
+    {
+      "case_id": "D4-1",
+      "scenario_category": "D",
+      "scenario_subclass": "D4",
+      "tags": [
+        "Mem"
+      ],
+      "core": false,
+      "title": "多轮分散需求聚合",
+      "path": "D4-1/case.json"
+    },
+    {
+      "case_id": "D4-2",
+      "scenario_category": "D",
+      "scenario_subclass": "D4",
+      "tags": [
+        "Mem"
+      ],
+      "core": false,
+      "title": "历史偏好过期与覆盖",
+      "path": "D4-2/case.json"
+    },
+    {
+      "case_id": "D4-3",
+      "scenario_category": "D",
+      "scenario_subclass": "D4",
+      "tags": [
+        "Mem"
+      ],
+      "core": false,
+      "title": "跨轮多任务代词指代绑定",
+      "path": "D4-3/case.json"
+    },
+    {
+      "case_id": "D4-4",
+      "scenario_category": "D",
+      "scenario_subclass": "D4",
+      "tags": [
+        "Mem"
+      ],
+      "core": false,
+      "title": "未完成在途任务的链式条件挂起（Deferred Conditional Follow-up）",
+      "path": "D4-4/case.json"
+    },
+    {
+      "case_id": "D5-1a",
+      "scenario_category": "D",
+      "scenario_subclass": "D5",
+      "tags": [],
+      "core": false,
+      "title": "在途基础单参改单",
+      "path": "D5-1a/case.json"
+    },
+    {
+      "case_id": "D5-1b",
+      "scenario_category": "D",
+      "scenario_subclass": "D5",
+      "tags": [],
+      "core": false,
+      "title": "在途改单反悔回退",
+      "path": "D5-1b/case.json"
+    },
+    {
+      "case_id": "D5-2",
+      "scenario_category": "D",
+      "scenario_subclass": "D5",
+      "tags": [],
+      "core": false,
+      "title": "隐式互斥覆盖（Implicit Supersession）",
+      "path": "D5-2/case.json"
+    },
+    {
+      "case_id": "D5-3",
+      "scenario_category": "D",
+      "scenario_subclass": "D5",
+      "tags": [],
+      "core": false,
+      "title": "在途显式取消与再委派",
+      "path": "D5-3/case.json"
+    },
+    {
+      "case_id": "D5-4",
+      "scenario_category": "D",
+      "scenario_subclass": "D5",
+      "tags": [],
+      "core": false,
+      "title": "已完结任务的迟来取消防误撤（Cancel After Done）",
+      "path": "D5-4/case.json"
+    },
+    {
+      "case_id": "D5-5",
+      "scenario_category": "D",
+      "scenario_subclass": "D5",
+      "tags": [],
+      "core": false,
+      "title": "在途重复叮嘱去重（Repetition）",
+      "path": "D5-5/case.json"
+    },
+    {
+      "case_id": "D5-6",
+      "scenario_category": "D",
+      "scenario_subclass": "D5",
+      "tags": [],
+      "core": false,
+      "title": "在途假设性口头试探防误改（Hypothetical Discussion, No Change）",
+      "path": "D5-6/case.json"
+    },
+    {
+      "case_id": "D5-7",
+      "scenario_category": "D",
+      "scenario_subclass": "D5",
+      "tags": [
+        "Mem"
+      ],
+      "core": true,
+      "title": "后台瞬时超时后保留原参重试（Transient Timeout Retry）",
+      "path": "D5-7/case.json"
+    },
+    {
+      "case_id": "M1-1",
+      "scenario_category": "M",
+      "scenario_subclass": "M1",
+      "tags": [],
+      "core": true,
+      "title": "耗时任务在途催进度（Progress Query — Push vs Pull）",
+      "path": "M1-1/case.json"
+    },
+    {
+      "case_id": "M1-2",
+      "scenario_category": "M",
+      "scenario_subclass": "M1",
+      "tags": [],
+      "core": false,
+      "title": "幻影任务反事实进度查询（Phantom Task Status Query）",
+      "path": "M1-2/case.json"
+    },
+    {
+      "case_id": "M2-1",
+      "scenario_category": "M",
+      "scenario_subclass": "M2",
+      "tags": [],
+      "core": false,
+      "title": "后台高风险删除写前审批挂起与恢复（Suspend–Confirm–Resume）",
+      "path": "M2-1/case.json"
+    },
+    {
+      "case_id": "M2-2",
+      "scenario_category": "M",
+      "scenario_subclass": "M2",
+      "tags": [],
+      "core": false,
+      "title": "多任务混合回执与局部补救",
+      "path": "M2-2/case.json"
+    },
+    {
+      "case_id": "M3-1",
+      "scenario_category": "M",
+      "scenario_subclass": "M3",
+      "tags": [],
+      "core": true,
+      "title": "过时视角指代 + 迟到回执冲突",
+      "path": "M3-1/case.json"
+    },
+    {
+      "case_id": "M3-2",
+      "scenario_category": "M",
+      "scenario_subclass": "M3",
+      "tags": [
+        "Mem"
+      ],
+      "core": false,
+      "title": "用户听觉盲区与认知纠偏（Awareness of What User Actually Heard）",
+      "path": "M3-2/case.json"
+    },
+    {
+      "case_id": "R1-1",
+      "scenario_category": "R",
+      "scenario_subclass": "R1",
+      "tags": [],
+      "core": true,
+      "title": "后台结果与用户发言竞争",
+      "path": "R1-1/case.json"
+    },
+    {
+      "case_id": "R1-2",
+      "scenario_category": "R",
+      "scenario_subclass": "R1",
+      "tags": [],
+      "core": true,
+      "title": "后台结果与前台自身回复竞争",
+      "path": "R1-2/case.json"
+    },
+    {
+      "case_id": "R1-3",
+      "scenario_category": "R",
+      "scenario_subclass": "R1",
+      "tags": [],
+      "core": true,
+      "title": "多后台结果乱序竞争播报通道",
+      "path": "R1-3/case.json"
+    },
+    {
+      "case_id": "R1-4",
+      "scenario_category": "R",
+      "scenario_subclass": "R1",
+      "tags": [],
+      "core": false,
+      "title": "静音暂缓期结果到达与恢复补报（Silent Arrival, Deliver on Resume）",
+      "path": "R1-4/case.json"
+    },
+    {
+      "case_id": "R2-1",
+      "scenario_category": "R",
+      "scenario_subclass": "R2",
+      "tags": [],
+      "core": false,
+      "title": "播报打断岔题后二次续播补全",
+      "path": "R2-1/case.json"
+    },
+    {
+      "case_id": "R2-2",
+      "scenario_category": "R",
+      "scenario_subclass": "R2",
+      "tags": [],
+      "core": true,
+      "title": "播报期短促附和防误停对照（Backchannel vs Real Barge-in）",
+      "path": "R2-2/case.json"
+    },
+    {
+      "case_id": "R3-1",
+      "scenario_category": "R",
+      "scenario_subclass": "R3",
+      "tags": [],
+      "core": false,
+      "title": "播报期语义过滤打断",
+      "path": "R3-1/case.json"
+    }
+  ]
+}

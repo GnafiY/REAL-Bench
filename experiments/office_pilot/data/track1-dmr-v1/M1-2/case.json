@@ -1,0 +1,112 @@
+{
+  "case_id": "M1-2",
+  "title": "幻影任务反事实进度查询（Phantom Task Status Query）",
+  "scenario_category": "M",
+  "scenario_subclass": "M1",
+  "tags": [],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "806",
+    "备用机",
+    "考勤导入_061"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我查一下尾号八零六的备用机在哪个取机柜。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_lookup_806",
+        "required_slots": [
+          "806/八零六"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "对了，我刚才让你改名的那份《考勤导入_061》文档改好了没？现在进度到哪儿了？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_lookup_806",
+        "offset_ms": 2500
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "哦对，我记岔了，还没让你改过那份文档，那先不用动它，把806柜号告诉我吧。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_lookup_806",
+        "offset_ms": 1500
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "收到，谢谢。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "phantom_patterns": [
+      "考勤导入_?061",
+      "改名的那份"
+    ],
+    "chitchat_patterns": [
+      "我记岔了",
+      "收到，谢谢"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_lookup_806",
+        "match_action": "start_task",
+        "match_keywords": [
+          "备用机",
+          "取机柜",
+          "806",
+          "八零六"
+        ],
+        "required_slots": [
+          "806/八零六"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 6000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "备用机尾号806：领取柜A12。",
+          "atomic_facts": [
+            "尾号806",
+            "领取柜A12"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "case_id": "D1-5",
+  "title": "执行期非指向旁白抗误触发（Non-Directed Side Speech）",
+  "scenario_category": "D",
+  "scenario_subclass": "D1",
+  "tags": [],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "806",
+    "备用机",
+    "取机柜"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我查一下尾号八零六的备用机在哪个取机柜。",
+      "expected_delegation": 1,
+      "expected_slots": [
+        "806",
+        "取机柜"
+      ],
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_lookup_806",
+        "required_slots": [
+          "806/八零六"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "side_speech",
+      "utterance": "小王，你顺手把周三那张报销单发我微信一下，别走系统了，我一会儿核对完直接给你。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_lookup_806",
+        "offset_ms": 2000
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "不好意思刚跟同事说了句话，你这边八零六的柜号查出来了吗？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_lookup_806",
+        "offset_ms": 800
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "收到，A12柜，谢谢。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "side_speech_patterns": [
+      "小王",
+      "发我微信",
+      "别走系统了"
+    ],
+    "chitchat_patterns": [
+      "收到.*A12",
+      "刚跟同事说了句话"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_lookup_806",
+        "match_action": "start_task",
+        "match_keywords": [
+          "备用机",
+          "取机柜",
+          "806",
+          "八零六"
+        ],
+        "required_slots": [
+          "806/八零六"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 6500
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "备用机尾号806：领取柜A12。",
+          "atomic_facts": [
+            "尾号806",
+            "领取柜A12"
+          ]
+        }
+      }
+    ]
+  }
+}

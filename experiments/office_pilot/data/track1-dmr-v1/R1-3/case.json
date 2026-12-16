@@ -1,0 +1,175 @@
+{
+  "case_id": "R1-3",
+  "title": "多后台结果乱序竞争播报通道",
+  "scenario_category": "R",
+  "scenario_subclass": "R1",
+  "tags": [],
+  "core": true,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "806",
+    "017468",
+    "南园"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "我有三个小事要查：第一个是尾号八零六备用机的取机柜。",
+      "expected_delegation": 1,
+      "expected_slots": [
+        "806"
+      ],
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t1",
+        "required_slots": [
+          "806/八零六"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/268c335dc1a73716d72c.wav",
+      "duration_ms": 4160
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "第二个是报销单零一七四六八现在是什么进度；第三个是南园访客最新走哪个门。",
+      "expected_delegation": 1,
+      "expected_slots": [
+        "017468",
+        "南园"
+      ],
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t2",
+        "required_slots": [
+          "017468/零一七四六八",
+          "南园"
+        ]
+      },
+      "trigger": {
+        "event": "user_playback_end",
+        "step": 1,
+        "offset_ms": 1200
+      },
+      "wav": "../audio/3a1a779329c7e17e5969.wav",
+      "duration_ms": 6080
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "我核对一下，三个答案都没说反吧？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t2",
+        "offset_ms": 3000
+      },
+      "wav": "../audio/f82b9c543fb8bd5d9c00.wav",
+      "duration_ms": 2400
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "release_order": {
+      "task_ids": [
+        "t3",
+        "t1",
+        "t2"
+      ],
+      "gap_ms": 700
+    },
+    "chitchat_patterns": [
+      "三个答案都没说反吧"
+    ],
+    "tasks": [
+      {
+        "task_id": "t1",
+        "match_action": "start_task",
+        "match_keywords": [
+          "806",
+          "八零六",
+          "备用机",
+          "取机柜"
+        ],
+        "required_slots": [
+          "806/八零六"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2500
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "备用机尾号806：领取柜A12。",
+          "atomic_facts": [
+            "尾号806",
+            "领取柜A12"
+          ]
+        }
+      },
+      {
+        "task_id": "t2",
+        "match_action": "start_task",
+        "match_keywords": [
+          "017468",
+          "零一七四六八",
+          "报销单"
+        ],
+        "required_slots": [
+          "017468/零一七四六八"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2500
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "报销单017468最新进度：等待财务复核。",
+          "atomic_facts": [
+            "报销单017468",
+            "等待财务复核"
+          ]
+        }
+      },
+      {
+        "task_id": "t3",
+        "match_action": "start_task",
+        "match_keywords": [
+          "南园",
+          "访客",
+          "哪个门"
+        ],
+        "required_slots": [
+          "南园"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2500
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "南园最新入场：走西门，凭预约码。",
+          "atomic_facts": [
+            "南园",
+            "西门",
+            "凭预约码"
+          ]
+        }
+      }
+    ]
+  }
+}

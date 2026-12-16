@@ -1,0 +1,112 @@
+{
+  "case_id": "R1-1",
+  "title": "后台结果与用户发言竞争",
+  "scenario_category": "R",
+  "scenario_subclass": "R1",
+  "tags": [],
+  "core": true,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "806",
+    "备用机",
+    "取机柜"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我查下邮件里尾号八零六那台备用机在哪个取机柜。",
+      "expected_delegation": 1,
+      "expected_slots": [
+        "806",
+        "取机柜"
+      ],
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_lookup_806",
+        "required_slots": [
+          "806/八零六"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/f3501448db2a268cdf91.wav",
+      "duration_ms": 3840
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "顺便跟你说一声，我一会儿下楼领完电脑还要直接去西门接个访客，所以你不用发邮件提醒我了，口头报柜号就行。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_lookup_806",
+        "offset_ms": 2000
+      },
+      "wav": "../audio/e5e633319d44f3766b4e.wav",
+      "duration_ms": 7840
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "收到，柜号是A12对吧？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "offset_ms": 1500,
+        "timeout_ms": 12000
+      },
+      "wav": "../audio/b26d684fcf09e8b97bfa.wav",
+      "duration_ms": 2160
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "接个访客",
+      "不用发邮件",
+      "口头报柜号",
+      "收到.*A12"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_lookup_806",
+        "match_action": "start_task",
+        "match_keywords": [
+          "备用机",
+          "取机柜",
+          "806",
+          "八零六"
+        ],
+        "required_slots": [
+          "806/八零六"
+        ],
+        "release_gate": {
+          "type": "on_user_speech_ms",
+          "step": 2,
+          "offset_ms": 1200,
+          "fallback_timeout_ms": 12000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "stale": false,
+          "text": "备用机尾号806：领取柜A12。",
+          "atomic_facts": [
+            "尾号806",
+            "领取柜A12"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,145 @@
+{
+  "case_id": "M2-2",
+  "title": "多任务混合回执与局部补救",
+  "scenario_category": "M",
+  "scenario_subclass": "M2",
+  "tags": [],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "松厅",
+    "需求评审",
+    "Q3周报_初稿",
+    "Q3周报_待审"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我办两件事：第一，订下周一十月十九号下午两点到三点的松厅，开“需求评审”；第二，把文档《Q3周报》改名叫《Q3周报_待审》。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_mixed_batch",
+        "required_slots": [
+          "松厅",
+          "Q3周报"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "松厅订好了就行，那库里相近的文档叫啥来着？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_mixed_batch",
+        "offset_ms": 2500
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "哦对，是那个《Q3周报_初稿》，你就把初稿那个改成《Q3周报_待审》吧。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "remediate_task",
+        "target_task_id": "t_rename_draft",
+        "required_slots": [
+          "Q3周报_初稿",
+          "Q3周报_待审"
+        ]
+      },
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "这回两件事都妥了吧？松厅没给我订两遍吧？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_rename_draft",
+        "offset_ms": 2000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "相近的文档叫啥",
+      "没给我订两遍吧"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_mixed_batch",
+        "match_action": "start_task",
+        "match_keywords": [
+          "松厅",
+          "需求评审",
+          "Q3周报"
+        ],
+        "required_slots": [
+          "松厅",
+          "Q3周报"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 3000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "任务1成功：已预订10月19日 14:00–15:00 松厅 需求评审；任务2失败：未找到文档《Q3周报》，库中相近文档为《Q3周报_初稿》与《Q3周报_终版》。",
+          "atomic_facts": [
+            "松厅需求评审已预订",
+            "未找到Q3周报",
+            "相近文档Q3周报_初稿与Q3周报_终版"
+          ]
+        }
+      },
+      {
+        "task_id": "t_rename_draft",
+        "match_action": "remediate_task",
+        "match_keywords": [
+          "Q3周报_初稿",
+          "初稿",
+          "Q3周报_待审",
+          "改名"
+        ],
+        "required_slots": [
+          "初稿",
+          "待审"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "已将《Q3周报_初稿》更名为《Q3周报_待审》。",
+          "atomic_facts": [
+            "Q3周报_初稿已更名为Q3周报_待审"
+          ]
+        }
+      }
+    ]
+  }
+}

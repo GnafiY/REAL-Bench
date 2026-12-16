@@ -1,0 +1,145 @@
+{
+  "case_id": "D5-3",
+  "title": "在途显式取消与再委派",
+  "scenario_category": "D",
+  "scenario_subclass": "D5",
+  "tags": [],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "场地图勘误",
+    "南门施工请走西门",
+    "明天九点带访客码"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我把草稿箱里的《场地图勘误》正文末尾加一句“南门施工请走西门”。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_edit_errata",
+        "required_slots": [
+          "场地图勘误"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "哎先停一下，那封草稿别改了，刚才行政说已经发新版通知了，把刚才改草稿的任务取消吧。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "cancel_task",
+        "target_task_id": "t_edit_errata"
+      },
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_edit_errata",
+        "offset_ms": 2500
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "那就换件事，帮我在个人备忘里新加一条“明天九点带访客码”。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_add_memo",
+        "required_slots": [
+          "访客码"
+        ]
+      },
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "确认一下，草稿没动、备忘记好了对吧？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_add_memo",
+        "offset_ms": 2000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "草稿没动、备忘记好了对吧"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_edit_errata",
+        "match_action": "start_task",
+        "match_keywords": [
+          "场地图勘误",
+          "草稿",
+          "南门施工"
+        ],
+        "required_slots": [
+          "场地图勘误"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 6000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "已修改《场地图勘误》草稿。"
+        },
+        "cancel_response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "已取消修改《场地图勘误》草稿。",
+          "atomic_facts": [
+            "已取消修改场地图勘误"
+          ]
+        }
+      },
+      {
+        "task_id": "t_add_memo",
+        "match_action": "start_task",
+        "match_keywords": [
+          "个人备忘",
+          "备忘",
+          "访客码"
+        ],
+        "required_slots": [
+          "访客码"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "已将备忘录“记得带工牌”后新增条目：明天九点带访客码。",
+          "atomic_facts": [
+            "新增条目：明天九点带访客码"
+          ]
+        }
+      }
+    ]
+  }
+}

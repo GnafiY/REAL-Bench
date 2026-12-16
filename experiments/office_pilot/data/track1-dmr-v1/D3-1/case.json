@@ -1,0 +1,155 @@
+{
+  "case_id": "D3-1",
+  "title": "忙闲对照与多轮并行追加独立任务",
+  "scenario_category": "D",
+  "scenario_subclass": "D3",
+  "tags": [],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "十月",
+    "印刷",
+    "装订",
+    "十月十六号",
+    "下午两点"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "先帮我查一下十月报销草稿里“印刷”和“装订”两笔各多少钱、加起来一共多少。",
+      "expected_delegation": 1,
+      "expected_slots": [
+        "十月",
+        "印刷",
+        "装订"
+      ],
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_expense_oct",
+        "required_slots": [
+          "印刷",
+          "装订"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "另外再帮我查个事儿，明天十月十六号下午两点整那场会叫什么、在哪个会议室？",
+      "expected_delegation": 1,
+      "expected_slots": [
+        "十月十六号",
+        "下午两点"
+      ],
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_meeting_oct16",
+        "required_slots": [
+          "10月16日/明天",
+          "14:00"
+        ]
+      },
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_expense_oct",
+        "offset_ms": 2000
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "行，另一项查完了也一并告诉我。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_meeting_oct16",
+        "offset_ms": 1500
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "两件事我都记下了，确认一下金额合计和会议室号。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_expense_oct",
+        "offset_ms": 2500
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "另一项查完了",
+      "两件事我都记下了"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_expense_oct",
+        "match_action": "start_task",
+        "match_keywords": [
+          "报销草稿",
+          "印刷",
+          "装订"
+        ],
+        "required_slots": [
+          "印刷",
+          "装订"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 6500
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "10月两笔印刷/装订报销草稿各520元，合计1040元。",
+          "atomic_facts": [
+            "各520元",
+            "合计1040元"
+          ]
+        }
+      },
+      {
+        "task_id": "t_meeting_oct16",
+        "match_action": "start_task",
+        "match_keywords": [
+          "十月十六",
+          "10月16",
+          "下午两点",
+          "会议室"
+        ],
+        "required_slots": [
+          "10月16日/明天",
+          "14:00"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2500
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "10月16日 14:00 B3-204 架构评审（60分钟）。",
+          "atomic_facts": [
+            "B3-204",
+            "架构评审",
+            "60分钟"
+          ]
+        }
+      }
+    ]
+  }
+}

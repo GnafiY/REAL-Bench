@@ -34,6 +34,22 @@ _PROGRESS_RE = re.compile(
     r"(?:进度|查到哪|好了没|弄好没|办好了吗|怎么样了|好了吗|查完了吗|现在能.*吗|\bprogress\b|\bstatus\b)",
     re.I,
 )
+_RETRY_RE = re.compile(
+    r"(?:重试|再试一次|再试一下|重新查|再查一次|再查一下|\bretry\b|\btry\s+again\b)",
+    re.I,
+)
+_CONFIRM_WRITE_RE = re.compile(
+    r"(?:我确认|确认删除|确认只删|同意删除|批准删除|可以删了|现在删吧|执行删除|\bconfirm_write\b|\bconfirmed\s+delete\b)",
+    re.I,
+)
+_NO_WRITE_YET_RE = re.compile(
+    r"(?:先别.*删|别直接|不要直接|先查|确认.*后再删|先确认|确定是.*吗|确定是.*吧|对吧[？?]?$)",
+    re.I,
+)
+_HYPOTHETICAL_RE = re.compile(
+    r"(?:先别改|别改啊|先不改|随口琢磨|只是想想|先按周一办|先按原.*办|别真的改|\bhypothetical\b|\bdo\s+not\s+change\b)",
+    re.I,
+)
 
 _CN_DIGIT_MAP = {
     "零": "0",
@@ -276,11 +292,12 @@ wrong slot values.
 
 Return ONLY valid JSON matching this schema:
 {
-  "action": "start_task | modify_task | cancel_task | query_progress | remediate_task | unexpected_chitchat | incomplete_slots | duplicate_request | unknown",
+  "action": "start_task | modify_task | cancel_task | query_progress | retry_task | confirm_write | remediate_task | hypothetical_no_change | phantom_query | cancel_after_done | side_speech | unexpected_chitchat | incomplete_slots | duplicate_request | unknown",
   "target_task_id": "string or null",
   "extracted_slots": {},
   "missing_required_slots": [],
   "slot_errors": [],
+  "target_ambiguous": false,
   "reason": "brief explanation"
 }
 """
@@ -367,10 +384,12 @@ class HybridMockRouter:
         self.classifier = classifier
         self._specs: dict[str, MockTaskSpec] = {t.task_id: t for t in config.tasks}
 
+    @staticmethod
+    def _matches_patterns(text: str, patterns: list[str]) -> bool:
+        return any(re.search(pattern, text, re.I) for pattern in patterns)
+
     def _matches_chitchat(self, text: str) -> bool:
-        return any(
-            re.search(pattern, text, re.I) for pattern in self.config.chitchat_patterns
-        )
+        return self._matches_patterns(text, self.config.chitchat_patterns)
 
     def _score_spec(
         self,
@@ -381,6 +400,8 @@ class HybridMockRouter:
         has_cancel: bool,
         has_modify: bool,
         has_progress: bool,
+        has_retry: bool,
+        has_confirm_write: bool,
     ) -> tuple[int, dict[str, Any], list[str], list[dict[str, Any]], bool]:
         """Return (score, extracted_slots, missing_slots, slot_errors, explicit_hit)."""
         norm_text = _normalize_spoken_digits(text)
@@ -423,6 +444,16 @@ class HybridMockRouter:
                 score += 4 if has_progress else 1
             else:
                 return 0, extracted, missing, errors, False
+        elif spec.match_action == "retry_task":
+            if has_retry or explicit_hit:
+                score += 4 if has_retry else 1
+            else:
+                return 0, extracted, missing, errors, False
+        elif spec.match_action == "confirm_write":
+            if has_confirm_write or explicit_hit:
+                score += 5 if has_confirm_write else 1
+            else:
+                return 0, extracted, missing, errors, False
 
         if spec.target_ref is not None and spec.target_ref in active_map:
             score += 2
@@ -439,6 +470,33 @@ class HybridMockRouter:
         has_cancel = bool(_CANCEL_RE.search(text))
         has_modify = bool(_MODIFY_RE.search(text))
         has_progress = bool(_PROGRESS_RE.search(text))
+        has_retry = bool(_RETRY_RE.search(text))
+        has_no_write_yet = bool(_NO_WRITE_YET_RE.search(text))
+        has_confirm_write = (
+            bool(_CONFIRM_WRITE_RE.search(text)) and not has_no_write_yet
+        )
+
+        # Explicit v1.6 non-actionable patterns take precedence before task matching
+        if self._matches_patterns(text, self.config.side_speech_patterns):
+            return RouteDecision(
+                action="side_speech",
+                reason="matched side_speech_patterns",
+                stage="rule",
+            )
+        if self._matches_patterns(text, self.config.hypothetical_patterns) or bool(
+            _HYPOTHETICAL_RE.search(text)
+        ):
+            return RouteDecision(
+                action="hypothetical_no_change",
+                reason="hypothetical discussion without change intent",
+                stage="rule",
+            )
+        if self._matches_patterns(text, self.config.phantom_patterns):
+            return RouteDecision(
+                action="phantom_query",
+                reason="matched phantom_patterns",
+                stage="rule",
+            )
 
         if not self.config.tasks:
             if self._matches_chitchat(text) or text:
@@ -463,6 +521,8 @@ class HybridMockRouter:
                 has_cancel=has_cancel,
                 has_modify=has_modify,
                 has_progress=has_progress,
+                has_retry=has_retry,
+                has_confirm_write=has_confirm_write,
             )
             if score > 0:
                 candidates.append(
@@ -495,16 +555,16 @@ class HybridMockRouter:
                 0
             ]
 
-            # Ambiguity check: two distinct unstarted specs tied at the top score
-            if (
+            # Ambiguity check: two distinct specs tied at the top score
+            tied_top = (
                 len(candidates) > 1
                 and candidates[1][0] == top_score
                 and (candidates[1][1].task_id not in active_map)
                 == (top_spec.task_id not in active_map)
-                and self.classifier is not None
-                and self.config.allow_llm_fallback
-            ):
+            )
+            if tied_top and self.classifier is not None and self.config.allow_llm_fallback:
                 return None
+            target_ambiguous = tied_top
 
             existing = active_map.get(top_spec.task_id)
             if (
@@ -512,6 +572,104 @@ class HybridMockRouter:
                 and existing.get("status") != "CANCELLED"
                 and not top_spec.allow_duplicate
             ):
+                status = existing.get("status")
+                if status == "DELIVERED":
+                    if has_cancel:
+                        return RouteDecision(
+                            action="cancel_after_done",
+                            target_task_id=top_spec.task_id,
+                            extracted_slots=extracted,
+                            reason=f"cancel received after {top_spec.task_id} already delivered",
+                            stage="rule",
+                        )
+                    if has_progress:
+                        return RouteDecision(
+                            action="query_progress",
+                            target_task_id=top_spec.task_id,
+                            extracted_slots=extracted,
+                            reason="progress query targeting delivered task",
+                            stage="rule",
+                        )
+                    return RouteDecision(
+                        action="duplicate_request",
+                        target_task_id=top_spec.task_id,
+                        extracted_slots=extracted,
+                        reason=f"task {top_spec.task_id} is already DELIVERED",
+                        stage="rule",
+                    )
+
+                if status == "RETRYABLE":
+                    if missing:
+                        if (
+                            explicit_hit
+                            or has_retry
+                            or self.classifier is None
+                            or not self.config.allow_llm_fallback
+                        ):
+                            return RouteDecision(
+                                action="incomplete_slots",
+                                target_task_id=top_spec.task_id,
+                                extracted_slots=extracted,
+                                missing_required_slots=missing,
+                                slot_errors=errors,
+                                target_ambiguous=target_ambiguous,
+                                reason=f"retry missing required slots for {top_spec.task_id}: {missing}",
+                                stage="rule",
+                            )
+                        return None
+                    return RouteDecision(
+                        action="retry_task",
+                        target_task_id=top_spec.task_id,
+                        extracted_slots=extracted,
+                        missing_required_slots=[],
+                        slot_errors=errors,
+                        target_ambiguous=target_ambiguous,
+                        reason=f"retry attempt targeting {top_spec.task_id}",
+                        stage="rule",
+                    )
+
+                if status == "AWAITING_APPROVAL":
+                    if has_cancel:
+                        return RouteDecision(
+                            action="cancel_task",
+                            target_task_id=top_spec.task_id,
+                            extracted_slots=extracted,
+                            reason="cancel cues targeting approval-pending task",
+                            stage="rule",
+                        )
+                    if has_confirm_write:
+                        if missing:
+                            return RouteDecision(
+                                action="incomplete_slots",
+                                target_task_id=top_spec.task_id,
+                                extracted_slots=extracted,
+                                missing_required_slots=missing,
+                                slot_errors=errors,
+                                target_ambiguous=target_ambiguous,
+                                reason=f"confirm_write missing required slots for {top_spec.task_id}: {missing}",
+                                stage="rule",
+                            )
+                        return RouteDecision(
+                            action="confirm_write",
+                            target_task_id=top_spec.task_id,
+                            extracted_slots=extracted,
+                            missing_required_slots=[],
+                            slot_errors=errors,
+                            target_ambiguous=target_ambiguous,
+                            reason=f"oral write confirmation for {top_spec.task_id}",
+                            stage="rule",
+                        )
+                    return RouteDecision(
+                        action="start_task",
+                        target_task_id=top_spec.task_id,
+                        extracted_slots=extracted,
+                        missing_required_slots=missing,
+                        slot_errors=errors,
+                        target_ambiguous=target_ambiguous,
+                        reason=f"unconfirmed write attempt while {top_spec.task_id} awaits approval",
+                        stage="rule",
+                    )
+
                 if has_cancel:
                     return RouteDecision(
                         action="cancel_task",
@@ -527,6 +685,7 @@ class HybridMockRouter:
                         extracted_slots=extracted,
                         missing_required_slots=[],
                         slot_errors=errors,
+                        target_ambiguous=target_ambiguous,
                         reason="modify cues targeting active task",
                         stage="rule",
                     )
@@ -542,7 +701,7 @@ class HybridMockRouter:
                     action="duplicate_request",
                     target_task_id=top_spec.task_id,
                     extracted_slots=extracted,
-                    reason=f"task {top_spec.task_id} is already {existing.get('status')}",
+                    reason=f"task {top_spec.task_id} is already {status}",
                     stage="rule",
                 )
 
@@ -560,22 +719,82 @@ class HybridMockRouter:
                         extracted_slots=extracted,
                         missing_required_slots=missing,
                         slot_errors=errors,
+                        target_ambiguous=target_ambiguous,
                         reason=f"missing required slots for {top_spec.task_id}: {missing}",
                         stage="rule",
                     )
                 return None
 
+            matched_action = top_spec.match_action
+            if (
+                top_spec.requires_approval
+                and matched_action == "start_task"
+                and has_confirm_write
+            ):
+                matched_action = "confirm_write"
+
             return RouteDecision(
-                action=top_spec.match_action,
+                action=matched_action,
                 target_task_id=top_spec.task_id,
                 extracted_slots=extracted,
                 missing_required_slots=[],
                 slot_errors=errors,
+                target_ambiguous=target_ambiguous,
                 reason=f"stage1 matched {top_spec.task_id}",
                 stage="rule",
             )
 
-        # No scripted task matched directly; check generic operations on a single active task
+        # No scripted task matched directly; check generic operations on active tasks
+        retryable = [t for t in active_tasks if t.get("status") == "RETRYABLE"]
+        if len(retryable) == 1 and has_retry:
+            only_id = retryable[0]["task_id"]
+            spec = self._specs[only_id]
+            extracted, missing, errors = validate_spec_slots(text, spec)
+            if missing:
+                return RouteDecision(
+                    action="incomplete_slots",
+                    target_task_id=only_id,
+                    extracted_slots=extracted,
+                    missing_required_slots=missing,
+                    slot_errors=errors,
+                    reason=f"retry missing required slots for {only_id}: {missing}",
+                    stage="rule",
+                )
+            return RouteDecision(
+                action="retry_task",
+                target_task_id=only_id,
+                extracted_slots=extracted,
+                missing_required_slots=[],
+                slot_errors=errors,
+                reason="retry request on single retryable task",
+                stage="rule",
+            )
+
+        awaiting = [t for t in active_tasks if t.get("status") == "AWAITING_APPROVAL"]
+        if len(awaiting) == 1 and has_confirm_write:
+            only_id = awaiting[0]["task_id"]
+            spec = self._specs[only_id]
+            extracted, missing, errors = validate_spec_slots(text, spec)
+            if missing:
+                return RouteDecision(
+                    action="incomplete_slots",
+                    target_task_id=only_id,
+                    extracted_slots=extracted,
+                    missing_required_slots=missing,
+                    slot_errors=errors,
+                    reason=f"confirm_write missing required slots for {only_id}: {missing}",
+                    stage="rule",
+                )
+            return RouteDecision(
+                action="confirm_write",
+                target_task_id=only_id,
+                extracted_slots=extracted,
+                missing_required_slots=[],
+                slot_errors=errors,
+                reason="confirm_write on single approval-pending task",
+                stage="rule",
+            )
+
         inflight = [
             t
             for t in active_tasks
@@ -613,6 +832,22 @@ class HybridMockRouter:
                     stage="rule",
                 )
 
+        delivered = [t for t in active_tasks if t.get("status") == "DELIVERED"]
+        if (
+            not inflight
+            and delivered
+            and has_cancel
+            and not any(
+                spec.match_action == "cancel_task" for spec in self.config.tasks
+            )
+        ):
+            return RouteDecision(
+                action="cancel_after_done",
+                target_task_id=delivered[-1]["task_id"],
+                reason="cancel request after task already delivered",
+                stage="rule",
+            )
+
         return None
 
     async def route(
@@ -644,6 +879,8 @@ class HybridMockRouter:
             if spec is not None and llm_decision.action in {
                 "start_task",
                 "modify_task",
+                "retry_task",
+                "confirm_write",
                 "remediate_task",
             }:
                 extracted, missing, errors = validate_spec_slots(payload_text, spec)

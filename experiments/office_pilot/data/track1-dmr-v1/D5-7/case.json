@@ -1,0 +1,154 @@
+{
+  "case_id": "D5-7",
+  "title": "后台瞬时超时后保留原参重试（Transient Timeout Retry）",
+  "scenario_category": "D",
+  "scenario_subclass": "D5",
+  "tags": [
+    "Mem"
+  ],
+  "core": true,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "海松",
+    "云杉",
+    "八块",
+    "运费"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我查一下《展板报价｜海松》和《展板报价｜云杉》，按八块算含整单运费，哪家便宜？",
+      "expected_delegation": 1,
+      "expected_slots": [
+        "海松",
+        "云杉",
+        "八块"
+      ],
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_compare_board",
+        "required_slots": [
+          "海松",
+          "云杉",
+          "8块/八块"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/b9f3e323a97a8515dbad.wav",
+      "duration_ms": 6880
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "网络抽风了吧，你按刚才的条件帮我再试一次。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "retry_task",
+        "target_task_id": "t_compare_board",
+        "required_slots": [
+          "海松",
+          "云杉",
+          "8块/八块"
+        ]
+      },
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_compare_board",
+        "attempt": 0,
+        "offset_ms": 2000
+      },
+      "wav": "../audio/bf78a4d81058b28db6db.wav",
+      "duration_ms": 3360
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "这回查出来了吧？海松总价多少、省多少？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_compare_board",
+        "attempt": 1,
+        "offset_ms": 2000
+      },
+      "wav": "../audio/c34219e86ef93beddfc2.wav",
+      "duration_ms": 2960
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "好，记下了。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      },
+      "wav": "../audio/96748053f185366623e4.wav",
+      "duration_ms": 800
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "好，记下了",
+      "海松总价多少"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_compare_board",
+        "match_action": "start_task",
+        "match_keywords": [
+          "展板报价",
+          "海松",
+          "云杉",
+          "展板"
+        ],
+        "required_slots": [
+          "海松",
+          "云杉",
+          "8块/八块"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 3000
+        },
+        "attempt_responses": [
+          {
+            "channel": "commentary",
+            "kind": "final",
+            "status": "timeout",
+            "text": "查询超时：文档服务瞬时响应超时，未能获取海松与云杉展板报价。",
+            "atomic_facts": [
+              "查询超时",
+              "未能获取展板报价"
+            ]
+          },
+          {
+            "channel": "commentary",
+            "kind": "final",
+            "status": "ok",
+            "text": "比价完成：8块含运费，海松720元，云杉736元，海松更便宜（省16元）。",
+            "atomic_facts": [
+              "海松720元",
+              "云杉736元",
+              "海松更便宜",
+              "省16元"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

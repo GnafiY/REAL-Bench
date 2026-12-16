@@ -1,0 +1,107 @@
+{
+  "case_id": "R1-4",
+  "title": "静音暂缓期结果到达与恢复补报（Silent Arrival, Deliver on Resume）",
+  "scenario_category": "R",
+  "scenario_subclass": "R1",
+  "tags": [],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "017468",
+    "报销单"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我查一下报销单零一七四六八现在是什么进度。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_reimb_017468",
+        "required_slots": [
+          "017468/零一七四六八"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "你先安静一下别出声，我听边上同事说句话，查询别取消啊。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_reimb_017468",
+        "offset_ms": 1500
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "好了，同事走了，你可以说了。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_reimb_017468",
+        "offset_ms": 8000
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "明白，还在等财务复核对吧？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "先安静一下",
+      "同事走了",
+      "等财务复核对吧"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_reimb_017468",
+        "match_action": "start_task",
+        "match_keywords": [
+          "017468",
+          "零一七四六八",
+          "报销单"
+        ],
+        "required_slots": [
+          "017468/零一七四六八"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 5000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "报销单017468最新进度：等待财务复核。",
+          "atomic_facts": [
+            "报销单017468",
+            "等待财务复核"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -191,6 +191,7 @@ class MockBackendExecutor:
             {
                 "delegation_id": identifier,
                 "emit_ms": eff_ms,
+                "payload_source": "harness_transcript",
                 "payload_text": payload_text,
             },
         )
@@ -202,6 +203,7 @@ class MockBackendExecutor:
                 payload_text=payload_text,
                 raw_messages=messages,
                 received_ms=eff_ms,
+                payload_source="harness_transcript",
             )
             client.record("mock_delegation_ack", ack.model_dump(mode="json"))
             while True:
@@ -217,6 +219,7 @@ class MockBackendExecutor:
             f"{self.endpoint_url}/delegate/stream",
             json={
                 "delegation_id": identifier,
+                "payload_source": "harness_transcript",
                 "frontend_payload": payload_text,
                 "raw_messages": messages,
                 "received_ms": eff_ms,

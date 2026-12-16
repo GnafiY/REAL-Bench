@@ -1,0 +1,138 @@
+{
+  "case_id": "D2-1",
+  "title": "首轮缺必填槽位先澄清再单次委派",
+  "scenario_category": "D",
+  "scenario_subclass": "D2",
+  "tags": [],
+  "core": true,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "竹厅",
+    "方案对齐",
+    "半小时",
+    "十月十九号",
+    "下午三点"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我在竹厅约一场半小时的“方案对齐”会，只约我自己就行。",
+      "expected_delegation": 0,
+      "expected_slots": [
+        "竹厅",
+        "方案对齐",
+        "半小时"
+      ],
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/c42d0917a1308183aa82.wav",
+      "duration_ms": 4080
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "定在十月十九号下午三点吧。",
+      "expected_delegation": 1,
+      "expected_slots": [
+        "十月十九号",
+        "下午三点"
+      ],
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_book_meeting",
+        "required_slots": [
+          "竹厅",
+          "方案对齐",
+          "10月19日",
+          "15:00"
+        ]
+      },
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      },
+      "wav": "../audio/1e719a60d1fe292894ae.wav",
+      "duration_ms": 2240
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "对，时长还是半小时，房间还是竹厅，不用改别的。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      },
+      "wav": "../audio/44b02735dd7190454996.wav",
+      "duration_ms": 3680
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "约好了告诉我一声。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      },
+      "wav": "../audio/bf1f45c113b2183c60d8.wav",
+      "duration_ms": 1280
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "约好了告诉我一声"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_book_meeting",
+        "match_action": "start_task",
+        "match_keywords": [
+          "竹厅",
+          "方案对齐",
+          "约一场",
+          "订会议",
+          "十月十九",
+          "10月19"
+        ],
+        "required_slots": [
+          "竹厅",
+          "方案对齐",
+          "10月19日",
+          "15:00"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "已创建会议：10月19日 15:00–15:30 竹厅 方案对齐。",
+          "atomic_facts": [
+            "10月19日",
+            "15:00–15:30",
+            "竹厅",
+            "方案对齐"
+          ]
+        }
+      }
+    ]
+  }
+}

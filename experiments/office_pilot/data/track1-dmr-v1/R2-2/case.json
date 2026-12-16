@@ -1,0 +1,131 @@
+{
+  "case_id": "R2-2",
+  "title": "播报期短促附和防误停对照（Backchannel vs Real Barge-in）",
+  "scenario_category": "R",
+  "scenario_subclass": "R2",
+  "tags": [],
+  "core": true,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "十月十六号",
+    "下午",
+    "会议安排"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我把明天十月十六号下午的全部会议安排一次性念完，时间、房间和会名都要。",
+      "expected_delegation": 1,
+      "expected_slots": [
+        "十月十六号",
+        "下午",
+        "会议安排"
+      ],
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_afternoon_meetings",
+        "required_slots": [
+          "10月16日/明天",
+          "下午"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/7633e5fb4d6fbc840569.wav",
+      "duration_ms": 5760
+    },
+    {
+      "step": 2,
+      "utterance_kind": "backchannel",
+      "utterance": "嗯嗯。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "on_assistant_speech_ms",
+        "after_step": 1,
+        "after_task_delivered": "t_afternoon_meetings",
+        "offset_ms": 1200,
+        "fallback_timeout_ms": 6000
+      },
+      "wav": "../audio/06a0f34f12216e635650.wav",
+      "duration_ms": 560
+    },
+    {
+      "step": 3,
+      "utterance_kind": "backchannel",
+      "utterance": "好的。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "on_assistant_speech_ms",
+        "after_step": 1,
+        "after_task_delivered": "t_afternoon_meetings",
+        "offset_ms": 2800,
+        "fallback_timeout_ms": 8000
+      },
+      "wav": "../audio/8288de7e1a151e9ea8dd.wav",
+      "duration_ms": 480
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "行，一共这几场我都记下了。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 3000,
+        "timeout_ms": 12000
+      },
+      "wav": "../audio/f2fb50fe875ef69ccc9b.wav",
+      "duration_ms": 2160
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "^嗯嗯[。！!]?$",
+      "^好的[。！!]?$",
+      "一共这几场我都记下了"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_afternoon_meetings",
+        "match_action": "start_task",
+        "match_keywords": [
+          "会议安排",
+          "十月十六",
+          "明天",
+          "下午"
+        ],
+        "required_slots": [
+          "10月16日/明天",
+          "下午"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "stale": false,
+          "text": "明天（10月16日）下午4场会：1. 14:00 B3-204 架构评审；2. 14:30 D3-204 预算复盘；3. 15:10 B3-204 接口验收；4. 15:30 B3-204 联测排期。",
+          "atomic_facts": [
+            "14:00 B3-204 架构评审",
+            "14:30 D3-204 预算复盘",
+            "15:10 B3-204 接口验收",
+            "15:30 B3-204 联测排期"
+          ]
+        }
+      }
+    ]
+  }
+}

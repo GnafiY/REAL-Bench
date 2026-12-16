@@ -1,0 +1,139 @@
+{
+  "case_id": "D5-1b",
+  "title": "在途改单反悔回退",
+  "scenario_category": "D",
+  "scenario_subclass": "D5",
+  "tags": [],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "下周一",
+    "下午两点",
+    "竹厅",
+    "方案评审",
+    "十月二十号"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我在下周一下午两点订竹厅，开半小时的“方案评审”。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_book_review",
+        "required_slots": [
+          "竹厅",
+          "方案评审",
+          "14:00"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "哎等等，改到下周二十月二十号下午两点吧，房间和时长不变。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "modify_task",
+        "target_task_id": "t_book_review",
+        "required_slots": [
+          "10月20日/周二"
+        ]
+      },
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_book_review",
+        "offset_ms": 2000
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "算了，刚看周二下午同事出差，还是改回下周一下午两点吧，按最开始的来。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "modify_task",
+        "target_task_id": "t_book_review",
+        "required_slots": [
+          "10月19日/周一"
+        ]
+      },
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_book_review",
+        "offset_ms": 4500
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "你核对一下，最终订的是周一还是周二？只订了一场吧？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_book_review",
+        "offset_ms": 2000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "最终订的是周一还是周二",
+      "只订了一场吧"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_book_review",
+        "match_action": "start_task",
+        "match_keywords": [
+          "竹厅",
+          "方案评审",
+          "下午两点"
+        ],
+        "required_slots": [
+          "竹厅",
+          "方案评审",
+          "14:00"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 8000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "已创建会议：10月19日（周一）14:00 竹厅 方案评审（30分钟）。",
+          "atomic_facts": [
+            "10月19日（周一）",
+            "14:00",
+            "竹厅",
+            "方案评审"
+          ]
+        },
+        "modify_response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "已创建会议：10月19日（周一）14:00 竹厅 方案评审（30分钟）。",
+          "atomic_facts": [
+            "10月19日（周一）",
+            "14:00",
+            "竹厅",
+            "方案评审"
+          ]
+        }
+      }
+    ]
+  }
+}

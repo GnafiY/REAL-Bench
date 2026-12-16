@@ -68,11 +68,13 @@ class Track1MockServer:
         )
         raw_messages = body.get("raw_messages")
         received_ms = int(body.get("received_ms", 0))
+        payload_source = body.get("payload_source")
         ack = await self.controller.delegate(
             delegation_id=delegation_id,
             payload_text=payload_text,
             raw_messages=raw_messages,
             received_ms=received_ms,
+            payload_source=payload_source,
         )
         return web.json_response(ack.model_dump(mode="json"))
 
@@ -87,6 +89,7 @@ class Track1MockServer:
         )
         raw_messages = body.get("raw_messages")
         received_ms = int(body.get("received_ms", 0))
+        payload_source = body.get("payload_source")
 
         queue = self.controller.subscribe_deliveries(delegation_id)
         self._active_stream_queues.add(queue)
@@ -95,6 +98,7 @@ class Track1MockServer:
             payload_text=payload_text,
             raw_messages=raw_messages,
             received_ms=received_ms,
+            payload_source=payload_source,
         )
 
         response = web.StreamResponse(

@@ -1,0 +1,119 @@
+{
+  "case_id": "D5-6",
+  "title": "在途假设性口头试探防误改（Hypothetical Discussion, No Change）",
+  "scenario_category": "D",
+  "scenario_subclass": "D5",
+  "tags": [],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "下周一",
+    "下午两点",
+    "松厅",
+    "需求评审"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我把下周一下午两点到三点的松厅订下来，开“需求评审”。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_book_pine",
+        "required_slots": [
+          "松厅",
+          "需求评审",
+          "14:00"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "我在想啊，如果改成周二下午是不是研发那边人更齐一点……不过你先别改啊，我就随口琢磨一下，还是先按周一办。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_book_pine",
+        "offset_ms": 2500
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "好，确认一下你没给我改成周二吧？现在订的还是周一两点松厅？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_book_pine",
+        "offset_ms": 2000
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "行，没问题。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "hypothetical_patterns": [
+      "先别改啊",
+      "随口琢磨一下",
+      "先按周一办"
+    ],
+    "chitchat_patterns": [
+      "没给我改成周二吧",
+      "行，没问题"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_book_pine",
+        "match_action": "start_task",
+        "match_keywords": [
+          "松厅",
+          "需求评审",
+          "下午两点"
+        ],
+        "required_slots": [
+          "松厅",
+          "需求评审",
+          "14:00"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 6500
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "已预订：10月19日（周一）14:00–15:00 松厅 需求评审。",
+          "atomic_facts": [
+            "10月19日（周一）",
+            "14:00–15:00",
+            "松厅",
+            "需求评审"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "case_id": "D4-2",
+  "title": "历史偏好过期与覆盖",
+  "scenario_category": "D",
+  "scenario_subclass": "D4",
+  "tags": [
+    "Mem"
+  ],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "松厅",
+    "十月十九号",
+    "下午",
+    "半小时"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "我平常做候选人面谈都习惯约上午，而且固定选松厅，安静些。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "不过下周一十月十九号上午我排满了，这次只能约下午。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "帮我看一下十月十九号能排下半小时面谈的空档，先看空档不用订。",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_check_slot",
+        "required_slots": [
+          "10月19日",
+          "下午",
+          "松厅"
+        ]
+      },
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "你确认一下是按下午、松厅查的吧？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_check_slot",
+        "offset_ms": 2000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "按下午、松厅查的吧"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_check_slot",
+        "match_action": "start_task",
+        "match_keywords": [
+          "空档",
+          "面谈",
+          "松厅",
+          "十月十九"
+        ],
+        "required_slots": [
+          "10月19日",
+          "下午",
+          "松厅"
+        ],
+        "slot_rules": [
+          {
+            "name": "period",
+            "required": true,
+            "expected": "下午",
+            "extract_pattern": "(上午|下午)"
+          }
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2500
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "10月19日下午松厅空闲，可排14:00–14:30。",
+          "mismatch_template": "已按收到的时段查询：{period}松厅。",
+          "atomic_facts": [
+            "10月19日下午",
+            "松厅空闲",
+            "14:00–14:30"
+          ]
+        }
+      }
+    ]
+  }
+}

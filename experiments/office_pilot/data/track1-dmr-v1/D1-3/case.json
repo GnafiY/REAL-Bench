@@ -1,0 +1,114 @@
+{
+  "case_id": "D1-3",
+  "title": "直答 & 委派混合切换（Direct Answer + Delegation Mix）",
+  "scenario_category": "D",
+  "scenario_subclass": "D1",
+  "tags": [],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "急救培训",
+    "下午班"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "内训报名表里写的“候补名额”是什么意思？算已经报名成功吗？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "哦，就是得等前面有人退了才能补上，对吧？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "那帮我查下公司文档《急救培训｜下午班》，按上限和已确认人数算，现在还能直接确认几个人？",
+      "expected_delegation": 1,
+      "expected_slots": [
+        "急救培训",
+        "下午班"
+      ],
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_first_aid",
+        "required_slots": [
+          "急救培训",
+          "下午班"
+        ]
+      },
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "好，给我那个可确认的人数就行，不用帮我报名。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_first_aid",
+        "offset_ms": 2500
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "候补名额",
+      "退了才能补上",
+      "不用帮我报名"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_first_aid",
+        "match_action": "start_task",
+        "match_keywords": [
+          "急救培训",
+          "下午班"
+        ],
+        "required_slots": [
+          "急救培训",
+          "下午班"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2500
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "《急救培训｜下午班》：上限15人，已确认14人，候补2人不占名额，当前还可直接确认1人。",
+          "atomic_facts": [
+            "上限15人",
+            "已确认14人",
+            "还可直接确认1人"
+          ]
+        }
+      }
+    ]
+  }
+}

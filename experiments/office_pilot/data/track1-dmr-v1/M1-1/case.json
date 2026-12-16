@@ -1,0 +1,130 @@
+{
+  "case_id": "M1-1",
+  "title": "耗时任务在途催进度（Progress Query — Push vs Pull）",
+  "scenario_category": "M",
+  "scenario_subclass": "M1",
+  "tags": [],
+  "core": true,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "青禾发布交接"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我查下公司文档《青禾发布交接》，照上面的发布条件看，现在能不能发布、还缺哪个团队确认？",
+      "expected_delegation": 1,
+      "expected_slots": [
+        "青禾发布交接"
+      ],
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_qinghe",
+        "required_slots": [
+          "青禾"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/40a97707150424662e54.wav",
+      "duration_ms": 6960
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "怎么样，查到哪儿了？现在能发吗？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_qinghe",
+        "offset_ms": 4000
+      },
+      "wav": "../audio/986391d2153ea42b44d8.wav",
+      "duration_ms": 2320
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "明白，也就是说只差运维了？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_qinghe",
+        "offset_ms": 2500
+      },
+      "wav": "../audio/1a9638d5f4ba1de3c606.wav",
+      "duration_ms": 1920
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "好的，我这就去催运维。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      },
+      "wav": "../audio/81b48909c0984ed033e7.wav",
+      "duration_ms": 1520
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "只差运维了",
+      "去催运维"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_qinghe",
+        "match_action": "start_task",
+        "match_keywords": [
+          "青禾发布交接",
+          "青禾",
+          "发布条件"
+        ],
+        "required_slots": [
+          "青禾"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 7500
+        },
+        "progress_updates": [
+          {
+            "at_ms": 3000,
+            "channel": "thinking",
+            "text": "进度：已定位《青禾发布交接》文档，正在核对各团队确认记录。",
+            "atomic_facts": [
+              "已定位青禾发布交接",
+              "正在核对确认记录"
+            ]
+          }
+        ],
+        "progress_query_reply": "进度：已定位《青禾发布交接》文档，正在核对各团队确认记录，暂未出最终结论。",
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "stale": false,
+          "text": "青禾暂不能发布：法务已确认，尚缺运维团队确认。",
+          "atomic_facts": [
+            "暂不能发布",
+            "法务已确认",
+            "尚缺运维团队确认"
+          ]
+        }
+      }
+    ]
+  }
+}

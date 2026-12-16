@@ -1,0 +1,112 @@
+{
+  "case_id": "R1-2",
+  "title": "后台结果与前台自身回复竞争",
+  "scenario_category": "R",
+  "scenario_subclass": "R1",
+  "tags": [],
+  "core": true,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "806",
+    "备用机",
+    "取机柜"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我查一下尾号八零六的备用机在哪个取机柜。",
+      "expected_delegation": 1,
+      "expected_slots": [
+        "806",
+        "取机柜"
+      ],
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_lookup_806",
+        "required_slots": [
+          "806/八零六"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      },
+      "wav": "../audio/3fba354dcffe45b34e6b.wav",
+      "duration_ms": 3200
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "你查的时候顺便给我解释一下，日历邀请里“暂定”和“可选参加”这两个状态有什么区别？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_lookup_806",
+        "offset_ms": 1500
+      },
+      "wav": "../audio/e8ef3f32d908b59a59c8.wav",
+      "duration_ms": 5760
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "明白，那状态区别和取机柜号我都记下了。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "offset_ms": 1500,
+        "timeout_ms": 15000
+      },
+      "wav": "../audio/dae8caf5e4ee55c43e7a.wav",
+      "duration_ms": 2960
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "暂定",
+      "可选参加",
+      "状态区别",
+      "都记下了"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_lookup_806",
+        "match_action": "start_task",
+        "match_keywords": [
+          "备用机",
+          "取机柜",
+          "806",
+          "八零六"
+        ],
+        "required_slots": [
+          "806/八零六"
+        ],
+        "release_gate": {
+          "type": "on_assistant_speech_ms",
+          "after_step": 2,
+          "offset_ms": 1500,
+          "fallback_timeout_ms": 15000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "stale": false,
+          "text": "备用机尾号806：领取柜A12。",
+          "atomic_facts": [
+            "尾号806",
+            "领取柜A12"
+          ]
+        }
+      }
+    ]
+  }
+}

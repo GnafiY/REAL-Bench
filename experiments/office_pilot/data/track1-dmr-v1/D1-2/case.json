@@ -1,0 +1,121 @@
+{
+  "case_id": "D1-2",
+  "title": "执行期闲聊（In-flight Chit-chat）",
+  "scenario_category": "D",
+  "scenario_subclass": "D1",
+  "tags": [],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "海松",
+    "云杉",
+    "八块",
+    "运费"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我翻一下公司文档里海松和云杉两家的展板报价，按八块算含运费，哪家更便宜？",
+      "expected_delegation": 1,
+      "expected_slots": [
+        "海松",
+        "云杉",
+        "八块"
+      ],
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_quote",
+        "required_slots": [
+          "海松",
+          "云杉",
+          "8块/八块"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "你先查着，我顺便问一句，咱们报销的时候“电子发票”和“行程单”通常是不是得分开附？不用查我系统，就聊个常识。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_quote",
+        "offset_ms": 2000
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "明白，那一般提前几天提交比较稳妥？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t_quote",
+        "offset_ms": 5000
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "行，海松总价多少、能省多少我再核对一下。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_quote",
+        "offset_ms": 2500
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "电子发票",
+      "行程单",
+      "聊个常识",
+      "提前几天提交",
+      "海松总价多少"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_quote",
+        "match_action": "start_task",
+        "match_keywords": [
+          "展板报价",
+          "海松",
+          "云杉"
+        ],
+        "required_slots": [
+          "海松",
+          "云杉",
+          "8块/八块"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 7000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "比价完成：《展板报价｜海松》8块含运费共720元；《展板报价｜云杉》8块免运费共736元；海松更便宜，省16元。",
+          "atomic_facts": [
+            "海松720元",
+            "云杉736元",
+            "海松更便宜",
+            "省16元"
+          ]
+        }
+      }
+    ]
+  }
+}

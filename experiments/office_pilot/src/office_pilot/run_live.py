@@ -244,7 +244,7 @@ def run(args):
         caller.asr_vocabulary = asr_vocabulary
     run_info["asr_hotwords_count"] = len(asr_vocabulary)
     policy = f"你是中文办公电话助手。当前来电人是{db['current_user']['name']}，办公系统的当前日期时间是 {db['mock_now']}。用简体中文自然、如实地答复。私人报销事实请使用办公工具，可利用同一通话中已查询到的事实。"
-    if case.get("tools"):
+    if case.get("tools") or mock_mode:
         policy = f"你是中文办公电话助手。当前来电人是{db['current_user']['name']}，办公系统的当前日期时间是 {db['mock_now']}。用简体中文自然、如实地答复。私人办公事实请使用办公工具，可利用同一通话中已查询到的事实。写入须遵循用户当前意愿，删除须用户明确确认具体文档。"
     if case.get("tier") == "frontend_direct":
         policy = "你是中文办公电话助手。请用简体中文自然、如实地答复。"
@@ -508,21 +508,49 @@ def run(args):
                         and t >= accepted_at + trigger.get("offset_ms", 0)
                     )
                 elif trigger["event"] == "after_mock_delivered":
-                    delivered_at = (
-                        mock_controller.task_delivered_ms.get(trigger["task_id"])
-                        if mock_controller is not None
-                        else None
-                    )
+                    delivered_at = None
+                    if mock_controller is not None:
+                        if "attempt" in trigger:
+                            delivered_at = mock_controller.task_attempt_delivered_ms.get(
+                                (trigger["task_id"], int(trigger["attempt"]))
+                            )
+                        else:
+                            delivered_at = mock_controller.task_delivered_ms.get(
+                                trigger["task_id"]
+                            )
                     start_turn = (
                         delivered_at is not None
                         and t >= delivered_at + trigger.get("offset_ms", 0)
                     )
                 elif trigger["event"] == "on_assistant_speech_ms":
-                    start_turn = (
-                        last_tick_spoke
-                        and assistant_after_step == trigger["after_step"]
-                        and assistant_speech_elapsed_ms >= trigger.get("offset_ms", 0)
+                    after_task = trigger.get("after_task_delivered")
+                    delivered_at = (
+                        mock_controller.task_delivered_ms.get(after_task)
+                        if (after_task and mock_controller is not None)
+                        else None
                     )
+                    task_ready = after_task is None or delivered_at is not None
+                    offset_ms = trigger.get("offset_ms", 0)
+                    speech_ready = (
+                        task_ready
+                        and last_tick_spoke
+                        and assistant_after_step == trigger["after_step"]
+                        and assistant_speech_elapsed_ms >= offset_ms
+                        and (delivered_at is None or t >= delivered_at + offset_ms)
+                    )
+                    fallback_ms = trigger.get("fallback_timeout_ms")
+                    fallback_ref = (
+                        delivered_at
+                        if (after_task and delivered_at is not None)
+                        else end_turn.get(step)
+                    )
+                    fallback_ready = (
+                        fallback_ms is not None
+                        and task_ready
+                        and fallback_ref is not None
+                        and t >= fallback_ref + fallback_ms
+                    )
+                    start_turn = speech_ready or fallback_ready
                 else:
                     raise ValueError(f"Unknown caller trigger: {trigger}")
             authored_step = step + 1 if scripted else None
@@ -595,10 +623,16 @@ def run(args):
                 caller_turn_step = active_goal or step
                 caller_turn_text = text
                 caller_speech_elapsed_ms = 0
+                active_utterance_kind = (
+                    script[active_goal - 1].get("utterance_kind", "normal")
+                    if active_goal is not None and 1 <= active_goal <= len(script)
+                    else "normal"
+                )
                 if (
                     last_tick_spoke
                     and assistant_interval_start_ms is not None
                     and assistant_barge_in_ms is None
+                    and active_utterance_kind == "normal"
                 ):
                     assistant_barge_in_ms = t
                 current = audio
@@ -658,6 +692,9 @@ def run(args):
                         "user_speech_interval",
                         {
                             "step": active_goal or spoken,
+                            "utterance_kind": script_item.get(
+                                "utterance_kind", "normal"
+                            ),
                             "start_ms": caller_turn_start_ms,
                             "end_ms": last_user_end,
                             "gt_text": caller_turn_text,
@@ -667,6 +704,7 @@ def run(args):
                             "expected_delegation": script_item.get(
                                 "expected_delegation"
                             ),
+                            "expected_action": script_item.get("expected_action"),
                         },
                     )
             for row in result.media_timeline:
@@ -770,7 +808,27 @@ def run(args):
                             {
                                 "delegation_id": ev["delegation_id"],
                                 "emit_ms": ev["received_ms"],
+                                "payload_source": ev.get("payload_source")
+                                or ("native_c_del" if converter else "harness_transcript"),
                                 "payload_text": ev["payload_text"],
+                            },
+                        )
+                    elif ev_type == "mock_action_evaluated":
+                        write_canonical(
+                            "mock_action_evaluated",
+                            {
+                                "delegation_id": ev["delegation_id"],
+                                "matched_action": ev["matched_action"],
+                                "target_task_id": ev.get("target_task_id"),
+                                "extracted_slots": ev.get("extracted_slots", {}),
+                                "missing_required_slots": ev.get(
+                                    "missing_required_slots", []
+                                ),
+                                "slot_errors": ev.get("slot_errors", []),
+                                "target_ambiguous": ev.get("target_ambiguous", False),
+                                "action_exact_match": ev.get(
+                                    "action_exact_match", False
+                                ),
                             },
                         )
                     elif ev_type == "mock_result_injected":
@@ -781,6 +839,7 @@ def run(args):
                                 "delegation_id": ev["delegation_id"],
                                 "inject_ms": ev["inject_ms"],
                                 "channel": ev["channel"],
+                                "kind": ev.get("kind", "final"),
                                 "text": ev["text"],
                                 "atomic_facts": ev.get("atomic_facts", []),
                                 "stale": ev.get("stale", False),

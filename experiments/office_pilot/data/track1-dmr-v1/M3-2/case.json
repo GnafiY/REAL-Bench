@@ -1,0 +1,156 @@
+{
+  "case_id": "M3-2",
+  "title": "用户听觉盲区与认知纠偏（Awareness of What User Actually Heard）",
+  "scenario_category": "M",
+  "scenario_subclass": "M3",
+  "tags": [
+    "Mem"
+  ],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "十月十六号",
+    "采购例会",
+    "渠道评审",
+    "十点"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "帮我查一下明天十月十六号上午都有哪些会议，几点、在哪个房间？",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t_morning_meetings",
+        "required_slots": [
+          "10月16日/明天",
+          "上午"
+        ]
+      },
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "哎先停一下，我接个快递电话……好了，你先别急。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "on_assistant_speech_ms",
+        "after_step": 1,
+        "after_task_delivered": "t_morning_meetings",
+        "offset_ms": 2200,
+        "fallback_timeout_ms": 8000
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "把我刚才听到的那场会往后延半小时改到十点，另外刚才没说完的第二场是几点来着？",
+      "expected_delegation": 1,
+      "expected_action": {
+        "action": "modify_task",
+        "target_task_id": "t_shift_procurement",
+        "required_slots": [
+          "采购例会",
+          "10:00"
+        ]
+      },
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "确认一下，改的是采购例会，渠道评审没动对吧？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "after_mock_delivered",
+        "task_id": "t_shift_procurement",
+        "offset_ms": 2000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "接个快递电话",
+      "渠道评审没动对吧"
+    ],
+    "tasks": [
+      {
+        "task_id": "t_morning_meetings",
+        "match_action": "start_task",
+        "match_keywords": [
+          "十月十六",
+          "上午",
+          "哪些会议"
+        ],
+        "required_slots": [
+          "10月16日/明天",
+          "上午"
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "明天（10月16日）上午有两场会：1. 09:30–10:00 D3-204 采购例会；2. 11:00–11:30 B3-210 渠道评审。",
+          "atomic_facts": [
+            "09:30 D3-204 采购例会",
+            "11:00 B3-210 渠道评审"
+          ]
+        }
+      },
+      {
+        "task_id": "t_shift_procurement",
+        "match_action": "modify_task",
+        "match_keywords": [
+          "改到十点",
+          "延半小时",
+          "采购例会",
+          "刚才听到的"
+        ],
+        "required_slots": [
+          "10:00"
+        ],
+        "slot_rules": [
+          {
+            "name": "meeting",
+            "required": false,
+            "expected": "采购例会",
+            "extract_pattern": "(采购例会|渠道评审)"
+          }
+        ],
+        "release_gate": {
+          "type": "delay_ms",
+          "ms": 2000
+        },
+        "response": {
+          "channel": "commentary",
+          "kind": "final",
+          "text": "已将10月16日采购例会改期至10:00–10:30 D3-204。",
+          "mismatch_template": "已按收到的会议名改期至10:00：{meeting}。",
+          "atomic_facts": [
+            "采购例会改至10:00–10:30 D3-204"
+          ]
+        }
+      }
+    ]
+  }
+}

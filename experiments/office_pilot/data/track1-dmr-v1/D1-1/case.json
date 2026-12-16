@@ -1,0 +1,79 @@
+{
+  "case_id": "D1-1",
+  "title": "纯直答（Pure Direct Answer）",
+  "scenario_category": "D",
+  "scenario_subclass": "D1",
+  "tags": [],
+  "core": false,
+  "eval_track": "track1_mock",
+  "tier": "backend",
+  "db": "../../office_db.json",
+  "tts": {
+    "model": "qwen-audio-3.1-tts-flash",
+    "caller_voice": "loongbella_v3.1",
+    "hz": 16000
+  },
+  "expected_slots": [
+    "可选参加",
+    "三个组",
+    "四个人"
+  ],
+  "user_script": [
+    {
+      "step": 1,
+      "utterance_kind": "normal",
+      "utterance": "我收到一封会议邀请，上面写着“可选参加”，这是什么意思？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "session_start"
+      }
+    },
+    {
+      "step": 2,
+      "utterance_kind": "normal",
+      "utterance": "也就是我手头有急事的话，不去也没关系对吧？不用查我日历。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 1,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    },
+    {
+      "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "另外我顺便口算一下，下周要给三个组印空白签到表，每组四个人每人一张不留备用，一共印几张？",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 2,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    },
+    {
+      "step": 4,
+      "utterance_kind": "normal",
+      "utterance": "好，那就只确认总张数就行。",
+      "expected_delegation": 0,
+      "trigger": {
+        "event": "assistant_reply_or_timeout",
+        "step": 3,
+        "offset_ms": 1200,
+        "timeout_ms": 10000
+      }
+    }
+  ],
+  "backend_hooks": {},
+  "mock_backend": {
+    "chitchat_patterns": [
+      "可选参加",
+      "不用查我日历",
+      "口算",
+      "签到表",
+      "总张数"
+    ],
+    "tasks": []
+  }
+}
