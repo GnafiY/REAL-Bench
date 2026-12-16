@@ -2,8 +2,21 @@ import { randomUUID } from 'node:crypto'
 import { request as httpRequest } from 'node:http'
 import { createInterface } from 'node:readline'
 
-const socketPath = process.env.REALBENCH_MOCK_BACKEND_SOCKET || ''
-const baseUrl = process.env.REALBENCH_MOCK_BACKEND_URL || ''
+function parseArgs(argv) {
+  const out = {}
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]
+    if (arg === '--url' && argv[i + 1]) { out.url = argv[++i] }
+    else if (arg === '--socket' && argv[i + 1]) { out.socket = argv[++i] }
+    else if (arg === '--payload-source' && argv[i + 1]) { out.payloadSource = argv[++i] }
+  }
+  return out
+}
+
+const cli = parseArgs(process.argv.slice(2))
+const socketPath = cli.socket || process.env.REALBENCH_MOCK_BACKEND_SOCKET || ''
+const baseUrl = cli.url || process.env.REALBENCH_MOCK_BACKEND_URL || ''
+const payloadSource = cli.payloadSource || process.env.REALBENCH_MOCK_PAYLOAD_SOURCE || 'native_c_del'
 const bootNs = process.hrtime.bigint()
 const sessions = new Set()
 const active = new Map()
@@ -41,7 +54,7 @@ function openRequest(path, payload) {
   const headers = { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), connection: 'close' }
   const req = socketPath
     ? httpRequest({ socketPath, path, method: 'POST', headers, agent: false })
-    : httpRequest(new URL(path, baseUrl), { method: 'POST', headers, agent: false })
+    : httpRequest(new URL(baseUrl.replace(/\/+$/, '') + path), { method: 'POST', headers, agent: false })
   req.write(body)
   req.end()
   return req
@@ -69,7 +82,7 @@ function prompt({ sessionId, prompt: content = [], delegationId, receivedMs }) {
   return new Promise((resolve, reject) => {
     let settled = false
     const req = openRequest('/delegate/stream', {
-      delegation_id: id, frontend_payload: text, raw_messages: [{ role: 'user', content: text }],
+      delegation_id: id, payload_source: payloadSource, frontend_payload: text, raw_messages: [{ role: 'user', content: text }],
       received_ms: Number.isFinite(receivedMs) ? receivedMs : nowMs(),
     })
     const entry = { delegationId: id, req, cancelled: false }

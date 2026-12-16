@@ -37,6 +37,7 @@ class DiscreteTimeQwenAgentAdapter(DiscreteTimeAdapter):
         trace_path=None,
         provider=None,
         send_audio_instant=DEFAULT_SEND_AUDIO_INSTANT,
+        mock_clock_ms=None,
     ):
         if reasoning_effort is not None:
             raise ValueError("Configure reasoning on the Qwen system")
@@ -60,6 +61,7 @@ class DiscreteTimeQwenAgentAdapter(DiscreteTimeAdapter):
             config,
             trace_path,
             locale="zh-CN" if language in ("zh", "zh-CN") else "en-US",
+            mock_clock_ms=mock_clock_ms,
         )
         self._bg_loop = BackgroundAsyncLoop()
         self._connected = False

@@ -30,10 +30,24 @@ class QwenAgentProvider:
     """Keep a continuous event receiver while the orchestrator executes tools."""
 
     def __init__(
-        self, config, trace_path: Path | None = None, runtime=None, *, locale="en-US"
+        self,
+        config,
+        trace_path: Path | None = None,
+        runtime=None,
+        *,
+        locale="en-US",
+        mock_controller=None,
+        mock_clock_ms=None,
     ):
         self.config = config
         self.locale = locale
+        self.mock_controller = (
+            mock_controller
+            if mock_controller is not None
+            else getattr(config, "mock_backend_controller", None)
+        )
+        self.mock_clock_ms = mock_clock_ms
+        self._mock_tasks: set[asyncio.Task] = set()
         self.runtime = runtime or DockerRuntime(config)
         if isinstance(self.runtime, DockerRuntime) and trace_path:
             self.runtime.diagnostics_path = trace_path.with_suffix(".container.log")
@@ -327,19 +341,25 @@ class QwenAgentProvider:
                     if asyncio.get_running_loop().time() >= deadline:
                         raise RuntimeError("Qwen bridge did not start")
                     await asyncio.sleep(0.1)
-            await self.send(
-                {
-                    "type": "initialize",
-                    "protocol": 1,
-                    "session_id": self.session_id,
-                    "policy": system_prompt,
-                    "locale": self.locale,
-                    "tools": [tool.openai_schema["function"] for tool in tools],
-                    "diagnostics_enabled": self.diagnostics_enabled,
-                    "persistent_tasks_enabled": self.persistent_tasks_enabled,
-                    "tool_timeout_ms": round(self.config.tool_timeout_seconds * 1000),
-                }
-            )
+            init_payload = {
+                "type": "initialize",
+                "protocol": 1,
+                "session_id": self.session_id,
+                "policy": system_prompt,
+                "locale": self.locale,
+                "tools": [tool.openai_schema["function"] for tool in tools],
+                "diagnostics_enabled": self.diagnostics_enabled,
+                "persistent_tasks_enabled": self.persistent_tasks_enabled,
+                "tool_timeout_ms": round(self.config.tool_timeout_seconds * 1000),
+            }
+            if self.mock_controller is not None or getattr(
+                self.config, "mock_backend", False
+            ):
+                init_payload["mock_backend"] = True
+                init_payload["mock_payload_source"] = getattr(
+                    self.config, "delegation_payload_source", "native_c_del"
+                )
+            await self.send(init_payload)
             remaining = max(0.1, deadline - asyncio.get_running_loop().time())
             async with asyncio.timeout(remaining):
                 while True:
@@ -403,6 +423,109 @@ class QwenAgentProvider:
             except asyncio.TimeoutError:
                 continue
 
+    def _spawn_mock_task(self, coro) -> None:
+        task = asyncio.create_task(coro)
+        self._mock_tasks.add(task)
+        task.add_done_callback(self._mock_tasks.discard)
+
+    async def _handle_mock_delegate(self, event: dict) -> None:
+        controller = self.mock_controller
+        request_id = event.get("request_id")
+        if controller is None or not request_id:
+            return
+        delegation_id = str(event.get("delegation_id") or request_id)
+        payload_text = str(
+            event.get("frontend_payload")
+            if event.get("frontend_payload") is not None
+            else event.get("payload_text", "")
+        )
+        raw_messages = event.get("raw_messages")
+        received_ms = (
+            self.mock_clock_ms()
+            if self.mock_clock_ms is not None
+            else int(event.get("received_ms", 0))
+        )
+        payload_source = event.get("payload_source") or getattr(
+            self.config, "delegation_payload_source", "native_c_del"
+        )
+        queue = controller.subscribe_deliveries(delegation_id)
+        try:
+            ack = await controller.delegate(
+                delegation_id=delegation_id,
+                payload_text=payload_text,
+                raw_messages=raw_messages,
+                received_ms=received_ms,
+                payload_source=payload_source,
+            )
+            await self.send(
+                {
+                    "type": "mock_ack",
+                    "request_id": request_id,
+                    "ack": ack.model_dump(mode="json"),
+                }
+            )
+            while True:
+                delivery = await queue.get()
+                if delivery is None:
+                    break
+                await self.send(
+                    {
+                        "type": "mock_delivery",
+                        "request_id": request_id,
+                        "delivery": delivery.model_dump(mode="json"),
+                    }
+                )
+            record = controller.task_table.get_by_delegation(delegation_id)
+            cancelled = record is not None and record.status == "CANCELLED"
+            await self.send(
+                {
+                    "type": "mock_done",
+                    "request_id": request_id,
+                    "cancelled": cancelled,
+                }
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            if self.is_connected:
+                with contextlib.suppress(Exception):
+                    await self.send(
+                        {
+                            "type": "mock_done",
+                            "request_id": request_id,
+                            "cancelled": True,
+                            "error": str(exc),
+                        }
+                    )
+
+    async def _handle_mock_cancel(self, event: dict) -> None:
+        controller = self.mock_controller
+        request_id = event.get("request_id")
+        if controller is None or not request_id:
+            return
+        received_ms = (
+            self.mock_clock_ms()
+            if self.mock_clock_ms is not None
+            else int(event.get("received_ms", 0))
+        )
+        try:
+            ack = await controller.cancel(
+                task_id=event.get("task_id"),
+                delegation_id=event.get("delegation_id"),
+                received_ms=received_ms,
+            )
+            await self.send(
+                {
+                    "type": "mock_cancel_ack",
+                    "request_id": request_id,
+                    "ack": ack.model_dump(mode="json"),
+                }
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            pass
+
     async def _read(self):
         try:
             async for raw in self.ws:
@@ -410,6 +533,12 @@ class QwenAgentProvider:
                 self.record(event)
                 if event.get("type") == "error":
                     raise self._bridge_error(event, "Qwen bridge error", "receive")
+                if event.get("type") == "mock_delegate":
+                    self._spawn_mock_task(self._handle_mock_delegate(event))
+                    continue
+                if event.get("type") == "mock_cancel":
+                    self._spawn_mock_task(self._handle_mock_cancel(event))
+                    continue
                 if event.get("type", "").startswith("diagnostic_backend") or event.get(
                     "type"
                 ) in {
@@ -476,6 +605,13 @@ class QwenAgentProvider:
             runtime_closed = False
 
             async def reader_close():
+                if self._mock_tasks:
+                    tasks = list(self._mock_tasks)
+                    for task in tasks:
+                        task.cancel()
+                    with contextlib.suppress(Exception):
+                        await asyncio.gather(*tasks, return_exceptions=True)
+                    self._mock_tasks.clear()
                 if self.reader:
                     self.reader.cancel()
                     done, _ = await asyncio.wait(

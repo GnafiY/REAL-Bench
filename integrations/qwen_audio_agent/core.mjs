@@ -102,6 +102,128 @@ export function composePolicy(originalPrompt, policy, locale = 'en-US') {
   return combined
 }
 
+export function composeLivePolicy(originalPrompt, policy, locale = 'en-US') {
+  if (!['en-US', 'zh-CN'].includes(locale)) throw new Error('Unsupported office locale')
+  const combined = `${originalPrompt}\n\n# Evaluation business environment\n\n`
+    + `Respond to the user in ${locale === 'zh-CN' ? 'Mandarin Chinese' : 'English'}. `
+    + 'Delegate requests that require office records or actions to the backend Agent. '
+    + 'The following policy governs the simulated application environment. '
+    + 'Its scenario dates and authoritative clock take precedence over the host computer date.\n\n'
+    + policy
+  if ([...combined].length > 16000) throw new Error('Full live policy exceeds Qwen prompt limit')
+  return combined
+}
+
+export class MockBackendProxy {
+  constructor({ send }) {
+    this.send = send
+    this.streams = new Map()
+    this.cancels = new Map()
+    this.closed = false
+  }
+
+  async _readJson(request) {
+    const chunks = []
+    let size = 0
+    for await (const chunk of request) {
+      size += chunk.length
+      if (size > 16 * 1024 * 1024) throw new Error('Mock backend request too large')
+      chunks.push(chunk)
+    }
+    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+  }
+
+  async handleHttp(request, response, prefix) {
+    if (this.closed) { response.writeHead(503); response.end(); return }
+    if (request.method !== 'POST') { response.writeHead(405); response.end(); return }
+    const suffix = (request.url || '').slice(prefix.length)
+    const body = await this._readJson(request)
+    if (suffix === '/delegate/stream') {
+      const requestId = randomUUID()
+      response.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8' })
+      this.streams.set(requestId, response)
+      response.on('close', () => { this.streams.delete(requestId) })
+      this.send({
+        type: 'mock_delegate',
+        request_id: requestId,
+        delegation_id: body.delegation_id || requestId,
+        payload_source: body.payload_source || 'native_c_del',
+        frontend_payload: body.frontend_payload ?? body.payload_text ?? '',
+        raw_messages: body.raw_messages ?? null,
+        received_ms: Number.isFinite(body.received_ms) ? body.received_ms : 0,
+      })
+      return
+    }
+    if (suffix === '/cancel') {
+      const requestId = randomUUID()
+      const ack = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          this.cancels.delete(requestId)
+          resolve({ cancelled: false, reason: 'cancel timed out' })
+        }, 5000)
+        this.cancels.set(requestId, { resolve, reject, timer })
+        try {
+          this.send({
+            type: 'mock_cancel',
+            request_id: requestId,
+            task_id: body.task_id ?? null,
+            delegation_id: body.delegation_id ?? null,
+            received_ms: Number.isFinite(body.received_ms) ? body.received_ms : 0,
+          })
+        } catch (err) {
+          clearTimeout(timer)
+          this.cancels.delete(requestId)
+          reject(err)
+        }
+      })
+      if (!response.destroyed) {
+        response.writeHead(200, { 'Content-Type': 'application/json' })
+        response.end(JSON.stringify(ack))
+      }
+      return
+    }
+    response.writeHead(404)
+    response.end()
+  }
+
+  handleHostMessage(message) {
+    const requestId = message.request_id
+    if (!requestId) return
+    if (message.type === 'mock_cancel_ack') {
+      const pending = this.cancels.get(requestId)
+      if (!pending) return
+      clearTimeout(pending.timer)
+      this.cancels.delete(requestId)
+      pending.resolve(message.ack || { cancelled: false })
+      return
+    }
+    const stream = this.streams.get(requestId)
+    if (!stream || stream.destroyed) return
+    if (message.type === 'mock_ack') {
+      stream.write(JSON.stringify({ type: 'ack', ...(message.ack || {}) }) + '\n')
+    } else if (message.type === 'mock_delivery') {
+      stream.write(JSON.stringify({ type: 'delivery', ...(message.delivery || {}) }) + '\n')
+    } else if (message.type === 'mock_done') {
+      stream.write(JSON.stringify({ type: 'done', cancelled: Boolean(message.cancelled) }) + '\n')
+      this.streams.delete(requestId)
+      stream.end()
+    }
+  }
+
+  close() {
+    this.closed = true
+    for (const stream of this.streams.values()) {
+      if (!stream.destroyed) stream.end()
+    }
+    this.streams.clear()
+    for (const { resolve, timer } of this.cancels.values()) {
+      clearTimeout(timer)
+      resolve({ cancelled: false, reason: 'proxy closed' })
+    }
+    this.cancels.clear()
+  }
+}
+
 export async function serveMcp(request, response, broker) {
   if (request.method !== 'POST') { response.writeHead(405); response.end(); return }
   let message

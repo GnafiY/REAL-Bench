@@ -1,7 +1,8 @@
 """Serializable settings for the complete Qwen Audio Agent system."""
 
 import re
-from typing import Literal
+from typing import Any, Literal
+from urllib.parse import urlencode, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -89,6 +90,57 @@ class SpeechToSpeechConfig(BaseModel):
         return self
 
 
+def _resolve_voice_frontend_url(base_url: str, *, provider: str, model: str) -> str:
+    """Normalize a configured HTTP/WebSocket base URL for Qwen Audio Agent frontends."""
+    raw = (base_url or "").strip()
+    if not raw:
+        return ""
+    parsed = urlsplit(raw)
+    if parsed.scheme in {"ws", "wss"} and (
+        "/live/sessions" in parsed.path or "/realtime" in parsed.path
+    ):
+        return raw
+    if provider != "openai":
+        return raw
+    base = raw.rstrip("/")
+    if base.startswith("https://"):
+        base = "wss://" + base.removeprefix("https://")
+    elif base.startswith("http://"):
+        base = "ws://" + base.removeprefix("http://")
+    api_root = base if base.endswith("/v1") else f"{base}/v1"
+    endpoint = (
+        f"{api_root}/live/sessions"
+        if model.startswith("gpt-live")
+        else f"{api_root}/realtime"
+    )
+    host = urlsplit(endpoint).hostname
+    if host and host != "api.openai.com" and "model=" not in urlsplit(endpoint).query:
+        sep = "&" if "?" in endpoint else "?"
+        endpoint = f"{endpoint}{sep}{urlencode({'model': model})}"
+    return endpoint
+
+
+class VoiceFrontendConfig(BaseModel):
+    """Explicit cloud voice frontend selection for Qwen Audio Agent Harness."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    provider: Literal["openai", "dashscope"] = "openai"
+    model: str = "gpt-live-1"
+    api_key_env: str = "OPENAI_LIVE_API_KEY"
+    base_url_env: str | None = "OPENAI_LIVE_BASE_URL"
+    voice: str = ""
+
+    @field_validator("api_key_env", "base_url_env")
+    @classmethod
+    def env_references(cls, value):
+        if value is not None and not re.fullmatch(r"[A-Z_][A-Z0-9_]*", value):
+            raise ValueError(
+                "Voice frontend settings must reference environment variable names"
+            )
+        return value
+
+
 class QwenAgentConfig(BaseModel):
     """Launch one isolated system per call; credentials are environment references."""
 
@@ -142,19 +194,64 @@ class QwenAgentConfig(BaseModel):
         default=DEFAULT_QWEN_AGENT_MAX_BUFFER_SECONDS, gt=0
     )
     speech_to_speech: SpeechToSpeechConfig | None = None
+    voice_frontend: VoiceFrontendConfig | None = None
+    mock_backend: bool = False
+    mock_backend_controller: Any = Field(default=None, exclude=True, repr=False)
     playback_sample_rate: Literal[16000, 24000] = DEFAULT_QWEN_OUTPUT_SAMPLE_RATE
+
+    @model_validator(mode="after")
+    def _validate_frontend_selection(self):
+        if self.speech_to_speech is not None and self.voice_frontend is not None:
+            raise ValueError(
+                "Configure either speech_to_speech or voice_frontend, not both"
+            )
+        return self
+
+    @property
+    def delegation_payload_source(self) -> Literal["native_c_del", "harness_transcript"]:
+        if self.voice_frontend is not None and self.voice_frontend.model.startswith(
+            "gpt-live"
+        ):
+            return "harness_transcript"
+        return "native_c_del"
 
     def resolved_environment(self) -> dict[str, str]:
         """Resolve only the shared settings needed by the container."""
         api = get_api_configuration(self.api_config_dir, "qw")
-        if not self.speech_to_speech:
+        use_mock = bool(self.mock_backend or self.mock_backend_controller is not None)
+        if not self.speech_to_speech and not self.voice_frontend:
             return api.agent_environment()
-        selected = api.agent_environment(include_realtime=False)
+        try:
+            selected = api.agent_environment(include_realtime=False)
+        except ValueError:
+            if not use_mock:
+                raise
+            selected = {}
 
         def resolve(name):
             if name not in api.values:
                 raise ValueError(f"Missing environment variable {name}")
             return api.value(name)
+
+        if self.voice_frontend is not None:
+            vf = self.voice_frontend
+            api_key = resolve(vf.api_key_env)
+            if not api_key:
+                raise ValueError(f"Missing voice frontend setting {vf.api_key_env}")
+            base_url = (
+                api.value(vf.base_url_env, "") if vf.base_url_env is not None else ""
+            ) or ""
+            realtime_url = _resolve_voice_frontend_url(
+                base_url, provider=vf.provider, model=vf.model
+            )
+            selected.update(
+                QWEN_AUDIO_REALTIME_PROVIDER=vf.provider,
+                QWEN_AUDIO_REALTIME_MODEL=vf.model,
+                QWEN_AUDIO_REALTIME_API_KEY=api_key,
+                QWEN_AUDIO_REALTIME_URL=realtime_url,
+                QWEN_AUDIO_REALTIME_VOICE=vf.voice,
+            )
+            return selected
 
         if self.speech_to_speech:
             speech = self.speech_to_speech

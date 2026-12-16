@@ -1,14 +1,14 @@
 // Embeds the Gateway using its native ACP backend, clock injection and GCP SDK.
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { randomUUID, createHash, timingSafeEqual } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { pathToFileURL } from 'node:url'
 import { WebSocketServer, WebSocket } from 'ws'
-import { ToolBroker, composePolicy, gatewayMedia, gatewayFailure, serveMcp, observeBackend } from './core.mjs'
+import { ToolBroker, composePolicy, composeLivePolicy, gatewayMedia, gatewayFailure, serveMcp, observeBackend, MockBackendProxy } from './core.mjs'
 import { startSpeechToSpeech } from './speech-runtime.mjs'
 import { observePersistentTasks } from './persistent-observer.mjs'
 import { createScenarioTimeProvider, SCENARIO_TIME_TOOL, SCENARIO_TIME_POLICY } from './scenario-time.mjs'
@@ -24,7 +24,8 @@ const qwen = '/opt/realbench-bridge/qwen-wrapper'
 const token = process.env.REALBENCH_BRIDGE_TOKEN
 if (!token) throw new Error('REALBENCH_BRIDGE_TOKEN is required')
 const mcpPath = `/mcp/${randomUUID()}`
-let controller, broker, application, gateway, client, initialized = false, closing = false
+const mockPath = `/mock-backend/${randomUUID()}`
+let controller, broker, mockProxy, application, gateway, client, initialized = false, closing = false
 let speech
 let stopPersistentObserver
 let firstFailure
@@ -32,6 +33,7 @@ const cleanupErrors = []
 const shutdown = createShutdown({
   steps: () => [
     ['persistent_observer', () => stopPersistentObserver?.()],
+    ['mock_proxy', () => mockProxy?.close()],
     ['tool_broker', () => broker?.close()],
     ['gateway_client', () => client?.stop()],
     ['gateway_application', () => application?.close()],
@@ -105,6 +107,11 @@ async function initialize(message) {
   const combined = composePolicy(original, policy, locale)
   writeFileSync(`${trial}/prompts/PROMPT.md`, combined)
   writeFileSync(`${trial}/prompts/ASSISTANT.md`, readFileSync(`${root}/config/frontend-agent/ASSISTANT.md`))
+  const livePromptPath = `${root}/config/frontend-agent/LIVE_PROMPT.md`
+  if (existsSync(livePromptPath)) {
+    const liveOriginal = readFileSync(livePromptPath, 'utf8')
+    writeFileSync(`${trial}/prompts/LIVE_PROMPT.md`, composeLivePolicy(liveOriginal, policy, locale))
+  }
   writeFileSync(`${workspace}/QWEN.md`, policy)
   const settings = {
     security: { auth: { selectedType: 'openai' } },
@@ -122,16 +129,19 @@ async function initialize(message) {
   const userQwen = `${trial}/qwen`
   mkdirSync(userQwen, { recursive: true })
   writeFileSync(`${userQwen}/settings.json`, JSON.stringify(settings), { mode: 0o600 })
+  const useMockBackend = Boolean(message.mock_backend)
   Object.assign(process.env, {
     QWAUDIO_CONFIG_DIR: `${trial}/config`, QWAUDIO_DATA_DIR: `${trial}/data`,
     QWAUDIO_STATE_DIR: `${trial}/state`, QWAUDIO_CACHE_DIR: `${trial}/cache`,
-    QWEN_CODE_WORKSPACE: workspace, AGENT_PROTOCOL: 'qwen', QWEN_CODE_BIN: qwen,
+    QWEN_CODE_WORKSPACE: workspace, AGENT_PROTOCOL: useMockBackend ? 'acp' : 'qwen', QWEN_CODE_BIN: qwen,
     QWEN_AUDIO_AGENT_BACKEND_PERMISSION_MODE: 'native',
     QWEN_AUDIO_AGENT_FRONTEND_PROMPT_DIR: `${trial}/prompts`,
   })
   // Native discovery runs after confinement, without touching shared home.
-  await promisify(execFile)(qwen, ['mcp', 'list'], { cwd: workspace, timeout: 30000 })
-  if (!broker.connected && message.tools.length) throw new Error('Qwen Code could not connect to the business MCP server')
+  if (!useMockBackend) {
+    await promisify(execFile)(qwen, ['mcp', 'list'], { cwd: workspace, timeout: 30000 })
+    if (!broker.connected && message.tools.length) throw new Error('Qwen Code could not connect to the business MCP server')
+  }
   speech = await startSpeechToSpeech({ onFailure: error => fail(error, 'speech'),
     timeoutMs: Number(process.env.REALBENCH_S2S_BOOT_TIMEOUT_MS || 120000) })
   // Set all deployment configuration BEFORE importing Qwen's config singleton.
@@ -149,17 +159,39 @@ async function initialize(message) {
   const { AcpBackendAdapter } = await import(pathToFileURL(`${root}/server/src/backend/adapters/acp/backend-adapter.mjs`))
   const { builtinMcpServers } = await import(pathToFileURL(`${root}/server/src/backend/adapters/acp/builtin-mcp.mjs`))
   const { createBackendAgentHost } = await import(pathToFileURL(`${root}/server/src/backend/backend-adapter-sdk.mjs`))
-  // ACP creates explicit per-session tool environments. Use the native
-  // constructor's composition parameter, retaining all original baseline tools,
-  // so the business environment also reaches delegated native Sessions.
-  const backend = new AcpBackendAdapter({
-    protocol: 'qwen', root: config.root, ownership: config.backendOwnership,
-    permissionMode: config.backendPermissionMode, timeoutMs: config.agentTimeoutMs,
-    ...config.backends.qwen, sessionStatePath: config.backendSessionStatePath,
-    builtinMcp: [...builtinMcpServers(), {
-      name: 'realbench', type: 'http', url: `http://127.0.0.1:${port}${mcpPath}`, headers: [],
-    }],
-  })
+  let backend
+  if (useMockBackend) {
+    mockProxy = new MockBackendProxy({ send })
+    const mockBridgeScript = process.env.REALBENCH_ACP_MOCK_BRIDGE || '/opt/realbench-bridge/acp_mock_bridge.mjs'
+    const mockUrl = process.env.REALBENCH_MOCK_BACKEND_URL || `http://127.0.0.1:${port}${mockPath}`
+    backend = new AcpBackendAdapter({
+      protocol: 'acp', root: config.root, ownership: config.backendOwnership,
+      permissionMode: config.backendPermissionMode === 'full' ? 'native' : config.backendPermissionMode,
+      timeoutMs: config.agentTimeoutMs,
+      directory: workspace,
+      cliPath: process.execPath,
+      args: [
+        mockBridgeScript,
+        '--url', mockUrl,
+        '--payload-source', message.mock_payload_source || 'native_c_del',
+      ],
+      label: 'Track 1 Mock Backend',
+      sessionStatePath: config.backendSessionStatePath,
+      builtinMcp: [],
+    })
+  } else {
+    // ACP creates explicit per-session tool environments. Use the native
+    // constructor's composition parameter, retaining all original baseline tools,
+    // so the business environment also reaches delegated native Sessions.
+    backend = new AcpBackendAdapter({
+      protocol: 'qwen', root: config.root, ownership: config.backendOwnership,
+      permissionMode: config.backendPermissionMode, timeoutMs: config.agentTimeoutMs,
+      ...config.backends.qwen, sessionStatePath: config.backendSessionStatePath,
+      builtinMcp: [...builtinMcpServers(), {
+        name: 'realbench', type: 'http', url: `http://127.0.0.1:${port}${mcpPath}`, headers: [],
+      }],
+    })
+  }
   observeBackend(backend, send, getStage, { diagnostics: Boolean(message.diagnostics_enabled) })
   application = createGatewayApplication({ autoStart: false, agent: createBackendAgentHost(backend),
     ...(scenarioTimeEnabled ? { getCurrentTimeSnapshot } : {}),
@@ -174,16 +206,17 @@ async function initialize(message) {
   const metadata = JSON.parse(readFileSync('/opt/provenance.json', 'utf8'))
   Object.assign(metadata, {
     locale,
-    qwen_code_version: execFileSync(qwen, ['--version'], { encoding: 'utf8' }).trim(),
+    qwen_code_version: useMockBackend ? null : execFileSync(qwen, ['--version'], { encoding: 'utf8' }).trim(),
     frontend_model: speech ? process.env.REALBENCH_S2S_LLM_MODEL : process.env.QWEN_AUDIO_REALTIME_MODEL || 'qwen-audio-3.1-realtime-plus',
     frontend_provider: process.env.QWEN_AUDIO_REALTIME_PROVIDER || 'dashscope',
     frontend_time_source: scenarioTimeEnabled ? 'scenario' : 'host',
     ...(scenarioTimeEnabled ? { frontend_time_tool: SCENARIO_TIME_TOOL } : {}),
     ...(speech ? { speech_to_speech: speech.metadata } : {}),
-    backend_protocol: 'qwen', backend_permission_mode: 'native',
+    backend_protocol: useMockBackend ? 'track1_mock_acp' : 'qwen',
+    backend_permission_mode: 'native',
     backend_delegation_observation: true,
-    backend_model: process.env.OPENAI_MODEL || null,
-    backend_reasoning_effort: process.env.QWEN_CODE_REASONING_EFFORT || null,
+    backend_model: useMockBackend ? 'track1_mock' : (process.env.OPENAI_MODEL || null),
+    backend_reasoning_effort: useMockBackend ? null : (process.env.QWEN_CODE_REASONING_EFFORT || null),
     sandbox: JSON.parse(readFileSync(`${trial}/sandbox-proof.json`, 'utf8')),
     policy_sha256: createHash('sha256').update(policy).digest('hex'),
     original_prompt_sha256: createHash('sha256').update(original).digest('hex'),
@@ -216,6 +249,8 @@ async function initialize(message) {
 const server = createServer((request, response) => {
   if (request.url === mcpPath && broker) {
     serveMcp(request, response, broker).catch(error => fail(error, 'mcp_transport'))
+  } else if (mockProxy && request.url?.startsWith(mockPath)) {
+    mockProxy.handleHttp(request, response, mockPath).catch(error => fail(error, 'mock_backend_proxy'))
   } else { response.writeHead(404); response.end() }
 })
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 })
@@ -257,6 +292,8 @@ sockets.on('connection', ws => {
         if (!client.send({ type: message.event, responseId: message.response_id })) throw new Error('Playback receipt rejected')
       } else if (message.type === 'tool_result') {
         broker.complete(message)
+      } else if (['mock_ack', 'mock_delivery', 'mock_done', 'mock_cancel_ack'].includes(message.type)) {
+        mockProxy?.handleHostMessage(message)
       } else throw new Error('Unknown bridge message')
     } catch (error) { fail(error, 'control_message') }
   })

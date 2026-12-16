@@ -1,0 +1,11 @@
+{
+  "image": "realbench-qwen-agent:office-zh",
+  "api_config_dir": "config",
+  "voice_frontend": {
+    "provider": "openai",
+    "model": "gpt-live-1",
+    "api_key_env": "OPENAI_LIVE_API_KEY",
+    "base_url_env": "OPENAI_LIVE_BASE_URL",
+    "voice": ""
+  }
+}

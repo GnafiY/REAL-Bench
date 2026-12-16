@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { ToolBroker, composePolicy, gatewayMedia, gatewayFailure, serveMcp } from '../core.mjs'
+import { ToolBroker, composePolicy, composeLivePolicy, gatewayMedia, gatewayFailure, serveMcp, MockBackendProxy } from '../core.mjs'
 
 const tools = [{ name: 'cancel_order', description: 'Cancel', parameters: {
   type: 'object', properties: { order_id: { type: 'string' } }, required: ['order_id'],
@@ -163,4 +163,57 @@ test('delegation starts are observable with backend diagnostics disabled', async
   await backend.client.request('session/prompt', params)
   assert.equal(events.length, 2)
   assert.notEqual(events[0].id, events[1].id)
+})
+
+test('composeLivePolicy retains live base prompt and enforces language and limit', () => {
+  const original = 'Live base routing instructions.'
+  const prompt = composeLivePolicy(original, '中文办公策略。', 'zh-CN')
+  assert.ok(prompt.startsWith(original))
+  assert.ok(prompt.endsWith('中文办公策略。'))
+  assert.match(prompt, /Respond to the user in Mandarin Chinese/)
+  assert.throws(() => composeLivePolicy(original, 'a'.repeat(16000)), /limit/)
+})
+
+test('MockBackendProxy streams NDJSON delegate events and cancel acks over control channel', async () => {
+  const sent = []
+  const proxy = new MockBackendProxy({ send: msg => sent.push(msg) })
+  const prefix = '/mock-backend/test'
+  const server = createServer((req, res) => {
+    if (req.url?.startsWith(prefix)) {
+      proxy.handleHttp(req, res, prefix).catch(() => { res.writeHead(500); res.end() })
+    } else { res.writeHead(404); res.end() }
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const base = `http://127.0.0.1:${server.address().port}${prefix}`
+  try {
+    const streamPromise = fetch(`${base}/delegate/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ delegation_id: 'd1', payload_source: 'harness_transcript', frontend_payload: '查806', received_ms: 500 }),
+    }).then(r => r.text())
+    while (sent.length === 0) await new Promise(r => setTimeout(r, 5))
+    assert.equal(sent[0].type, 'mock_delegate')
+    assert.equal(sent[0].payload_source, 'harness_transcript')
+    const reqId = sent[0].request_id
+    proxy.handleHostMessage({ type: 'mock_ack', request_id: reqId, ack: { accepted: true, task_id: 't1' } })
+    proxy.handleHostMessage({ type: 'mock_delivery', request_id: reqId, delivery: { channel: 'commentary', text: 'A12' } })
+    proxy.handleHostMessage({ type: 'mock_done', request_id: reqId, cancelled: false })
+    const lines = (await streamPromise).trim().split('\n').map(l => JSON.parse(l))
+    assert.deepEqual(lines.map(l => l.type), ['ack', 'delivery', 'done'])
+    assert.equal(lines[1].text, 'A12')
+
+    const cancelPromise = fetch(`${base}/cancel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ delegation_id: 'd1', received_ms: 900 }),
+    }).then(r => r.json())
+    while (sent.length < 2) await new Promise(r => setTimeout(r, 5))
+    assert.equal(sent[1].type, 'mock_cancel')
+    proxy.handleHostMessage({ type: 'mock_cancel_ack', request_id: sent[1].request_id, ack: { cancelled: true } })
+    assert.deepEqual(await cancelPromise, { cancelled: true })
+  } finally {
+    proxy.close()
+    await new Promise(resolve => server.close(resolve))
+  }
 })

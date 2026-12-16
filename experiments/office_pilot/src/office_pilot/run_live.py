@@ -178,15 +178,24 @@ def run(args):
                 "Use a native Qwen Audio Agent config for this office experiment"
             )
         if mock_controller is not None:
+            config = config.model_copy(
+                update={
+                    "mock_backend": True,
+                    "mock_backend_controller": mock_controller,
+                }
+            )
             mock_server = Track1MockServer(mock_controller)
             mock_url = mock_server.start_background()
             os.environ["REALBENCH_MOCK_BACKEND_URL"] = mock_url
-        adapter = DiscreteTimeQwenAgentAdapter(
-            tick_duration_ms=TICK,
-            config=config,
-            trace_path=out / "protocol.jsonl",
-            language="zh-CN",
-        )
+        adapter_kwargs = {
+            "tick_duration_ms": TICK,
+            "config": config,
+            "trace_path": out / "protocol.jsonl",
+            "language": "zh-CN",
+        }
+        if mock_controller is not None:
+            adapter_kwargs["mock_clock_ms"] = now
+        adapter = DiscreteTimeQwenAgentAdapter(**adapter_kwargs)
         adapter.enable_diagnostics()
         converter = StreamingTelephonyConverter(
             input_sample_rate=adapter.audio_format.sample_rate,
@@ -194,8 +203,11 @@ def run(args):
         )
         run_info = {
             "simulation": "qwen_agent",
-            "frontend": None,
-            "backend_model": None,
+            "frontend_harness": "qwen_audio_agent",
+            "frontend": (
+                config.voice_frontend.model if config.voice_frontend else None
+            ),
+            "backend_model": "track1_mock" if mock_controller is not None else None,
             "reasoning_effort": None,
             **(
                 {"mock_backend": True, "mock_backend_url": mock_server.url}
@@ -803,13 +815,18 @@ def run(args):
                     fields = {k: v for k, v in ev.items() if k != "type"}
                     record(ev_type, **fields)
                     if ev_type == "mock_delegation_accepted":
+                        default_source = (
+                            getattr(config, "delegation_payload_source", "native_c_del")
+                            if converter
+                            else "harness_transcript"
+                        )
                         write_canonical(
                             "frontend_delegation_emitted",
                             {
                                 "delegation_id": ev["delegation_id"],
                                 "emit_ms": ev["received_ms"],
                                 "payload_source": ev.get("payload_source")
-                                or ("native_c_del" if converter else "harness_transcript"),
+                                or default_source,
                                 "payload_text": ev["payload_text"],
                             },
                         )

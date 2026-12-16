@@ -4,7 +4,7 @@ ARG BASE_IMAGE=realbench-qwen-agent:local
 FROM ${BASE_IMAGE}
 ARG BASE_IMAGE_ID
 USER root
-COPY bridge.mjs core.mjs errors.mjs lifecycle.mjs /opt/realbench-bridge/
+COPY bridge.mjs core.mjs errors.mjs lifecycle.mjs acp_mock_bridge.mjs /opt/realbench-bridge/
 COPY test/lifecycle.test.mjs test/bridge-errors.test.mjs test/core.test.mjs test/verify-image.mjs /opt/realbench-bridge/test/
 LABEL org.realbench.qwen-agent.bridge-errors="1" \
       org.realbench.qwen-agent.bridge-base-image-id=$BASE_IMAGE_ID
