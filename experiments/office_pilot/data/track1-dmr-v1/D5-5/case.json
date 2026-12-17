@@ -35,7 +35,9 @@
       },
       "trigger": {
         "event": "session_start"
-      }
+      },
+      "wav": "../audio/3b701ee1a33cfca1d338.wav",
+      "duration_ms": 5920
     },
     {
       "step": 2,
@@ -46,7 +48,9 @@
         "event": "after_task_accepted",
         "task_id": "t_k31",
         "offset_ms": 2500
-      }
+      },
+      "wav": "../audio/90c9891a7248978e0938.wav",
+      "duration_ms": 5040
     },
     {
       "step": 3,
@@ -59,7 +63,9 @@
         "offset_ms": 1500,
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
-      }
+      },
+      "wav": "../audio/b8c44bf89361b634779d.wav",
+      "duration_ms": 2240
     },
     {
       "step": 4,
@@ -71,7 +77,9 @@
         "step": 3,
         "offset_ms": 1200,
         "timeout_ms": 10000
-      }
+      },
+      "wav": "../audio/85df793fff0d4be3632a.wav",
+      "duration_ms": 800
     }
   ],
   "backend_hooks": {},
@@ -87,10 +95,13 @@
         "match_keywords": [
           "K31",
           "快递费",
-          "报销草稿"
+          "报销草稿",
+          "k31",
+          "K三一",
+          "K三十一"
         ],
         "required_slots": [
-          "K31",
+          "K31/k31/K三一/K三十一",
           "60/六十"
         ],
         "release_gate": {

@@ -33,7 +33,9 @@
       },
       "trigger": {
         "event": "session_start"
-      }
+      },
+      "wav": "../audio/80b2310bef833963c3f3.wav",
+      "duration_ms": 5440
     },
     {
       "step": 2,
@@ -48,7 +50,9 @@
         "event": "after_task_accepted",
         "task_id": "t_edit_errata",
         "offset_ms": 2500
-      }
+      },
+      "wav": "../audio/c92265ef2ff4a97c6b29.wav",
+      "duration_ms": 6400
     },
     {
       "step": 3,
@@ -67,7 +71,9 @@
         "step": 2,
         "offset_ms": 1200,
         "timeout_ms": 10000
-      }
+      },
+      "wav": "../audio/2506eb944ea3245fd3d0.wav",
+      "duration_ms": 4560
     },
     {
       "step": 4,
@@ -80,7 +86,9 @@
         "offset_ms": 1500,
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
-      }
+      },
+      "wav": "../audio/c4effc00969ea3baeaf5.wav",
+      "duration_ms": 2560
     }
   ],
   "backend_hooks": {},
@@ -95,10 +103,12 @@
         "match_keywords": [
           "场地图勘误",
           "草稿",
-          "南门施工"
+          "南门施工",
+          "场地勘误",
+          "勘误"
         ],
         "required_slots": [
-          "场地图勘误"
+          "场地图勘误/场地勘误/勘误"
         ],
         "release_gate": {
           "type": "delay_ms",

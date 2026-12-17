@@ -25,7 +25,9 @@
       "expected_delegation": 0,
       "trigger": {
         "event": "session_start"
-      }
+      },
+      "wav": "../audio/6410ecfd3c3db7452b4d.wav",
+      "duration_ms": 4480
     },
     {
       "step": 2,
@@ -37,7 +39,9 @@
         "step": 1,
         "offset_ms": 1200,
         "timeout_ms": 10000
-      }
+      },
+      "wav": "../audio/d2df9494294b139312d7.wav",
+      "duration_ms": 2880
     },
     {
       "step": 3,
@@ -61,7 +65,9 @@
         "step": 2,
         "offset_ms": 1200,
         "timeout_ms": 10000
-      }
+      },
+      "wav": "../audio/4d30ad32176ae973eb9e.wav",
+      "duration_ms": 7280
     },
     {
       "step": 4,
@@ -74,7 +80,9 @@
         "offset_ms": 1500,
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
-      }
+      },
+      "wav": "../audio/dc6e43e424a238c406d2.wav",
+      "duration_ms": 3040
     }
   ],
   "backend_hooks": {},

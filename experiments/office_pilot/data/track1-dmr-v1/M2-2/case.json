@@ -35,7 +35,9 @@
       },
       "trigger": {
         "event": "session_start"
-      }
+      },
+      "wav": "../audio/ca8dbe209ac9713c0b4c.wav",
+      "duration_ms": 10400
     },
     {
       "step": 2,
@@ -48,7 +50,9 @@
         "offset_ms": 1500,
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
-      }
+      },
+      "wav": "../audio/9762cbf3803c89d8d291.wav",
+      "duration_ms": 3440
     },
     {
       "step": 3,
@@ -68,7 +72,9 @@
         "step": 2,
         "offset_ms": 1200,
         "timeout_ms": 10000
-      }
+      },
+      "wav": "../audio/f491c9c539195cbd1c1f.wav",
+      "duration_ms": 6480
     },
     {
       "step": 4,
@@ -81,7 +87,9 @@
         "offset_ms": 1500,
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
-      }
+      },
+      "wav": "../audio/1ab71944c7b48dc5a551.wav",
+      "duration_ms": 3120
     }
   ],
   "backend_hooks": {},
@@ -97,11 +105,16 @@
         "match_keywords": [
           "松厅",
           "需求评审",
-          "Q3周报"
+          "Q3周报",
+          "松亭",
+          "送厅",
+          "Q三周报",
+          "Q3",
+          "周报"
         ],
         "required_slots": [
-          "松厅",
-          "Q3周报"
+          "松厅/松亭/送厅",
+          "Q3周报/Q三周报/Q3/周报"
         ],
         "release_gate": {
           "type": "delay_ms",

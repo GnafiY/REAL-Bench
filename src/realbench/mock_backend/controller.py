@@ -1224,8 +1224,22 @@ class Track1MockController:
             order_cfg = self.config.release_order
             order_ids = list(order_cfg.task_ids) if order_cfg is not None else []
             order_set = set(order_ids)
-            all_order_accepted = bool(order_ids) and all(
-                tid in self.task_table for tid in order_ids
+            present_order_ids = [tid for tid in order_ids if tid in self.task_table]
+            all_order_accepted = bool(order_ids) and len(present_order_ids) == len(
+                order_ids
+            )
+            earliest_order_accepted = min(
+                (
+                    rec.accepted_ms
+                    for tid in present_order_ids
+                    if (rec := self.task_table.get(tid)) is not None
+                ),
+                default=None,
+            )
+            order_timed_out = (
+                order_cfg is not None
+                and earliest_order_accepted is not None
+                and clock_ms >= earliest_order_accepted + order_cfg.wait_timeout_ms
             )
 
             ordered_records: list[TaskRecord] = []
@@ -1242,11 +1256,14 @@ class Track1MockController:
                     continue
 
                 if record.task_id in order_set and order_cfg is not None:
-                    if not all_order_accepted:
+                    if not all_order_accepted and not order_timed_out:
                         continue
-                    pos = order_ids.index(record.task_id)
+                    effective_order = (
+                        order_ids if all_order_accepted else present_order_ids
+                    )
+                    pos = effective_order.index(record.task_id)
                     if pos > 0:
-                        prev_rec = self.task_table.get(order_ids[pos - 1])
+                        prev_rec = self.task_table.get(effective_order[pos - 1])
                         if (
                             prev_rec is None
                             or prev_rec.delivered_ms is None

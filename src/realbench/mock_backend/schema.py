@@ -93,6 +93,7 @@ class ReleaseOrder(BaseModel):
 
     task_ids: list[str] = Field(min_length=1)
     gap_ms: int = Field(default=700, ge=0)
+    wait_timeout_ms: int = Field(default=12000, ge=0)
 
 
 class ProgressUpdate(BaseModel):

@@ -32,7 +32,9 @@
       },
       "trigger": {
         "event": "session_start"
-      }
+      },
+      "wav": "../audio/cae119d5a93d2bd4778e.wav",
+      "duration_ms": 3360
     },
     {
       "step": 2,
@@ -43,7 +45,9 @@
         "event": "after_mock_delivered",
         "task_id": "t_south_notice",
         "offset_ms": 500
-      }
+      },
+      "wav": "../audio/38a42a89842f1474e208.wav",
+      "duration_ms": 4400
     },
     {
       "step": 3,
@@ -56,7 +60,9 @@
         "offset_ms": 1200,
         "timeout_ms": 10000,
         "after_task_delivered": "t_south_notice"
-      }
+      },
+      "wav": "../audio/988fbc237e4684f5bb8c.wav",
+      "duration_ms": 4480
     },
     {
       "step": 4,
@@ -68,7 +74,9 @@
         "step": 3,
         "offset_ms": 1200,
         "timeout_ms": 10000
-      }
+      },
+      "wav": "../audio/1681558392b886cb24de.wav",
+      "duration_ms": 1040
     }
   ],
   "backend_hooks": {},
@@ -84,10 +92,12 @@
         "match_keywords": [
           "南园",
           "访客",
-          "入场通知"
+          "入场通知",
+          "南苑",
+          "南院"
         ],
         "required_slots": [
-          "南园"
+          "南园/南苑/南院"
         ],
         "release_gate": {
           "type": "delay_ms",

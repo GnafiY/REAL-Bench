@@ -767,3 +767,49 @@ def test_v16_phantom_query_cancel_after_done_side_speech_hypothetical_and_ambigu
         assert ambig_eval["action_exact_match"] is False
 
     asyncio.run(run())
+
+
+def test_release_order_wait_timeout_prevents_deadlock_when_task_missing() -> None:
+    config = MockBackendConfig(
+        release_order=ReleaseOrder(
+            task_ids=["t3", "t1", "t2"], gap_ms=700, wait_timeout_ms=5000
+        ),
+        tasks=[
+            MockTaskSpec(
+                task_id="t1",
+                match_keywords=["806"],
+                release_gate=DelayMsGate(ms=1000),
+                response=MockResponse(text="A12"),
+            ),
+            MockTaskSpec(
+                task_id="t2",
+                match_keywords=["017468"],
+                release_gate=DelayMsGate(ms=1000),
+                response=MockResponse(text="财务复核"),
+            ),
+            MockTaskSpec(
+                task_id="t3",
+                match_keywords=["南园"],
+                release_gate=DelayMsGate(ms=1000),
+                response=MockResponse(text="西门"),
+            ),
+        ],
+    )
+    controller = Track1MockController(config)
+
+    async def run() -> None:
+        # Only t1 and t2 are delegated; t3 never arrives.
+        await controller.delegate("d1", "查806", received_ms=1000)
+        await controller.delegate("d2", "查017468", received_ms=1500)
+        # Before wait_timeout_ms (1000 + 5000 = 6000), held waiting for t3
+        assert controller.tick(clock_ms=5500) == []
+        # At 6000ms, timeout triggers and releases t1 first
+        r1 = controller.tick(clock_ms=6000)
+        assert [d.task_id for d in r1] == ["t1"]
+        # Respects gap_ms (700ms) before releasing t2
+        assert controller.tick(clock_ms=6600) == []
+        r2 = controller.tick(clock_ms=6700)
+        assert [d.task_id for d in r2] == ["t2"]
+        assert controller.busy is False
+
+    asyncio.run(run())

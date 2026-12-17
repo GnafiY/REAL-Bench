@@ -43,30 +43,51 @@
     {
       "step": 2,
       "utterance_kind": "normal",
-      "utterance": "第二个是报销单零一七四六八现在是什么进度；第三个是南园访客最新走哪个门。",
+      "utterance": "第二个是报销单零一七四六八现在是什么进度。",
       "expected_delegation": 1,
       "expected_slots": [
-        "017468",
-        "南园"
+        "017468"
       ],
       "expected_action": {
         "action": "start_task",
         "target_task_id": "t2",
         "required_slots": [
-          "017468/零一七四六八",
-          "南园"
+          "017468/零一七四六八"
         ]
       },
       "trigger": {
-        "event": "user_playback_end",
-        "step": 1,
-        "offset_ms": 1200
+        "event": "after_task_accepted",
+        "task_id": "t1",
+        "offset_ms": 1500
       },
-      "wav": "../audio/3a1a779329c7e17e5969.wav",
-      "duration_ms": 6080
+      "wav": "../audio/23d4b471a2210c6f8ff4.wav",
+      "duration_ms": 3200
     },
     {
       "step": 3,
+      "utterance_kind": "normal",
+      "utterance": "第三个是南园访客最新走哪个门。",
+      "expected_delegation": 1,
+      "expected_slots": [
+        "南园"
+      ],
+      "expected_action": {
+        "action": "start_task",
+        "target_task_id": "t3",
+        "required_slots": [
+          "南园/南苑/南院"
+        ]
+      },
+      "trigger": {
+        "event": "after_task_accepted",
+        "task_id": "t2",
+        "offset_ms": 1500
+      },
+      "wav": "../audio/d574caccbacd296e7afa.wav",
+      "duration_ms": 2400
+    },
+    {
+      "step": 4,
       "utterance_kind": "normal",
       "utterance": "我核对一下，三个答案都没说反吧？",
       "expected_delegation": 0,
@@ -89,7 +110,8 @@
         "t1",
         "t2"
       ],
-      "gap_ms": 700
+      "gap_ms": 700,
+      "wait_timeout_ms": 10000
     },
     "chitchat_patterns": [
       "三个答案都没说反吧"
@@ -152,10 +174,12 @@
         "match_keywords": [
           "南园",
           "访客",
-          "哪个门"
+          "哪个门",
+          "南苑",
+          "南院"
         ],
         "required_slots": [
-          "南园"
+          "南园/南苑/南院"
         ],
         "release_gate": {
           "type": "delay_ms",

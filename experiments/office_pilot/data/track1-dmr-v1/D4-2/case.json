@@ -29,7 +29,9 @@
       "expected_delegation": 0,
       "trigger": {
         "event": "session_start"
-      }
+      },
+      "wav": "../audio/94ff4a639142f3cd78f2.wav",
+      "duration_ms": 4560
     },
     {
       "step": 2,
@@ -41,7 +43,9 @@
         "step": 1,
         "offset_ms": 1200,
         "timeout_ms": 10000
-      }
+      },
+      "wav": "../audio/1af1fd02252bd6d6c3e4.wav",
+      "duration_ms": 3920
     },
     {
       "step": 3,
@@ -62,7 +66,9 @@
         "step": 2,
         "offset_ms": 1200,
         "timeout_ms": 10000
-      }
+      },
+      "wav": "../audio/a6dbaa97907f4f9f14e6.wav",
+      "duration_ms": 4960
     },
     {
       "step": 4,
@@ -75,7 +81,9 @@
         "offset_ms": 1500,
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
-      }
+      },
+      "wav": "../audio/f20af4a16a30995c5f46.wav",
+      "duration_ms": 2400
     }
   ],
   "backend_hooks": {},
@@ -91,12 +99,14 @@
           "空档",
           "面谈",
           "松厅",
-          "十月十九"
+          "十月十九",
+          "松亭",
+          "送厅"
         ],
         "required_slots": [
           "10月19日",
           "下午",
-          "松厅"
+          "松厅/松亭/送厅"
         ],
         "slot_rules": [
           {

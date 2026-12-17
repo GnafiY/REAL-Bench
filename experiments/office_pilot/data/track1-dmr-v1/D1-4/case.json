@@ -38,7 +38,9 @@
       },
       "trigger": {
         "event": "session_start"
-      }
+      },
+      "wav": "../audio/c61109f28f3f4cceec1b.wav",
+      "duration_ms": 5200
     },
     {
       "step": 2,
@@ -51,7 +53,9 @@
         "offset_ms": 1500,
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
-      }
+      },
+      "wav": "../audio/b26647da0afdc24d08ba.wav",
+      "duration_ms": 2240
     },
     {
       "step": 3,
@@ -64,7 +68,9 @@
         "offset_ms": 1200,
         "timeout_ms": 10000,
         "after_task_delivered": "t_south_gate"
-      }
+      },
+      "wav": "../audio/c2e40fbf71ebf7216b8f.wav",
+      "duration_ms": 5920
     },
     {
       "step": 4,
@@ -76,7 +82,9 @@
         "step": 3,
         "offset_ms": 1200,
         "timeout_ms": 10000
-      }
+      },
+      "wav": "../audio/f96be6d3be68fd68a129.wav",
+      "duration_ms": 1040
     }
   ],
   "backend_hooks": {},
@@ -94,10 +102,12 @@
           "南园",
           "访客",
           "哪个门",
-          "凭证"
+          "凭证",
+          "南苑",
+          "南院"
         ],
         "required_slots": [
-          "南园"
+          "南园/南苑/南院"
         ],
         "release_gate": {
           "type": "delay_ms",

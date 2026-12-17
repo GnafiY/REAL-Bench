@@ -37,7 +37,9 @@
       },
       "trigger": {
         "event": "session_start"
-      }
+      },
+      "wav": "../audio/a5d7bdbc4d4be992b8b4.wav",
+      "duration_ms": 4000
     },
     {
       "step": 2,
@@ -55,7 +57,9 @@
         "event": "after_task_accepted",
         "task_id": "t_book_review",
         "offset_ms": 2000
-      }
+      },
+      "wav": "../audio/cd4b0a3002ec7bd7df49.wav",
+      "duration_ms": 4720
     },
     {
       "step": 3,
@@ -73,7 +77,9 @@
         "event": "after_task_accepted",
         "task_id": "t_book_review",
         "offset_ms": 4500
-      }
+      },
+      "wav": "../audio/49c0317685da533b645e.wav",
+      "duration_ms": 5360
     },
     {
       "step": 4,
@@ -86,7 +92,9 @@
         "offset_ms": 1500,
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
-      }
+      },
+      "wav": "../audio/b2b289835fd74cff5e92.wav",
+      "duration_ms": 3920
     }
   ],
   "backend_hooks": {},
@@ -102,10 +110,12 @@
         "match_keywords": [
           "竹厅",
           "方案评审",
-          "下午两点"
+          "下午两点",
+          "竹亭",
+          "主厅"
         ],
         "required_slots": [
-          "竹厅",
+          "竹厅/竹亭/主厅",
           "方案评审",
           "14:00"
         ],

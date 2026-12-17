@@ -35,7 +35,9 @@
       },
       "trigger": {
         "event": "session_start"
-      }
+      },
+      "wav": "../audio/bb5007eac1b6e8acaa76.wav",
+      "duration_ms": 6480
     },
     {
       "step": 2,
@@ -53,7 +55,9 @@
         "event": "after_task_accepted",
         "task_id": "t_swatch_draft",
         "offset_ms": 2500
-      }
+      },
+      "wav": "../audio/f29b0c72b29eebaa46e3.wav",
+      "duration_ms": 4400
     },
     {
       "step": 3,
@@ -66,7 +70,9 @@
         "offset_ms": 1500,
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
-      }
+      },
+      "wav": "../audio/29fe68d9a046a92318c0.wav",
+      "duration_ms": 3360
     },
     {
       "step": 4,
@@ -78,7 +84,9 @@
         "step": 3,
         "offset_ms": 1200,
         "timeout_ms": 10000
-      }
+      },
+      "wav": "../audio/8dacc8c83ab71ab29377.wav",
+      "duration_ms": 1280
     }
   ],
   "backend_hooks": {},
@@ -95,11 +103,13 @@
           "雾蓝",
           "色样",
           "研发部",
-          "草稿"
+          "草稿",
+          "物蓝",
+          "午蓝"
         ],
         "required_slots": [
           "研发部",
-          "雾蓝"
+          "雾蓝/物蓝/午蓝"
         ],
         "slot_rules": [
           {

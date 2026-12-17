@@ -33,7 +33,9 @@
       },
       "trigger": {
         "event": "session_start"
-      }
+      },
+      "wav": "../audio/061431d2cb751fb1335d.wav",
+      "duration_ms": 3120
     },
     {
       "step": 2,
@@ -46,7 +48,9 @@
         "after_task_delivered": "t_full_day_meetings",
         "offset_ms": 1500,
         "fallback_timeout_ms": 8000
-      }
+      },
+      "wav": "../audio/ea847260a1334554e099.wav",
+      "duration_ms": 5200
     },
     {
       "step": 3,
@@ -59,7 +63,9 @@
         "offset_ms": 1500,
         "timeout_ms": 12000,
         "after_task_delivered": "t_full_day_meetings"
-      }
+      },
+      "wav": "../audio/5105f944d0f2bd5dd107.wav",
+      "duration_ms": 2400
     }
   ],
   "backend_hooks": {},

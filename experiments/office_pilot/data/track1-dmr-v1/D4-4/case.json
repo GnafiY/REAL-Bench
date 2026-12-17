@@ -38,7 +38,9 @@
       },
       "trigger": {
         "event": "session_start"
-      }
+      },
+      "wav": "../audio/0b6bcb277649b656aa8a.wav",
+      "duration_ms": 6400
     },
     {
       "step": 2,
@@ -49,7 +51,9 @@
         "event": "after_task_accepted",
         "task_id": "t_compare_quote",
         "offset_ms": 2500
-      }
+      },
+      "wav": "../audio/8c78b08880df6d73b044.wav",
+      "duration_ms": 5520
     },
     {
       "step": 3,
@@ -62,7 +66,9 @@
         "offset_ms": 1500,
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
-      }
+      },
+      "wav": "../audio/58ed194dd59f6d2af353.wav",
+      "duration_ms": 3280
     },
     {
       "step": 4,
@@ -75,7 +81,9 @@
         "offset_ms": 1500,
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
-      }
+      },
+      "wav": "../audio/902fede9013aadfb28c4.wav",
+      "duration_ms": 1920
     }
   ],
   "backend_hooks": {},
@@ -91,11 +99,14 @@
           "展板报价",
           "海松",
           "云杉",
-          "哪家更便宜"
+          "哪家更便宜",
+          "迎山",
+          "云山",
+          "海送"
         ],
         "required_slots": [
-          "海松",
-          "云杉",
+          "海松/海送",
+          "云杉/迎山/云山",
           "8块/八块"
         ],
         "release_gate": {
@@ -121,10 +132,11 @@
           "草稿",
           "订购",
           "展板",
-          "海松"
+          "海松",
+          "海送"
         ],
         "required_slots": [
-          "海松",
+          "海松/海送",
           "8块/八块"
         ],
         "release_gate": {

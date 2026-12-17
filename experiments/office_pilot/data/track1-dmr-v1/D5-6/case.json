@@ -36,7 +36,9 @@
       },
       "trigger": {
         "event": "session_start"
-      }
+      },
+      "wav": "../audio/e0572b7089d3e0a08612.wav",
+      "duration_ms": 4080
     },
     {
       "step": 2,
@@ -47,7 +49,9 @@
         "event": "after_task_accepted",
         "task_id": "t_book_pine",
         "offset_ms": 2500
-      }
+      },
+      "wav": "../audio/4c5fce03df32678c9263.wav",
+      "duration_ms": 8000
     },
     {
       "step": 3,
@@ -60,7 +64,9 @@
         "offset_ms": 1500,
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
-      }
+      },
+      "wav": "../audio/a6a59b75bdbc209abbd9.wav",
+      "duration_ms": 4320
     },
     {
       "step": 4,
@@ -72,7 +78,9 @@
         "step": 3,
         "offset_ms": 1200,
         "timeout_ms": 10000
-      }
+      },
+      "wav": "../audio/215aba53e95ab33324a9.wav",
+      "duration_ms": 1040
     }
   ],
   "backend_hooks": {},
@@ -93,10 +101,12 @@
         "match_keywords": [
           "松厅",
           "需求评审",
-          "下午两点"
+          "下午两点",
+          "松亭",
+          "送厅"
         ],
         "required_slots": [
-          "松厅",
+          "松厅/松亭/送厅",
           "需求评审",
           "14:00"
         ],

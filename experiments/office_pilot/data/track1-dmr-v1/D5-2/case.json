@@ -37,7 +37,9 @@
       },
       "trigger": {
         "event": "session_start"
-      }
+      },
+      "wav": "../audio/2efd97f3ac84980ba7ac.wav",
+      "duration_ms": 5520
     },
     {
       "step": 2,
@@ -57,7 +59,9 @@
         "event": "after_task_accepted",
         "task_id": "t_retro",
         "offset_ms": 2500
-      }
+      },
+      "wav": "../audio/cef9e672425a7dda5cc0.wav",
+      "duration_ms": 9040
     },
     {
       "step": 3,
@@ -70,7 +74,9 @@
         "offset_ms": 1500,
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
-      }
+      },
+      "wav": "../audio/ded6cbb5e2f0432ba3f6.wav",
+      "duration_ms": 4080
     },
     {
       "step": 4,
@@ -82,7 +88,9 @@
         "step": 3,
         "offset_ms": 1200,
         "timeout_ms": 10000
-      }
+      },
+      "wav": "../audio/215aba53e95ab33324a9.wav",
+      "duration_ms": 1040
     }
   ],
   "backend_hooks": {},
@@ -98,10 +106,12 @@
         "match_keywords": [
           "竹厅",
           "产品复盘会",
-          "上午十点"
+          "上午十点",
+          "竹亭",
+          "主厅"
         ],
         "required_slots": [
-          "竹厅",
+          "竹厅/竹亭/主厅",
           "产品复盘会",
           "10:00"
         ],
