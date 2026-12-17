@@ -47,7 +47,9 @@
       "trigger": {
         "event": "after_mock_delivered",
         "task_id": "t_list_guests",
-        "offset_ms": 2500
+        "offset_ms": 1500,
+        "wait_for_assistant_reply": true,
+        "timeout_ms": 15000
       }
     },
     {
@@ -78,7 +80,9 @@
       "trigger": {
         "event": "after_mock_delivered",
         "task_id": "t_extend_dialogue",
-        "offset_ms": 2000
+        "offset_ms": 1500,
+        "wait_for_assistant_reply": true,
+        "timeout_ms": 15000
       }
     }
   ],

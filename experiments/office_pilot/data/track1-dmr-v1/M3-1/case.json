@@ -90,7 +90,9 @@
       "trigger": {
         "event": "after_mock_delivered",
         "task_id": "t_cancel",
-        "offset_ms": 1200
+        "offset_ms": 1200,
+        "wait_for_assistant_reply": true,
+        "timeout_ms": 15000
       },
       "wav": "../audio/828da2265f1ef7e333e7.wav",
       "duration_ms": 4000

@@ -110,12 +110,29 @@ def validate_case(case_path: Path) -> list[str]:
                 errors.append(
                     f"{case_id}: step {step} trigger {ev} references unknown task_id {tid!r}"
                 )
+            if ev == "after_mock_delivered":
+                wait_flag = trigger.get("wait_for_assistant_reply")
+                if wait_flag is not None and not isinstance(wait_flag, bool):
+                    errors.append(
+                        f"{case_id}: step {step} wait_for_assistant_reply must be bool, got {wait_flag!r}"
+                    )
+                t_ms = trigger.get("timeout_ms")
+                if t_ms is not None and (not isinstance(t_ms, int) or t_ms <= 0):
+                    errors.append(
+                        f"{case_id}: step {step} timeout_ms must be positive int, got {t_ms!r}"
+                    )
         elif ev in {"user_playback_end", "assistant_reply_or_timeout"}:
             ref_step = trigger.get("step")
             if not isinstance(ref_step, int) or ref_step < 1 or ref_step >= idx:
                 errors.append(
                     f"{case_id}: step {step} trigger {ev} invalid ref step {ref_step!r}"
                 )
+            if ev == "assistant_reply_or_timeout":
+                after_task = trigger.get("after_task_delivered")
+                if after_task is not None and task_ids and after_task not in task_ids:
+                    errors.append(
+                        f"{case_id}: step {step} after_task_delivered references unknown task_id {after_task!r}"
+                    )
         elif ev == "on_assistant_speech_ms":
             after_step = trigger.get("after_step")
             if not isinstance(after_step, int) or after_step < 1 or after_step >= idx:

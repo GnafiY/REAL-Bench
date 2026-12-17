@@ -44,7 +44,9 @@
         "event": "after_mock_delivered",
         "task_id": "t_delete_attendance",
         "attempt": 0,
-        "offset_ms": 2500
+        "offset_ms": 1500,
+        "wait_for_assistant_reply": true,
+        "timeout_ms": 15000
       }
     },
     {
@@ -75,7 +77,9 @@
         "event": "after_mock_delivered",
         "task_id": "t_delete_attendance",
         "attempt": 1,
-        "offset_ms": 2000
+        "offset_ms": 1500,
+        "wait_for_assistant_reply": true,
+        "timeout_ms": 15000
       }
     }
   ],

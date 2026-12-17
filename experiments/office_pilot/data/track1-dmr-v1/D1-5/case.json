@@ -70,7 +70,8 @@
         "event": "assistant_reply_or_timeout",
         "step": 3,
         "offset_ms": 1200,
-        "timeout_ms": 10000
+        "timeout_ms": 10000,
+        "after_task_delivered": "t_lookup_806"
       }
     }
   ],

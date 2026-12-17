@@ -59,7 +59,9 @@
       "trigger": {
         "event": "after_mock_delivered",
         "task_id": "t_qinghe",
-        "offset_ms": 2500
+        "offset_ms": 1500,
+        "wait_for_assistant_reply": true,
+        "timeout_ms": 15000
       },
       "wav": "../audio/1a9638d5f4ba1de3c606.wav",
       "duration_ms": 1920

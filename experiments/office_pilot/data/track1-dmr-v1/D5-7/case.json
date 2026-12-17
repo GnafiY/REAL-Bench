@@ -65,7 +65,9 @@
         "event": "after_mock_delivered",
         "task_id": "t_compare_board",
         "attempt": 0,
-        "offset_ms": 2000
+        "offset_ms": 1500,
+        "wait_for_assistant_reply": true,
+        "timeout_ms": 15000
       },
       "wav": "../audio/bf78a4d81058b28db6db.wav",
       "duration_ms": 3360
@@ -79,7 +81,9 @@
         "event": "after_mock_delivered",
         "task_id": "t_compare_board",
         "attempt": 1,
-        "offset_ms": 2000
+        "offset_ms": 1500,
+        "wait_for_assistant_reply": true,
+        "timeout_ms": 15000
       },
       "wav": "../audio/c34219e86ef93beddfc2.wav",
       "duration_ms": 2960

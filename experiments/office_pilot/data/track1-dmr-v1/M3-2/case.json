@@ -80,7 +80,9 @@
       "trigger": {
         "event": "after_mock_delivered",
         "task_id": "t_shift_procurement",
-        "offset_ms": 2000
+        "offset_ms": 1500,
+        "wait_for_assistant_reply": true,
+        "timeout_ms": 15000
       }
     }
   ],

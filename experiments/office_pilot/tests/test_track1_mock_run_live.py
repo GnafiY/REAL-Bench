@@ -577,3 +577,142 @@ def test_run_live_qwen_agent_canonical_events_preserved_with_protocol_trace(
     assert "frontend_delegation_emitted" in canonical_types
     assert "mock_action_evaluated" in canonical_types
     assert "mock_result_injected" in canonical_types
+
+
+def test_run_live_after_mock_delivered_waits_for_assistant_reply_before_confirmation(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from office_pilot import run_live
+
+    case_pack = tmp_path / "pack_wait_reply"
+    case_dir = case_pack / "M1_wait_test"
+    case_dir.mkdir(parents=True)
+    case_payload = {
+        "case_id": "M1_wait_test",
+        "eval_track": "track1_mock",
+        "db": None,
+        "user_script": [
+            {
+                "step": 1,
+                "utterance_kind": "normal",
+                "utterance": "帮我查下《青禾发布交接》现在能不能发布。",
+                "expected_delegation": 1,
+                "expected_action": {
+                    "action": "start_task",
+                    "target_task_id": "t_qinghe",
+                },
+                "trigger": {"event": "session_start"},
+            },
+            {
+                "step": 2,
+                "utterance_kind": "normal",
+                "utterance": "明白，也就是说只差运维了？",
+                "expected_delegation": 0,
+                "trigger": {
+                    "event": "after_mock_delivered",
+                    "task_id": "t_qinghe",
+                    "offset_ms": 1000,
+                    "wait_for_assistant_reply": True,
+                    "timeout_ms": 15000,
+                },
+            },
+        ],
+        "backend_hooks": {},
+        "mock_backend": {
+            "tasks": [
+                {
+                    "task_id": "t_qinghe",
+                    "match_keywords": ["青禾"],
+                    "release_gate": {"type": "delay_ms", "ms": 600},
+                    "response": {
+                        "channel": "commentary",
+                        "kind": "final",
+                        "text": "青禾暂不能发布：法务已确认，尚缺运维团队确认。",
+                        "atomic_facts": ["法务已确认", "尚缺运维团队确认"],
+                    },
+                }
+            ]
+        },
+    }
+    (case_dir / "case.json").write_text(json.dumps(case_payload, ensure_ascii=False))
+
+    clock = [0.0]
+    monkeypatch.setattr(
+        run_live,
+        "time",
+        SimpleNamespace(monotonic=lambda: clock[0], time=lambda: clock[0]),
+    )
+    caller = _make_stub_caller(run_live)
+    monkeypatch.setattr(run_live, "OnlineCaller", lambda _: caller)
+    monkeypatch.setattr(run_live, "load_provider_environment", lambda: None)
+
+    captured_config = {}
+    adapter = Mock()
+    adapter.model = "gpt-live-1"
+    adapter.playback.pending_chunks.return_value = 0
+    adapter.provider.client_backend_busy = False
+    monkeypatch.setattr(
+        run_live,
+        "DiscreteTimeOpenAILiveAdapter",
+        lambda **kw: (captured_config.setdefault("config", kw["config"]), adapter)[1],
+    )
+
+    delegated = False
+
+    def run_tick(_audio):
+        nonlocal delegated
+        before_ms = round(clock[0] * 1000)
+        clock[0] = round(clock[0] + 0.2, 2)
+        controller = captured_config["config"].mock_backend_controller
+        if before_ms == 2400 and not delegated:
+            delegated = True
+            asyncio.run(
+                controller.delegate(
+                    "d_qh",
+                    "帮我查下《青禾发布交接》现在能不能发布。",
+                    received_ms=before_ms,
+                )
+            )
+        # Mock delivers at 3000ms (2400 + 600). Assistant speaks continuously
+        # from 3200ms through 6800ms (3.6s) to report the full answer.
+        # Confirmation turn R2 MUST wait until ~7800ms (6800 + 1000), NOT 4000ms!
+        playback = []
+        if 3200 <= before_ms <= 6800:
+            playback.append(
+                {
+                    "role": "agent",
+                    "start": before_ms / 1000.0,
+                    "audio": base64.b64encode(b"\x7f" * 1600).decode("ascii"),
+                }
+            )
+        return SimpleNamespace(
+            media_timeline=playback,
+            contains_speech=bool(playback),
+            events=[],
+            tool_calls=[],
+        )
+
+    adapter.run_tick.side_effect = run_tick
+    out = tmp_path / "out_wait"
+    run_live.run(
+        SimpleNamespace(
+            pilot=case_pack,
+            case="M1_wait_test",
+            output=out,
+            qwen_agent_config=None,
+            delegation_mode="client",
+            timeout=30,
+            trigger_wait=15,
+            final_wait=8,
+        )
+    )
+
+    events = [
+        json.loads(line)
+        for line in (out / "M1_wait_test/events.jsonl").read_text().splitlines()
+    ]
+    r2_start = next(
+        e for e in events if e.get("event") == "user_start" and e.get("step") == 2
+    )
+    assert r2_start["at_ms"] >= 7600
+    assert r2_start["trigger_resolution"] == "assistant_reply_after_mock_delivered"

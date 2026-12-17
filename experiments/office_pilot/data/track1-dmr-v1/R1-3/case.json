@@ -73,7 +73,9 @@
       "trigger": {
         "event": "after_mock_delivered",
         "task_id": "t2",
-        "offset_ms": 3000
+        "offset_ms": 1500,
+        "wait_for_assistant_reply": true,
+        "timeout_ms": 15000
       },
       "wav": "../audio/f82b9c543fb8bd5d9c00.wav",
       "duration_ms": 2400

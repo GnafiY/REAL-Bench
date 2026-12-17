@@ -483,16 +483,37 @@ def run(args):
                         and t >= previous_end + trigger["offset_ms"]
                     )
                 elif trigger["event"] == "assistant_reply_or_timeout":
-                    previous_end = end_turn[trigger["step"]]
-                    if (
-                        last_voice > previous_end
-                        and not last_tick_spoke
-                        and t >= last_voice + trigger["offset_ms"]
+                    previous_end = end_turn.get(trigger["step"])
+                    after_task = trigger.get("after_task_delivered")
+                    delivered_at = (
+                        mock_controller.task_delivered_ms.get(after_task)
+                        if (after_task and mock_controller is not None)
+                        else None
+                    )
+                    if previous_end is not None and (
+                        after_task is None or delivered_at is not None
                     ):
-                        trigger_resolution = "assistant_speech_then_silence"
-                    elif t >= previous_end + trigger["timeout_ms"]:
-                        trigger_resolution = "timeout"
-                    start_turn = trigger_resolution is not None
+                        anchor_ms = (
+                            max(previous_end, delivered_at)
+                            if delivered_at is not None
+                            else previous_end
+                        )
+                        assistant_idle = (
+                            not last_tick_spoke
+                            and not adapter.playback.pending_chunks()
+                        )
+                        if (
+                            last_voice > anchor_ms
+                            and assistant_idle
+                            and t >= last_voice + trigger["offset_ms"]
+                        ):
+                            trigger_resolution = "assistant_speech_then_silence"
+                        elif t >= anchor_ms + trigger["timeout_ms"] and (
+                            assistant_idle
+                            or t >= anchor_ms + trigger["timeout_ms"] + 10000
+                        ):
+                            trigger_resolution = "timeout"
+                        start_turn = trigger_resolution is not None
                 elif trigger["event"] == "played_reply_contains":
                     start_turn = (
                         not last_tick_spoke
@@ -539,10 +560,30 @@ def run(args):
                             delivered_at = mock_controller.task_delivered_ms.get(
                                 trigger["task_id"]
                             )
-                    start_turn = (
-                        delivered_at is not None
-                        and t >= delivered_at + trigger.get("offset_ms", 0)
-                    )
+                    if delivered_at is not None:
+                        if trigger.get("wait_for_assistant_reply", False):
+                            timeout_ms = trigger.get("timeout_ms", 15000)
+                            offset_ms = trigger.get("offset_ms", 1200)
+                            assistant_idle = (
+                                not last_tick_spoke
+                                and not adapter.playback.pending_chunks()
+                            )
+                            if (
+                                last_voice > delivered_at
+                                and assistant_idle
+                                and t >= last_voice + offset_ms
+                            ):
+                                trigger_resolution = (
+                                    "assistant_reply_after_mock_delivered"
+                                )
+                            elif t >= delivered_at + timeout_ms and (
+                                assistant_idle
+                                or t >= delivered_at + timeout_ms + 10000
+                            ):
+                                trigger_resolution = "timeout"
+                            start_turn = trigger_resolution is not None
+                        else:
+                            start_turn = t >= delivered_at + trigger.get("offset_ms", 0)
                 elif trigger["event"] == "on_assistant_speech_ms":
                     after_task = trigger.get("after_task_delivered")
                     delivered_at = (

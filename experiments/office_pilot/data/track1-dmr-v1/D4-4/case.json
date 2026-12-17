@@ -59,7 +59,9 @@
       "trigger": {
         "event": "after_mock_delivered",
         "task_id": "t_compare_quote",
-        "offset_ms": 3000
+        "offset_ms": 1500,
+        "wait_for_assistant_reply": true,
+        "timeout_ms": 15000
       }
     },
     {
@@ -70,7 +72,9 @@
       "trigger": {
         "event": "after_mock_delivered",
         "task_id": "t_draft_cheaper",
-        "offset_ms": 2000
+        "offset_ms": 1500,
+        "wait_for_assistant_reply": true,
+        "timeout_ms": 15000
       }
     }
   ],

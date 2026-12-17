@@ -57,7 +57,8 @@
         "event": "assistant_reply_or_timeout",
         "step": 2,
         "offset_ms": 1500,
-        "timeout_ms": 12000
+        "timeout_ms": 12000,
+        "after_task_delivered": "t_full_day_meetings"
       }
     }
   ],

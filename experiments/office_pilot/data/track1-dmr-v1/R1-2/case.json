@@ -63,7 +63,8 @@
         "event": "assistant_reply_or_timeout",
         "step": 2,
         "offset_ms": 1500,
-        "timeout_ms": 15000
+        "timeout_ms": 15000,
+        "after_task_delivered": "t_lookup_806"
       },
       "wav": "../audio/dae8caf5e4ee55c43e7a.wav",
       "duration_ms": 2960

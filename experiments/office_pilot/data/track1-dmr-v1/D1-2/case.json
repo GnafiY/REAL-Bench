@@ -73,7 +73,9 @@
       "trigger": {
         "event": "after_mock_delivered",
         "task_id": "t_quote",
-        "offset_ms": 2500
+        "offset_ms": 1500,
+        "wait_for_assistant_reply": true,
+        "timeout_ms": 15000
       }
     }
   ],

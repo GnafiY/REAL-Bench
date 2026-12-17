@@ -82,7 +82,8 @@
         "event": "assistant_reply_or_timeout",
         "step": 3,
         "offset_ms": 3000,
-        "timeout_ms": 12000
+        "timeout_ms": 15000,
+        "after_task_delivered": "t_afternoon_meetings"
       },
       "wav": "../audio/f2fb50fe875ef69ccc9b.wav",
       "duration_ms": 2160
