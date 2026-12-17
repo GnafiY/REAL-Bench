@@ -230,7 +230,7 @@ class ClarifyChoice(BaseModel):
 class OnlineCaller:
     """Run ASR, user policy and TTS off the media clock. Only playback is audible."""
 
-    def __init__(self, voice, *, asr_vocabulary=None):
+    def __init__(self, voice, *, asr_vocabulary=None, asr_sample_rate: int = RATE):
         self.api = get_api_configuration()
         self.profile = self.api.text("USER")
         self.tts = QwenTTSConfig(
@@ -242,6 +242,9 @@ class OnlineCaller:
             language_code="zh",
         )
         self.asr_vocabulary = dict(asr_vocabulary) if asr_vocabulary else None
+        self.asr_sample_rate = int(asr_sample_rate)
+        self._asr_ratecv_state = None
+        self._asr_ratecv_src_rate = None
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.asr_queue = deque()
         self.history = []
@@ -290,20 +293,34 @@ class OnlineCaller:
 
     def heard(self, at_ms, ulaw):
         pcm = audioop.ulaw2lin(ulaw, 2)
+        self.heard_pcm(at_ms, pcm, sample_rate=RATE)
+
+    def heard_pcm(self, at_ms, pcm, *, sample_rate: int = 16000):
+        """Record linear PCM16 assistant playback at ``self.asr_sample_rate`` for ASR."""
+        if not pcm:
+            return
+        if sample_rate != self.asr_sample_rate:
+            if self._asr_ratecv_src_rate != sample_rate:
+                self._asr_ratecv_state = None
+                self._asr_ratecv_src_rate = sample_rate
+            pcm, self._asr_ratecv_state = audioop.ratecv(
+                pcm, 2, 1, sample_rate, self.asr_sample_rate, self._asr_ratecv_state
+            )
         # Keep the actual PCM and wall-clock gaps (including overlap with caller speech).
         # Silence advances the media clock without invalidating an in-flight decision.
         if not pcm or audioop.rms(pcm, 2) < 50:
             return
+        rate = self.asr_sample_rate
         self.revision += 1
         if self.segments:
             start, buf = self.segments[-1]
-            offset = (at_ms - start) * RATE // 1000 * 2
+            offset = (at_ms - start) * rate // 1000 * 2
             gap = offset - len(buf)
-            if 0 <= gap <= RATE * 2:
+            if 0 <= gap <= rate * 2:
                 buf.extend(bytes(gap))
                 buf.extend(pcm)
                 return
-            if -RATE // 10 <= gap < 0:
+            if -rate // 10 <= gap < 0:
                 buf.extend(pcm[-gap:])
                 return
         self.segments.append((at_ms, bytearray(pcm)))
@@ -322,7 +339,7 @@ class OnlineCaller:
                     model,
                     key,
                     bytes(pcm),
-                    RATE,
+                    self.asr_sample_rate,
                     "zh",
                     vocabulary=self.asr_vocabulary,
                     retry_transport=True,
@@ -334,8 +351,9 @@ class OnlineCaller:
     def advance(self, now_ms):
         """Transcribe completed stretches during the call, before a decision is due."""
         ready = []
+        rate = self.asr_sample_rate
         for start, pcm in self.segments:
-            end = start + len(pcm) * 1000 // (2 * RATE)
+            end = start + len(pcm) * 1000 // (2 * rate)
             if now_ms - end < 1000:
                 break
             ready.append((start, pcm))

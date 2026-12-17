@@ -290,7 +290,11 @@ def run(args):
     if mock_mode:
         asr_vocabulary = _merge_mock_asr_vocabulary(case, asr_vocabulary)
     caller_voice = (case.get("tts") or {}).get("caller_voice", "loongbella_v3.1")
-    caller = OnlineCaller(caller_voice)
+    caller_kwargs = {"asr_sample_rate": 16000} if converter is not None else {}
+    try:
+        caller = OnlineCaller(caller_voice, **caller_kwargs)
+    except TypeError:
+        caller = OnlineCaller(caller_voice)
     if asr_vocabulary and hasattr(caller, "asr_vocabulary"):
         caller.asr_vocabulary = asr_vocabulary
     run_info["asr_hotwords_count"] = len(asr_vocabulary)
@@ -812,13 +816,22 @@ def run(args):
                     )
             for row in result.media_timeline:
                 if row["role"] == "agent":
-                    audio = base64.b64decode(row["audio"])
-                    if converter:
-                        audio = converter.convert_output(audio)
+                    raw_audio = base64.b64decode(row["audio"])
+                    audio = (
+                        converter.convert_output(raw_audio) if converter else raw_audio
+                    )
+                    at_ms_agent = max(0, round((row["start"] - zero) * 1000))
                     packets.append(
                         (max(0, round((row["start"] - zero) * RATE)), 1, audio)
                     )
-                    caller.heard(max(0, round((row["start"] - zero) * 1000)), audio)
+                    if converter is not None and hasattr(caller, "heard_pcm"):
+                        caller.heard_pcm(
+                            at_ms_agent,
+                            raw_audio,
+                            sample_rate=adapter.playback_audio_format.sample_rate,
+                        )
+                    else:
+                        caller.heard(at_ms_agent, audio)
                     heard_bytes += len(audio)
                     last_played = now()
             last_tick_spoke = bool(result.contains_speech)

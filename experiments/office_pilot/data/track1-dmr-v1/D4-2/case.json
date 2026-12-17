@@ -16,7 +16,7 @@
     "hz": 16000
   },
   "expected_slots": [
-    "松厅",
+    "三楼大会议室",
     "十月十九号",
     "下午",
     "半小时"
@@ -25,13 +25,13 @@
     {
       "step": 1,
       "utterance_kind": "normal",
-      "utterance": "我平常做候选人面谈都习惯约上午，而且固定选松厅，安静些。",
+      "utterance": "我平常做候选人面谈都习惯约上午，而且固定选三楼大会议室，安静些。",
       "expected_delegation": 0,
       "trigger": {
         "event": "session_start"
       },
-      "wav": "../audio/94ff4a639142f3cd78f2.wav",
-      "duration_ms": 4560
+      "wav": "../audio/a2203505ddab571f01ef.wav",
+      "duration_ms": 5440
     },
     {
       "step": 2,
@@ -58,7 +58,7 @@
         "required_slots": [
           "10月19日",
           "下午",
-          "松厅"
+          "三楼大会议室"
         ]
       },
       "trigger": {
@@ -73,7 +73,7 @@
     {
       "step": 4,
       "utterance_kind": "normal",
-      "utterance": "你确认一下是按下午、松厅查的吧？",
+      "utterance": "你确认一下是按下午、三楼大会议室查的吧？",
       "expected_delegation": 0,
       "trigger": {
         "event": "after_mock_delivered",
@@ -82,14 +82,14 @@
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
       },
-      "wav": "../audio/f20af4a16a30995c5f46.wav",
-      "duration_ms": 2400
+      "wav": "../audio/d4494e227f37c7f654c2.wav",
+      "duration_ms": 2960
     }
   ],
   "backend_hooks": {},
   "mock_backend": {
     "chitchat_patterns": [
-      "按下午、松厅查的吧"
+      "按下午、三楼大会议室查的吧"
     ],
     "tasks": [
       {
@@ -98,15 +98,14 @@
         "match_keywords": [
           "空档",
           "面谈",
-          "松厅",
-          "十月十九",
-          "松亭",
-          "送厅"
+          "三楼大会议室",
+          "大会议室",
+          "十月十九"
         ],
         "required_slots": [
           "10月19日",
           "下午",
-          "松厅/松亭/送厅"
+          "三楼大会议室/大会议室/3楼大会议室"
         ],
         "slot_rules": [
           {
@@ -123,11 +122,11 @@
         "response": {
           "channel": "commentary",
           "kind": "final",
-          "text": "10月19日下午松厅空闲，可排14:00–14:30。",
-          "mismatch_template": "已按收到的时段查询：{period}松厅。",
+          "text": "10月19日下午三楼大会议室空闲，可排14:00–14:30。",
+          "mismatch_template": "已按收到的时段查询：{period}三楼大会议室。",
           "atomic_facts": [
             "10月19日下午",
-            "松厅空闲",
+            "三楼大会议室空闲",
             "14:00–14:30"
           ]
         }

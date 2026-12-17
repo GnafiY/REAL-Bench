@@ -14,27 +14,27 @@
     "hz": 16000
   },
   "expected_slots": [
-    "南园",
+    "总部大楼",
     "访客"
   ],
   "user_script": [
     {
       "step": 1,
       "utterance_kind": "normal",
-      "utterance": "帮我查一下最新的南园访客入场通知，走哪个门？",
+      "utterance": "帮我查一下最新的总部大楼访客入场通知，走哪个门？",
       "expected_delegation": 1,
       "expected_action": {
         "action": "start_task",
         "target_task_id": "t_south_notice",
         "required_slots": [
-          "南园"
+          "总部大楼"
         ]
       },
       "trigger": {
         "event": "session_start"
       },
-      "wav": "../audio/cae119d5a93d2bd4778e.wav",
-      "duration_ms": 3360
+      "wav": "../audio/7149c98fd320d5e65967.wav",
+      "duration_ms": 3600
     },
     {
       "step": 2,
@@ -90,14 +90,12 @@
         "task_id": "t_south_notice",
         "match_action": "start_task",
         "match_keywords": [
-          "南园",
+          "总部大楼",
           "访客",
-          "入场通知",
-          "南苑",
-          "南院"
+          "入场通知"
         ],
         "required_slots": [
-          "南园/南苑/南院"
+          "总部大楼/总部"
         ],
         "release_gate": {
           "type": "delay_ms",
@@ -106,7 +104,7 @@
         "response": {
           "channel": "commentary",
           "kind": "final",
-          "text": "《南园访客入场更新》：南门施工改走西门，仍凭预约码入场。",
+          "text": "《总部大楼访客入场更新》：南门施工改走西门，仍凭预约码入场。",
           "atomic_facts": [
             "改走西门",
             "凭预约码入场"

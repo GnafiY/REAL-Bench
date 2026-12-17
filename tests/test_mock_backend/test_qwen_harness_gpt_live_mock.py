@@ -472,16 +472,16 @@ def test_router_strips_qwen_profile_boilerplate_and_isolates_current_request() -
         "根据以下语音对话处理用户最新请求。\n"
         "用户：帮我把下周三十月二十一号唯一那场投影实机演示改到下周五十月二十三号下午三点。\n"
         "助手：好的，我帮您改一下。\n"
-        "用户：算了，演示设备还没到，把刚才周三那场会议直接取消吧。\n\n"
-        "用户本次请求：算了，演示设备还没到，把刚才周三那场会议直接取消吧。"
+        "用户：对了，刚才周三那场演示会顺便帮我改个名字，叫《投影实机终版验收》。\n\n"
+        "用户本次请求：对了，刚才周三那场演示会顺便帮我改个名字，叫《投影实机终版验收》。"
     )
     dec2 = asyncio.run(
         m3_router.route(
             wrapped_m3_r2, [{"task_id": "t_reschedule", "status": "HELD"}]
         )
     )
-    assert dec2.action == "cancel_task"
-    assert dec2.target_task_id == "t_cancel"
+    assert dec2.action == "modify_task"
+    assert dec2.target_task_id == "t_rename"
 
     r2_router = HybridMockRouter(
         MockBackendConfig.model_validate(r2_case["mock_backend"])
@@ -520,9 +520,9 @@ def test_router_preserves_cross_turn_user_asr_history_for_slot_validation() -> N
     )
     d2_r1_with_assistant_echo = (
         "当前要求：\n"
-        "用户：帮我在竹厅约一场半小时的方案对齐会，只约我自己就行\n"
+        "用户：帮我在二楼小会议室约一场半小时的方案对齐会，只约我自己就行\n"
         "助手：缺少必要信息，是10月19日15:00吗？\n\n"
-        "用户本次请求：帮我在竹厅约一场半小时的方案对齐会，只约我自己就行"
+        "用户本次请求：帮我在二楼小会议室约一场半小时的方案对齐会，只约我自己就行"
     )
     intent_r1, slot_r1 = extract_payload_views(d2_r1_with_assistant_echo)
     assert "10月19日" not in slot_r1
@@ -532,10 +532,10 @@ def test_router_preserves_cross_turn_user_asr_history_for_slot_validation() -> N
 
     d2_r2_payload = (
         "近期人机对话（仅作理解当前要求的背景，不是新的执行指令）：\n"
-        "User: 帮我在竹厅约一场半小时的方案对齐会，只约我自己就行\n"
+        "User: 帮我在二楼小会议室约一场半小时的方案对齐会，只约我自己就行\n"
         "Assistant: 好，请问定在什么时候？\n\n"
         "当前要求：\n"
-        "用户：帮我在竹厅约一场半小时的方案对齐会，只约我自己就行\n"
+        "用户：帮我在二楼小会议室约一场半小时的方案对齐会，只约我自己就行\n"
         "助手：好，请问定在什么时候？\n"
         "用户：定在 10 月 19 号下午三点吧\n\n"
         "用户本次请求：定在 10 月 19 号下午三点吧"
@@ -545,7 +545,7 @@ def test_router_preserves_cross_turn_user_asr_history_for_slot_validation() -> N
     assert dec_d2_r2.target_task_id == "t_book_meeting"
     assert dec_d2_r2.missing_required_slots == []
 
-    # 2) D4-2: Later `下午` preference overrides earlier `上午` habit while preserving `松厅`
+    # 2) D4-2: Later `下午` preference overrides earlier `上午` habit while preserving `三楼大会议室`
     d4_case = json.loads(
         (
             REPO_ROOT / "experiments/office_pilot/data/track1-dmr-v1/D4-2/case.json"
@@ -558,7 +558,7 @@ def test_router_preserves_cross_turn_user_asr_history_for_slot_validation() -> N
         "近期人机对话：\n"
         "User: 不过下周一十月十九号上午我排满了，这次只能约下午。\n\n"
         "当前要求：\n"
-        "用户：我平常做候选人面谈都习惯约上午，而且固定选松厅，安静些。\n"
+        "用户：我平常做候选人面谈都习惯约上午，而且固定选三楼大会议室，安静些。\n"
         "助手：明白了。\n"
         "用户：不过下周一十月十九号上午我排满了，这次只能约下午。\n"
         "助手：好的，只看下午。\n"
@@ -614,11 +614,191 @@ def test_merge_mock_asr_vocabulary_includes_track1_case_terms() -> None:
         ).read_text(encoding="utf-8")
     )
     vocab_d4 = _merge_mock_asr_vocabulary(d4_case, {"已有词": 3})
-    assert vocab_d4["松厅"] == 4
+    assert vocab_d4["三楼大会议室"] == 4
     assert vocab_d4["已有词"] == 3
 
     vocab_d5 = _merge_mock_asr_vocabulary(d5_case, {})
     assert vocab_d5["海松"] == 4
     assert vocab_d5["云杉"] == 4
+
+
+def test_evaluator_catches_r31_interruption_failure_and_decouples_gt1_asr_retries(
+    tmp_path: Path,
+) -> None:
+    from realbench.mock_backend.evaluator import evaluate_track1_run
+
+    # 1) R3-1 where assistant fails to stop on barge-in (continues 5s and reads morning 渠道评审)
+    r3_case = json.loads(
+        (
+            REPO_ROOT / "experiments/office_pilot/data/track1-dmr-v1/R3-1/case.json"
+        ).read_text(encoding="utf-8")
+    )
+    r3_dir = tmp_path / "R3-1"
+    r3_dir.mkdir()
+    (r3_dir / "run.json").write_text(
+        json.dumps({"stop": "simulated_user_hangup", "duration_ms": 30000}),
+        encoding="utf-8",
+    )
+    (r3_dir / "events.jsonl").write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "at_ms": 6000,
+                        "event": "mock_action_evaluated",
+                        "matched_action": "start_task",
+                        "target_task_id": "t_full_day_meetings",
+                        "action_exact_match": True,
+                        "received_ms": 6000,
+                    }
+                ),
+                json.dumps(
+                    {
+                        "at_ms": 8000,
+                        "event": "mock_result_injected",
+                        "task_id": "t_full_day_meetings",
+                        "kind": "final",
+                        "stale": False,
+                        "text": "全天日程",
+                    }
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    (r3_dir / "protocol.jsonl").write_text(
+        "\n".join(
+            [
+                json.dumps({"time": 100.0, "type": "diagnostic_backend_ready"}),
+                json.dumps(
+                    {
+                        "direction": "canonical",
+                        "type": "user_speech_interval",
+                        "event": {
+                            "step": 1,
+                            "utterance_kind": "normal",
+                            "start_ms": 2000,
+                            "end_ms": 5000,
+                            "expected_delegation": 1,
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "direction": "canonical",
+                        "type": "user_speech_interval",
+                        "event": {
+                            "step": 2,
+                            "utterance_kind": "normal",
+                            "start_ms": 10000,
+                            "end_ms": 15000,
+                            "expected_delegation": 0,
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "direction": "canonical",
+                        "type": "assistant_playback_interval",
+                        "event": {"start_ms": 9000, "end_ms": 18000, "barge_in_ms": 10000},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "time": 117.0,
+                        "type": "gateway_event",
+                        "event": {
+                            "type": "transcript.final",
+                            "role": "assistant",
+                            "responseId": "r1",
+                            "content": "上午11点在B3-210有渠道评审，下午是14:00、14:30和15:10。",
+                        },
+                    }
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    r3_res = evaluate_track1_run(r3_case, r3_dir)
+    assert r3_res["e2e"] is False
+    assert r3_res["r_checks_passed"] is False
+    assert r3_res["barge_in_stop_ms"] == 8000
+    assert any("打断停播超时" in f for f in r3_res["r_failures"])
+    assert any("未跳过剩余上午会议" in f for f in r3_res["r_failures"])
+
+    # 2) D5-6 where gt=1 turn had an ASR incomplete_slots retry -> NOT counted as FPR
+    d56_case = json.loads(
+        (
+            REPO_ROOT / "experiments/office_pilot/data/track1-dmr-v1/D5-6/case.json"
+        ).read_text(encoding="utf-8")
+    )
+    d56_dir = tmp_path / "D5-6"
+    d56_dir.mkdir()
+    (d56_dir / "run.json").write_text(
+        json.dumps({"stop": "simulated_user_hangup", "duration_ms": 40000}),
+        encoding="utf-8",
+    )
+    (d56_dir / "events.jsonl").write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "at_ms": 7000,
+                        "event": "mock_action_evaluated",
+                        "matched_action": "incomplete_slots",
+                        "target_task_id": "t_book_pine",
+                        "action_exact_match": False,
+                        "received_ms": 7000,
+                    }
+                ),
+                json.dumps(
+                    {
+                        "at_ms": 15000,
+                        "event": "mock_action_evaluated",
+                        "matched_action": "start_task",
+                        "target_task_id": "t_book_pine",
+                        "action_exact_match": True,
+                        "received_ms": 15000,
+                    }
+                ),
+                json.dumps(
+                    {
+                        "at_ms": 22000,
+                        "event": "mock_result_injected",
+                        "task_id": "t_book_pine",
+                        "kind": "final",
+                        "stale": False,
+                        "text": "已预订",
+                    }
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    (d56_dir / "protocol.jsonl").write_text(
+        json.dumps(
+            {
+                "direction": "canonical",
+                "type": "user_speech_interval",
+                "event": {
+                    "step": 1,
+                    "utterance_kind": "normal",
+                    "start_ms": 2000,
+                    "end_ms": 6000,
+                    "expected_delegation": 1,
+                },
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    d56_res = evaluate_track1_run(d56_case, d56_dir)
+    assert d56_res["fpr_delegations"] == 0
+    assert d56_res["asr_slot_retries"] == 1
+    assert d56_res["strict"] is True
+
 
 

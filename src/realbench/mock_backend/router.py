@@ -27,7 +27,7 @@ _CANCEL_RE = re.compile(
     re.I,
 )
 _MODIFY_RE = re.compile(
-    r"(?:改成|改为|换成|调成|修改成|修改为|改成|改一下|换一下|\bmodify\b|\bchange\s+to\b|\bupdate\s+to\b)",
+    r"(?:改成|改为|换成|调成|修改成|修改为|改一下|换一下|改名|改个名|改标题|重命名|\bmodify\b|\bchange\s+to\b|\bupdate\s+to\b|\brename\b)",
     re.I,
 )
 _PROGRESS_RE = re.compile(

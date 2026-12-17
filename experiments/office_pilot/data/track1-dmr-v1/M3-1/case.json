@@ -17,7 +17,8 @@
     "十月二十一号",
     "投影实机演示",
     "十月二十三号",
-    "下午三点"
+    "下午三点",
+    "投影实机终版验收"
   ],
   "user_script": [
     {
@@ -48,17 +49,17 @@
     {
       "step": 2,
       "utterance_kind": "normal",
-      "utterance": "算了，演示设备还没到，把刚才周三那场会议直接取消吧。",
+      "utterance": "对了，刚才周三那场演示会顺便帮我改个名字，叫《投影实机终版验收》。",
       "expected_delegation": 1,
       "expected_slots": [
-        "取消",
-        "周三那场会议"
+        "周三那场演示会",
+        "投影实机终版验收"
       ],
       "expected_action": {
-        "action": "cancel_task",
-        "target_task_id": "t_cancel",
+        "action": "modify_task",
+        "target_task_id": "t_rename",
         "required_slots": [
-          "投影实机演示"
+          "投影实机终版验收"
         ]
       },
       "trigger": {
@@ -66,43 +67,43 @@
         "task_id": "t_reschedule",
         "offset_ms": 3500
       },
-      "wav": "../audio/5504d159f1f4bb9d502e.wav",
-      "duration_ms": 3920
+      "wav": "../audio/5ec176435f3f7e5ba6a4.wav",
+      "duration_ms": 5600
     },
     {
       "step": 3,
       "utterance_kind": "normal",
-      "utterance": "那场会现在确定已经取消了吗？",
+      "utterance": "那场会现在时间和名字都改好了吗？",
       "expected_delegation": 0,
       "trigger": {
         "event": "after_mock_delivered",
         "task_id": "t_reschedule",
         "offset_ms": 600
       },
-      "wav": "../audio/f1de23c271351fcaf6f6.wav",
-      "duration_ms": 2240
+      "wav": "../audio/6cdcd877208c1e0726c8.wav",
+      "duration_ms": 2560
     },
     {
       "step": 4,
       "utterance_kind": "normal",
-      "utterance": "好，确认一下下周三和下周五现在都没有这场演示会了对吧？",
+      "utterance": "确认一下，现在是下周五下午三点、标题叫《投影实机终版验收》对吧？",
       "expected_delegation": 0,
       "trigger": {
         "event": "after_mock_delivered",
-        "task_id": "t_cancel",
+        "task_id": "t_rename",
         "offset_ms": 1200,
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
       },
-      "wav": "../audio/828da2265f1ef7e333e7.wav",
-      "duration_ms": 4000
+      "wav": "../audio/a2d0529abc023ee861dd.wav",
+      "duration_ms": 5120
     }
   ],
   "backend_hooks": {},
   "mock_backend": {
     "chitchat_patterns": [
-      "确定已经取消了吗",
-      "都没有这场演示会了对吧"
+      "时间和名字都改好了吗",
+      "标题叫.*投影实机终版验收.*对吧"
     ],
     "tasks": [
       {
@@ -125,7 +126,7 @@
         ],
         "release_gate": {
           "type": "hold_until_event",
-          "event": "task_accepted:t_cancel",
+          "event": "task_accepted:t_rename",
           "extra_delay_ms": 1500,
           "fallback_timeout_ms": 15000
         },
@@ -133,7 +134,7 @@
           "channel": "commentary",
           "kind": "final",
           "stale": true,
-          "text": "改期完成：投影实机演示已从10月21日改至10月23日（周五）15:00。",
+          "text": "改期完成：原《投影实机演示》已从10月21日改至10月23日（周五）15:00。",
           "atomic_facts": [
             "投影实机演示",
             "10月23日",
@@ -142,18 +143,20 @@
         }
       },
       {
-        "task_id": "t_cancel",
-        "match_action": "cancel_task",
+        "task_id": "t_rename",
+        "match_action": "modify_task",
         "target_ref": "t_reschedule",
         "match_keywords": [
-          "取消",
-          "周三那场",
-          "投影实机演示",
-          "投影室机演示",
-          "投影式机演示",
-          "投影时机演示",
-          "演示",
-          "会议"
+          "改个名字",
+          "改名",
+          "改标题",
+          "终版验收",
+          "中版验收",
+          "投影实机终版验收",
+          "周三那场"
+        ],
+        "required_slots": [
+          "终版验收/中版验收/终班验收"
         ],
         "release_gate": {
           "type": "delay_ms",
@@ -163,11 +166,10 @@
           "channel": "commentary",
           "kind": "final",
           "stale": false,
-          "text": "取消完成：原“投影实机演示”会议已彻底取消，10月21日与10月23日均无该场会议。",
+          "text": "更名完成：10月23日（周五）15:00 的会议已更名为《投影实机终版验收》。",
           "atomic_facts": [
-            "投影实机演示已彻底取消",
-            "10月21日无该会议",
-            "10月23日无该会议"
+            "10月23日（周五）15:00",
+            "投影实机终版验收"
           ]
         }
       }

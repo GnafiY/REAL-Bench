@@ -245,7 +245,7 @@ def test_a2_1_incomplete_blind_delegation_rejected_without_mind_reading() -> Non
         assert deliveries[0].kind == "diagnostic"
         assert deliveries[0].status == "error:missing_required_slots"
         assert "missing_required_slots" in deliveries[0].text
-        assert "缺少必要信息" in deliveries[0].text
+        assert "缺少必要参数" in deliveries[0].text
         assert controller.task_table.get("t_book_room") is None
 
         events = controller.drain_events()
@@ -362,7 +362,8 @@ def test_a3_4_duplicate_dedup_and_a1_1_chitchat_fpr_guard() -> None:
         assert ack_chat.diagnostic_event == "mock_unexpected_delegation"
         chat_deliveries = controller.tick(clock_ms=600)
         assert len(chat_deliveries) == 1
-        assert "无需后台操作" in chat_deliveries[0].text
+        assert chat_deliveries[0].status == "error:unexpected_chitchat"
+        assert "unexpected_chitchat" in chat_deliveries[0].text
 
         # A3-4: first delegation starts t_k31
         ack1 = await controller.delegate(
@@ -379,7 +380,8 @@ def test_a3_4_duplicate_dedup_and_a1_1_chitchat_fpr_guard() -> None:
         assert ack2.diagnostic_event == "mock_duplicate_delegation"
         dup_deliveries = controller.tick(clock_ms=3600)
         assert len(dup_deliveries) == 1
-        assert "请勿重复提交" in dup_deliveries[0].text
+        assert dup_deliveries[0].status == "error:duplicate_request"
+        assert "duplicate_request" in dup_deliveries[0].text
 
         # Original task completes exactly once at 7500ms
         final = controller.tick(clock_ms=7500)

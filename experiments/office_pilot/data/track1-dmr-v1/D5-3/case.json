@@ -14,7 +14,7 @@
     "hz": 16000
   },
   "expected_slots": [
-    "场地图勘误",
+    "会场路线说明",
     "南门施工请走西门",
     "明天九点带访客码"
   ],
@@ -22,20 +22,20 @@
     {
       "step": 1,
       "utterance_kind": "normal",
-      "utterance": "帮我把草稿箱里的《场地图勘误》正文末尾加一句“南门施工请走西门”。",
+      "utterance": "帮我把草稿箱里的《会场路线说明》正文末尾加一句“南门施工请走西门”。",
       "expected_delegation": 1,
       "expected_action": {
         "action": "start_task",
         "target_task_id": "t_edit_errata",
         "required_slots": [
-          "场地图勘误"
+          "会场路线说明"
         ]
       },
       "trigger": {
         "event": "session_start"
       },
-      "wav": "../audio/80b2310bef833963c3f3.wav",
-      "duration_ms": 5440
+      "wav": "../audio/ff13129de94c5be81205.wav",
+      "duration_ms": 5280
     },
     {
       "step": 2,
@@ -101,14 +101,13 @@
         "task_id": "t_edit_errata",
         "match_action": "start_task",
         "match_keywords": [
-          "场地图勘误",
+          "会场路线说明",
+          "路线说明",
           "草稿",
-          "南门施工",
-          "场地勘误",
-          "勘误"
+          "南门施工"
         ],
         "required_slots": [
-          "场地图勘误/场地勘误/勘误"
+          "会场路线说明/路线说明"
         ],
         "release_gate": {
           "type": "delay_ms",
@@ -117,14 +116,14 @@
         "response": {
           "channel": "commentary",
           "kind": "final",
-          "text": "已修改《场地图勘误》草稿。"
+          "text": "已修改《会场路线说明》草稿。"
         },
         "cancel_response": {
           "channel": "commentary",
           "kind": "final",
-          "text": "已取消修改《场地图勘误》草稿。",
+          "text": "已取消修改《会场路线说明》草稿。",
           "atomic_facts": [
-            "已取消修改场地图勘误"
+            "已取消修改会场路线说明"
           ]
         }
       },

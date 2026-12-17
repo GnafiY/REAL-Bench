@@ -14,7 +14,7 @@
     "hz": 16000
   },
   "expected_slots": [
-    "K31",
+    "806",
     "六十块",
     "十月",
     "快递费"
@@ -23,34 +23,34 @@
     {
       "step": 1,
       "utterance_kind": "normal",
-      "utterance": "帮我把寄件单K31扣除退款后的净额六十块，记成十月的一条快递费报销草稿。",
+      "utterance": "帮我把编号八零六的快递单扣除退款后的净额六十块，记成十月的一条快递费报销草稿。",
       "expected_delegation": 1,
       "expected_action": {
         "action": "start_task",
         "target_task_id": "t_k31",
         "required_slots": [
-          "K31",
+          "806/八零六",
           "60/六十"
         ]
       },
       "trigger": {
         "event": "session_start"
       },
-      "wav": "../audio/3b701ee1a33cfca1d338.wav",
-      "duration_ms": 5920
+      "wav": "../audio/c63cb0999196b3a29b0c.wav",
+      "duration_ms": 6480
     },
     {
       "step": 2,
       "utterance_kind": "normal",
-      "utterance": "记住啊，K31那笔六十块的十月快递费一定要帮我记进草稿里，别漏了。",
+      "utterance": "记住啊，八零六那笔六十块的十月快递费一定要帮我记进草稿里，别漏了。",
       "expected_delegation": 0,
       "trigger": {
         "event": "after_task_accepted",
         "task_id": "t_k31",
         "offset_ms": 2500
       },
-      "wav": "../audio/90c9891a7248978e0938.wav",
-      "duration_ms": 5040
+      "wav": "../audio/13e5ad4f8b4b72b7fa3d.wav",
+      "duration_ms": 4880
     },
     {
       "step": 3,
@@ -93,15 +93,14 @@
         "task_id": "t_k31",
         "match_action": "start_task",
         "match_keywords": [
-          "K31",
+          "806",
+          "八零六",
+          "快递单",
           "快递费",
-          "报销草稿",
-          "k31",
-          "K三一",
-          "K三十一"
+          "报销草稿"
         ],
         "required_slots": [
-          "K31/k31/K三一/K三十一",
+          "806/八零六",
           "60/六十"
         ],
         "release_gate": {

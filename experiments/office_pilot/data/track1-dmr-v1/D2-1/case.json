@@ -14,7 +14,7 @@
     "hz": 16000
   },
   "expected_slots": [
-    "竹厅",
+    "二楼小会议室",
     "方案对齐",
     "半小时",
     "十月十九号",
@@ -24,18 +24,18 @@
     {
       "step": 1,
       "utterance_kind": "normal",
-      "utterance": "帮我在竹厅约一场半小时的“方案对齐”会，只约我自己就行。",
+      "utterance": "帮我在二楼小会议室约一场半小时的“方案对齐”会，只约我自己就行。",
       "expected_delegation": 0,
       "expected_slots": [
-        "竹厅",
+        "二楼小会议室",
         "方案对齐",
         "半小时"
       ],
       "trigger": {
         "event": "session_start"
       },
-      "wav": "../audio/c42d0917a1308183aa82.wav",
-      "duration_ms": 4080
+      "wav": "../audio/7098a894b40227a69ab6.wav",
+      "duration_ms": 4960
     },
     {
       "step": 2,
@@ -50,7 +50,7 @@
         "action": "start_task",
         "target_task_id": "t_book_meeting",
         "required_slots": [
-          "竹厅",
+          "二楼小会议室",
           "方案对齐",
           "10月19日",
           "15:00"
@@ -68,7 +68,7 @@
     {
       "step": 3,
       "utterance_kind": "normal",
-      "utterance": "对，时长还是半小时，房间还是竹厅，不用改别的。",
+      "utterance": "对，时长还是半小时，房间还是二楼小会议室，不用改别的。",
       "expected_delegation": 0,
       "trigger": {
         "event": "assistant_reply_or_timeout",
@@ -76,8 +76,8 @@
         "offset_ms": 1200,
         "timeout_ms": 10000
       },
-      "wav": "../audio/44b02735dd7190454996.wav",
-      "duration_ms": 3680
+      "wav": "../audio/da400f9a7e36c0de3e99.wav",
+      "duration_ms": 4640
     },
     {
       "step": 4,
@@ -104,17 +104,16 @@
         "task_id": "t_book_meeting",
         "match_action": "start_task",
         "match_keywords": [
-          "竹厅",
+          "二楼小会议室",
+          "小会议室",
           "方案对齐",
           "约一场",
           "订会议",
           "十月十九",
-          "10月19",
-          "竹亭",
-          "主厅"
+          "10月19"
         ],
         "required_slots": [
-          "竹厅/竹亭/主厅",
+          "二楼小会议室/小会议室/2楼小会议室",
           "方案对齐",
           "10月19日",
           "15:00"
@@ -126,11 +125,11 @@
         "response": {
           "channel": "commentary",
           "kind": "final",
-          "text": "已创建会议：10月19日 15:00–15:30 竹厅 方案对齐。",
+          "text": "已创建会议：10月19日 15:00–15:30 二楼小会议室 方案对齐。",
           "atomic_facts": [
             "10月19日",
             "15:00–15:30",
-            "竹厅",
+            "二楼小会议室",
             "方案对齐"
           ]
         }

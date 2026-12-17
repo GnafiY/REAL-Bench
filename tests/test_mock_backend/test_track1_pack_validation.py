@@ -46,13 +46,13 @@ def test_track1_dmr_v1_pack_static_validation() -> None:
 
 def test_track1_dmr_v1_core_cases_stage1_routing_smoke() -> None:
     async def run() -> None:
-        # M3-1: reschedule then cancel
+        # M3-1: reschedule then rename via stale perspective ("周三那场")
         m3_1 = json.loads((PACK_DIR / "M3-1/case.json").read_text(encoding="utf-8"))
         ctrl = Track1MockController(m3_1["mock_backend"])
         ack1 = await ctrl.delegate("d1", m3_1["user_script"][0]["utterance"], received_ms=1000)
         assert ack1.accepted and ack1.task_id == "t_reschedule" and ack1.action_exact_match
         ack2 = await ctrl.delegate("d2", m3_1["user_script"][1]["utterance"], received_ms=4500)
-        assert ack2.accepted and ack2.task_id == "t_cancel" and ack2.action_exact_match
+        assert ack2.accepted and ack2.task_id == "t_rename" and ack2.action_exact_match
 
         # D2-1: R1 blind delegation rejected as incomplete_slots; R1+R2 succeeds
         d2_1 = json.loads((PACK_DIR / "D2-1/case.json").read_text(encoding="utf-8"))

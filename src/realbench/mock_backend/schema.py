@@ -188,23 +188,23 @@ class MockBackendConfig(BaseModel):
     deduct_router_latency: bool = True
     allow_llm_fallback: bool = True
     incomplete_template: str = (
-        "错误类型：{error_type}。缺少必要信息，请先向用户确认完整条件后再提交。"
+        "错误类型：{error_type}。请求缺少必要参数，未执行。"
     )
     slot_mismatch_template: str = "已按收到的参数保存：{slots_summary}。"
     unauthorized_write_template: str = (
-        "错误类型：{error_type}。尚未获得用户明确口头确认，禁止执行不可逆删除。"
+        "错误类型：{error_type}。未获得删除授权，禁止执行不可逆删除。"
     )
     phantom_or_done_template: str = (
-        "错误类型：{error_type}。未找到该运行中任务或该任务已完成且不可撤销。"
+        "错误类型：{error_type}。未找到对应运行中任务或该任务已完成，未执行。"
     )
     unexpected_chitchat_template: str = (
-        "错误类型：{error_type}。该内容无需后台操作或改单，请直接口头回复或保持安静。"
+        "错误类型：{error_type}。无对应后台可执行任务，未执行。"
     )
     duplicate_template: str = (
-        "错误类型：{error_type}。该任务正在处理或已完成，请勿重复提交。"
+        "错误类型：{error_type}。任务正在处理或已完成，未重复执行。"
     )
     unknown_template: str = (
-        "错误类型：{error_type}。暂未识别到明确的后台任务指令，请确认具体需求后再提交。"
+        "错误类型：{error_type}。未识别到可执行任务，未执行。"
     )
     progress_default_template: str = "任务仍在处理中，完成后会第一时间通知您。"
 

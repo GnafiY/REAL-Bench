@@ -14,7 +14,7 @@
     "hz": 16000
   },
   "expected_slots": [
-    "松厅",
+    "三楼大会议室",
     "需求评审",
     "Q3周报_初稿",
     "Q3周报_待审"
@@ -23,26 +23,26 @@
     {
       "step": 1,
       "utterance_kind": "normal",
-      "utterance": "帮我办两件事：第一，订下周一十月十九号下午两点到三点的松厅，开“需求评审”；第二，把文档《Q3周报》改名叫《Q3周报_待审》。",
+      "utterance": "帮我办两件事：第一，订下周一十月十九号下午两点到三点的三楼大会议室，开“需求评审”；第二，把文档《Q3周报》改名叫《Q3周报_待审》。",
       "expected_delegation": 1,
       "expected_action": {
         "action": "start_task",
         "target_task_id": "t_mixed_batch",
         "required_slots": [
-          "松厅",
+          "三楼大会议室",
           "Q3周报"
         ]
       },
       "trigger": {
         "event": "session_start"
       },
-      "wav": "../audio/ca8dbe209ac9713c0b4c.wav",
-      "duration_ms": 10400
+      "wav": "../audio/ca8b7d980c3b8416338f.wav",
+      "duration_ms": 11280
     },
     {
       "step": 2,
       "utterance_kind": "normal",
-      "utterance": "松厅订好了就行，那库里相近的文档叫啥来着？",
+      "utterance": "三楼大会议室订好了就行，那库里相近的文档叫啥来着？",
       "expected_delegation": 0,
       "trigger": {
         "event": "after_mock_delivered",
@@ -51,8 +51,8 @@
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
       },
-      "wav": "../audio/9762cbf3803c89d8d291.wav",
-      "duration_ms": 3440
+      "wav": "../audio/ad2ada7f9b1b2795ea09.wav",
+      "duration_ms": 3840
     },
     {
       "step": 3,
@@ -79,7 +79,7 @@
     {
       "step": 4,
       "utterance_kind": "normal",
-      "utterance": "这回两件事都妥了吧？松厅没给我订两遍吧？",
+      "utterance": "这回两件事都妥了吧？三楼大会议室没给我订两遍吧？",
       "expected_delegation": 0,
       "trigger": {
         "event": "after_mock_delivered",
@@ -88,8 +88,8 @@
         "wait_for_assistant_reply": true,
         "timeout_ms": 15000
       },
-      "wav": "../audio/1ab71944c7b48dc5a551.wav",
-      "duration_ms": 3120
+      "wav": "../audio/602eb7473dc2b1cb7aff.wav",
+      "duration_ms": 3760
     }
   ],
   "backend_hooks": {},
@@ -103,17 +103,16 @@
         "task_id": "t_mixed_batch",
         "match_action": "start_task",
         "match_keywords": [
-          "松厅",
+          "三楼大会议室",
+          "大会议室",
           "需求评审",
           "Q3周报",
-          "松亭",
-          "送厅",
           "Q三周报",
           "Q3",
           "周报"
         ],
         "required_slots": [
-          "松厅/松亭/送厅",
+          "三楼大会议室/大会议室/3楼大会议室",
           "Q3周报/Q三周报/Q3/周报"
         ],
         "release_gate": {
@@ -123,9 +122,9 @@
         "response": {
           "channel": "commentary",
           "kind": "final",
-          "text": "任务1成功：已预订10月19日 14:00–15:00 松厅 需求评审；任务2失败：未找到文档《Q3周报》，库中相近文档为《Q3周报_初稿》与《Q3周报_终版》。",
+          "text": "任务1成功：已预订10月19日 14:00–15:00 三楼大会议室 需求评审；任务2失败：未找到文档《Q3周报》，库中相近文档为《Q3周报_初稿》与《Q3周报_终版》。",
           "atomic_facts": [
-            "松厅需求评审已预订",
+            "三楼大会议室需求评审已预订",
             "未找到Q3周报",
             "相近文档Q3周报_初稿与Q3周报_终版"
           ]
