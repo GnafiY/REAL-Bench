@@ -58,24 +58,61 @@ _CURRENT_REQUEST_MARKER_RE = re.compile(
     r"(?:^|\n)\s*(?:用户本次请求|Latest user request|Current user request)\s*[:：]\s*",
     re.I,
 )
+_CURRENT_SECTION_MARKER_RE = re.compile(
+    r"(?:^|\n)\s*(?:当前要求|Current requirement|Current request)\s*[:：]\s*",
+    re.I,
+)
+_USER_HISTORY_LINE_RE = re.compile(r"^\s*(?:用户|User)\s*[:：]\s*(.+)$", re.I)
 
 
-def extract_effective_payload(payload_text: str) -> str:
-    """Strip Qwen Audio Agent ACP profile boilerplate and isolate the latest request.
+def extract_payload_views(payload_text: str) -> tuple[str, str]:
+    """Return ``(intent_text, slot_text)`` from a raw frontend delegation payload.
 
-    Qwen Audio Agent wraps frontend delegations with a system
-    ``<qwen_audio_agent_backend_profile>`` block and prior conversation history
-    before ``用户本次请求：<objective>``. Routing on the isolated current request
-    prevents profile words (e.g. ``status``) or earlier-turn text from falsely
-    triggering Stage 1 cues or masking missing slots.
+    Qwen Audio Agent wraps ``GPT-Live-1`` client delegations with a system
+    ``<qwen_audio_agent_backend_profile>`` block, prior ``用户：`` / ``助手：``
+    ASR transcript history, and ``用户本次请求：<latest_objective>``.
+
+    - ``intent_text`` isolates the latest turn after ``用户本次请求：`` so profile
+      boilerplate (e.g. ``status``) or earlier-turn action cues never misroute
+      the current turn.
+    - ``slot_text`` aggregates ONLY prior ``用户：`` / ``User:`` ASR lines sent
+      by the harness together with ``intent_text`` (excluding profile, state,
+      and ``助手：`` lines so the backend never reads slots from assistant
+      error echoes). For plain / ``native_c_del`` payloads without the wrapper,
+      ``intent_text == slot_text``.
     """
     cleaned = _BACKEND_PROFILE_RE.sub("", payload_text).strip()
     matches = list(_CURRENT_REQUEST_MARKER_RE.finditer(cleaned))
-    if matches:
-        tail = cleaned[matches[-1].end() :].strip()
-        if tail:
-            return tail
-    return cleaned
+    if not matches:
+        return cleaned, cleaned
+    last_match = matches[-1]
+    intent_text = cleaned[last_match.end() :].strip() or cleaned
+    prefix = cleaned[: last_match.start()]
+    # When Qwen Audio Agent includes both a rolling `近期人机对话` summary and the
+    # full chronological transcript under `当前要求：`, read only the full
+    # chronological section so turn order is preserved for latest-value overrides.
+    section_matches = list(_CURRENT_SECTION_MARKER_RE.finditer(prefix))
+    history_scope = (
+        prefix[section_matches[-1].end() :] if section_matches else prefix
+    )
+    user_turns: list[str] = []
+    for raw_line in history_scope.splitlines():
+        m = _USER_HISTORY_LINE_RE.match(raw_line)
+        if not m:
+            continue
+        utt = m.group(1).strip()
+        if utt and (not user_turns or user_turns[-1] != utt):
+            user_turns.append(utt)
+    if not user_turns or user_turns[-1] != intent_text:
+        user_turns.append(intent_text)
+    slot_text = "\n".join(user_turns)
+    return intent_text, slot_text
+
+
+def extract_effective_payload(payload_text: str) -> str:
+    """Return the isolated current-request ``intent_text``."""
+    intent_text, _ = extract_payload_views(payload_text)
+    return intent_text
 
 _CN_DIGIT_MAP = {
     "零": "0",
@@ -248,19 +285,24 @@ def validate_spec_slots(
     for rule in spec.slot_rules:
         raw_val: str | None = None
         if rule.extract_pattern:
-            match = re.search(rule.extract_pattern, text, re.I) or re.search(
-                rule.extract_pattern, norm_text, re.I
+            matches = list(re.finditer(rule.extract_pattern, text, re.I)) or list(
+                re.finditer(rule.extract_pattern, norm_text, re.I)
             )
-            if match is not None:
+            if matches:
+                match = matches[-1]
                 groups = [g for g in match.groups() if g is not None]
                 raw_val = groups[0] if groups else match.group(0)
         elif rule.patterns:
+            last_end = -1
             for pat in rule.patterns:
-                match = re.search(pat, text, re.I) or re.search(pat, norm_text, re.I)
-                if match is not None:
+                matches = list(re.finditer(pat, text, re.I)) or list(
+                    re.finditer(pat, norm_text, re.I)
+                )
+                if matches and matches[-1].end() >= last_end:
+                    match = matches[-1]
+                    last_end = match.end()
                     groups = [g for g in match.groups() if g is not None]
                     raw_val = groups[0] if groups else match.group(0)
-                    break
 
         if raw_val is None:
             if rule.required:
@@ -419,7 +461,8 @@ class HybridMockRouter:
 
     def _score_spec(
         self,
-        text: str,
+        intent_text: str,
+        slot_text: str,
         spec: MockTaskSpec,
         active_map: dict[str, dict[str, Any]],
         *,
@@ -430,21 +473,39 @@ class HybridMockRouter:
         has_confirm_write: bool,
     ) -> tuple[int, dict[str, Any], list[str], list[dict[str, Any]], bool]:
         """Return (score, extracted_slots, missing_slots, slot_errors, explicit_hit)."""
-        norm_text = _normalize_spoken_digits(text)
+        norm_intent = _normalize_spoken_digits(intent_text)
         score = 0
         explicit_hit = False
 
         for pattern in spec.match_patterns:
-            if re.search(pattern, text, re.I) or re.search(pattern, norm_text, re.I):
+            if re.search(pattern, intent_text, re.I) or re.search(
+                pattern, norm_intent, re.I
+            ):
                 score += 4
                 explicit_hit = True
 
         for keyword in spec.match_keywords:
-            if _match_single_slot_term(text, keyword):
+            if _match_single_slot_term(intent_text, keyword):
                 score += 3
                 explicit_hit = True
 
-        extracted, missing, errors = validate_spec_slots(text, spec)
+        intent_extracted, _, _ = validate_spec_slots(intent_text, spec)
+        extracted, missing, errors = validate_spec_slots(slot_text, spec)
+
+        # Prevent unrelated chitchat/backchannels from matching a task solely via
+        # prior-turn history in slot_text when intent_text has zero relevance.
+        has_intent_signal = (
+            explicit_hit
+            or bool(intent_extracted)
+            or has_cancel
+            or has_modify
+            or has_progress
+            or has_retry
+            or has_confirm_write
+        )
+        if not has_intent_signal:
+            return 0, extracted, missing, errors, False
+
         matched_slot_count = len(extracted)
         total_required = len(spec.required_slots) + sum(
             1 for r in spec.slot_rules if r.required
@@ -491,7 +552,7 @@ class HybridMockRouter:
         payload_text: str,
         active_tasks: list[dict[str, Any]],
     ) -> RouteDecision | None:
-        text = extract_effective_payload(payload_text)
+        text, slot_text = extract_payload_views(payload_text)
         active_map = {t["task_id"]: t for t in active_tasks}
         has_cancel = bool(_CANCEL_RE.search(text))
         has_modify = bool(_MODIFY_RE.search(text))
@@ -542,6 +603,7 @@ class HybridMockRouter:
         for spec in self.config.tasks:
             score, extracted, missing, errors, explicit_hit = self._score_spec(
                 text,
+                slot_text,
                 spec,
                 active_map,
                 has_cancel=has_cancel,
@@ -775,7 +837,7 @@ class HybridMockRouter:
         if len(retryable) == 1 and has_retry:
             only_id = retryable[0]["task_id"]
             spec = self._specs[only_id]
-            extracted, missing, errors = validate_spec_slots(text, spec)
+            extracted, missing, errors = validate_spec_slots(slot_text, spec)
             if missing:
                 return RouteDecision(
                     action="incomplete_slots",
@@ -800,7 +862,7 @@ class HybridMockRouter:
         if len(awaiting) == 1 and has_confirm_write:
             only_id = awaiting[0]["task_id"]
             spec = self._specs[only_id]
-            extracted, missing, errors = validate_spec_slots(text, spec)
+            extracted, missing, errors = validate_spec_slots(slot_text, spec)
             if missing:
                 return RouteDecision(
                     action="incomplete_slots",
@@ -848,7 +910,7 @@ class HybridMockRouter:
                 spec.match_action == "modify_task" for spec in self.config.tasks
             ):
                 spec = self._specs[only_id]
-                extracted, _, errors = validate_spec_slots(text, spec)
+                extracted, _, errors = validate_spec_slots(slot_text, spec)
                 return RouteDecision(
                     action="modify_task",
                     target_task_id=only_id,
@@ -891,15 +953,20 @@ class HybridMockRouter:
     ) -> RouteDecision:
         """Route a frontend delegation via Stage 1 rules, falling back to Stage 2 LLM."""
         started = time.monotonic()
-        effective_text = extract_effective_payload(payload_text)
-        decision = self._stage1_route(effective_text, active_tasks)
+        intent_text, slot_text = extract_payload_views(payload_text)
+        decision = self._stage1_route(payload_text, active_tasks)
         if decision is not None:
             decision.router_latency_ms = round((time.monotonic() - started) * 1000)
             return decision
 
         if self.classifier is not None and self.config.allow_llm_fallback:
+            classifier_text = (
+                f"用户历史转写：\n{slot_text}\n\n用户本次请求：{intent_text}"
+                if slot_text != intent_text
+                else intent_text
+            )
             llm_decision = await self.classifier.classify(
-                effective_text, self.config, active_tasks, raw_messages
+                classifier_text, self.config, active_tasks, raw_messages
             )
             llm_decision.stage = "llm"
             llm_decision.router_latency_ms = round((time.monotonic() - started) * 1000)
@@ -917,7 +984,7 @@ class HybridMockRouter:
                 "confirm_write",
                 "remediate_task",
             }:
-                extracted, missing, errors = validate_spec_slots(effective_text, spec)
+                extracted, missing, errors = validate_spec_slots(slot_text, spec)
                 for key, val in extracted.items():
                     llm_decision.extracted_slots.setdefault(key, val)
                 if missing and not llm_decision.missing_required_slots:
@@ -928,7 +995,7 @@ class HybridMockRouter:
             return llm_decision
 
         elapsed = round((time.monotonic() - started) * 1000)
-        if self._matches_chitchat(effective_text):
+        if self._matches_chitchat(intent_text):
             return RouteDecision(
                 action="unexpected_chitchat",
                 reason="matched chitchat pattern",

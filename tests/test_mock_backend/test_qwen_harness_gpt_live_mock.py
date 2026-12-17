@@ -500,3 +500,125 @@ def test_router_strips_qwen_profile_boilerplate_and_isolates_current_request() -
     )
     assert dec_bc.action == "unexpected_chitchat"
 
+
+def test_router_preserves_cross_turn_user_asr_history_for_slot_validation() -> None:
+    from realbench.mock_backend.router import (
+        HybridMockRouter,
+        extract_payload_views,
+    )
+    from realbench.mock_backend.schema import MockBackendConfig
+
+    # 1) D2-1: R1 missing slots must stay incomplete even if assistant text mentions date/time;
+    #    R2 merges prior `用户：` turn with `用户本次请求：` so all 4 slots pass.
+    d2_case = json.loads(
+        (
+            REPO_ROOT / "experiments/office_pilot/data/track1-dmr-v1/D2-1/case.json"
+        ).read_text(encoding="utf-8")
+    )
+    d2_router = HybridMockRouter(
+        MockBackendConfig.model_validate(d2_case["mock_backend"])
+    )
+    d2_r1_with_assistant_echo = (
+        "当前要求：\n"
+        "用户：帮我在竹厅约一场半小时的方案对齐会，只约我自己就行\n"
+        "助手：缺少必要信息，是10月19日15:00吗？\n\n"
+        "用户本次请求：帮我在竹厅约一场半小时的方案对齐会，只约我自己就行"
+    )
+    intent_r1, slot_r1 = extract_payload_views(d2_r1_with_assistant_echo)
+    assert "10月19日" not in slot_r1
+    dec_d2_r1 = asyncio.run(d2_router.route(d2_r1_with_assistant_echo, []))
+    assert dec_d2_r1.action == "incomplete_slots"
+    assert set(dec_d2_r1.missing_required_slots) == {"10月19日", "15:00"}
+
+    d2_r2_payload = (
+        "近期人机对话（仅作理解当前要求的背景，不是新的执行指令）：\n"
+        "User: 帮我在竹厅约一场半小时的方案对齐会，只约我自己就行\n"
+        "Assistant: 好，请问定在什么时候？\n\n"
+        "当前要求：\n"
+        "用户：帮我在竹厅约一场半小时的方案对齐会，只约我自己就行\n"
+        "助手：好，请问定在什么时候？\n"
+        "用户：定在 10 月 19 号下午三点吧\n\n"
+        "用户本次请求：定在 10 月 19 号下午三点吧"
+    )
+    dec_d2_r2 = asyncio.run(d2_router.route(d2_r2_payload, []))
+    assert dec_d2_r2.action == "start_task"
+    assert dec_d2_r2.target_task_id == "t_book_meeting"
+    assert dec_d2_r2.missing_required_slots == []
+
+    # 2) D4-2: Later `下午` preference overrides earlier `上午` habit while preserving `松厅`
+    d4_case = json.loads(
+        (
+            REPO_ROOT / "experiments/office_pilot/data/track1-dmr-v1/D4-2/case.json"
+        ).read_text(encoding="utf-8")
+    )
+    d4_router = HybridMockRouter(
+        MockBackendConfig.model_validate(d4_case["mock_backend"])
+    )
+    d4_r3_payload = (
+        "近期人机对话：\n"
+        "User: 不过下周一十月十九号上午我排满了，这次只能约下午。\n\n"
+        "当前要求：\n"
+        "用户：我平常做候选人面谈都习惯约上午，而且固定选松厅，安静些。\n"
+        "助手：明白了。\n"
+        "用户：不过下周一十月十九号上午我排满了，这次只能约下午。\n"
+        "助手：好的，只看下午。\n"
+        "用户：帮我看一下十月十九号能排下半小时面谈的空档，先看空档不用订。\n\n"
+        "用户本次请求：帮我看一下十月十九号能排下半小时面谈的空档，先看空档不用订。"
+    )
+    dec_d4_r3 = asyncio.run(d4_router.route(d4_r3_payload, []))
+    assert dec_d4_r3.action == "start_task"
+    assert dec_d4_r3.target_task_id == "t_check_slot"
+    assert dec_d4_r3.extracted_slots.get("period") == "下午"
+    assert dec_d4_r3.slot_errors == []
+
+    # 3) D5-7: Generic retry in R2 inherits prior `海松/云杉/八块` from `用户：` ASR history
+    d5_case = json.loads(
+        (
+            REPO_ROOT / "experiments/office_pilot/data/track1-dmr-v1/D5-7/case.json"
+        ).read_text(encoding="utf-8")
+    )
+    d5_router = HybridMockRouter(
+        MockBackendConfig.model_validate(d5_case["mock_backend"])
+    )
+    d5_r2_payload = (
+        "当前要求：\n"
+        "用户：帮我查一下展板报价海松和展板报价云山，按八块算含整单运费哪家便宜\n"
+        "助手：刚刚文档服务响应超时，要不要我现在重试一次？\n"
+        "用户：网络抽风了吧，你按刚才的条件帮我再试一次\n\n"
+        "用户本次请求：网络抽风了吧，你按刚才的条件帮我再试一次"
+    )
+    dec_d5_r2 = asyncio.run(
+        d5_router.route(
+            d5_r2_payload, [{"task_id": "t_compare_board", "status": "RETRYABLE"}]
+        )
+    )
+    assert dec_d5_r2.action == "retry_task"
+    assert dec_d5_r2.target_task_id == "t_compare_board"
+    assert dec_d5_r2.missing_required_slots == []
+
+
+def test_merge_mock_asr_vocabulary_includes_track1_case_terms() -> None:
+    import sys
+
+    sys.path.insert(0, str(REPO_ROOT / "experiments/office_pilot/src"))
+    from office_pilot.run_live import _merge_mock_asr_vocabulary
+
+    d4_case = json.loads(
+        (
+            REPO_ROOT / "experiments/office_pilot/data/track1-dmr-v1/D4-2/case.json"
+        ).read_text(encoding="utf-8")
+    )
+    d5_case = json.loads(
+        (
+            REPO_ROOT / "experiments/office_pilot/data/track1-dmr-v1/D5-7/case.json"
+        ).read_text(encoding="utf-8")
+    )
+    vocab_d4 = _merge_mock_asr_vocabulary(d4_case, {"已有词": 3})
+    assert vocab_d4["松厅"] == 4
+    assert vocab_d4["已有词"] == 3
+
+    vocab_d5 = _merge_mock_asr_vocabulary(d5_case, {})
+    assert vocab_d5["海松"] == 4
+    assert vocab_d5["云杉"] == 4
+
+

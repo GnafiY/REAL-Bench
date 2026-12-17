@@ -117,6 +117,43 @@ def _build_mock_classifier(args):
     return None
 
 
+def _merge_mock_asr_vocabulary(
+    case: dict, base_vocab: dict[str, int]
+) -> dict[str, int]:
+    """Merge Track 1 case-level proper nouns (rooms, vendors, doc titles) into Qwen ASR hotwords."""
+    merged = dict(base_vocab)
+    extra_terms: list[str] = []
+    for s in case.get("expected_slots") or []:
+        if isinstance(s, str):
+            extra_terms.append(s.strip())
+    for task in (case.get("mock_backend") or {}).get("tasks") or []:
+        for s in task.get("required_slots") or []:
+            if isinstance(s, str):
+                extra_terms.append(s.split("/", 1)[0].strip())
+        for kw in (task.get("match_keywords") or [])[:4]:
+            if isinstance(kw, str):
+                extra_terms.append(kw.strip())
+        responses = []
+        if isinstance(task.get("response"), dict):
+            responses.append(task["response"])
+        for ar in task.get("attempt_responses") or []:
+            if isinstance(ar, dict):
+                responses.append(ar)
+        for resp in responses:
+            for fact in resp.get("atomic_facts") or []:
+                if isinstance(fact, str):
+                    extra_terms.append(fact.strip())
+    for term in extra_terms:
+        if (
+            term
+            and 2 <= len(term) <= 12
+            and not term.isdigit()
+            and term not in merged
+        ):
+            merged[term] = 4
+    return merged
+
+
 def run(args):
     case_dir = args.pilot / args.case
     case = json.loads((case_dir / "case.json").read_text())
@@ -250,6 +287,8 @@ def run(args):
     ).hexdigest()
     run_info["db_sha256"] = hashlib.sha256(db_path.read_bytes()).hexdigest()
     asr_vocabulary = office_db_asr_vocabulary(db)
+    if mock_mode:
+        asr_vocabulary = _merge_mock_asr_vocabulary(case, asr_vocabulary)
     caller_voice = (case.get("tts") or {}).get("caller_voice", "loongbella_v3.1")
     caller = OnlineCaller(caller_voice)
     if asr_vocabulary and hasattr(caller, "asr_vocabulary"):
