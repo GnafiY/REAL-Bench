@@ -1042,10 +1042,14 @@ def run(args):
                 last_clarify_revision = caller.revision
                 silence = now() - max(last_voice, last_user_end)
                 spoken_slots = []
+                spoken_text = " ".join(prev.get("utterance", "") for prev in script[:step])
                 for prev in script[:step]:
                     for slot_val in prev.get("expected_slots") or []:
                         if slot_val not in spoken_slots:
                             spoken_slots.append(slot_val)
+                for slot_val in case.get("expected_slots") or []:
+                    if slot_val in spoken_text and slot_val not in spoken_slots:
+                        spoken_slots.append(slot_val)
                 caller.request_clarification(silence, spoken_slots=spoken_slots)
             if (
                 step >= len(script)
