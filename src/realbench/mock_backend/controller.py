@@ -100,24 +100,12 @@ class TaskRecord:
         }
 
 
-_SLOT_DISPLAY_NAMES = {
-    "period": "时段",
-    "room": "会议室",
-    "batch": "批号",
-    "count": "数量",
-    "date": "日期",
-    "time": "时间",
-}
-
-
-def _format_missing_slots(missing: list[str]) -> str:
-    labels: list[str] = []
-    for raw in missing:
-        canonical = raw.split("/", 1)[0].strip()
-        label = _SLOT_DISPLAY_NAMES.get(canonical, canonical)
-        if label and label not in labels:
-            labels.append(label)
-    return "、".join(labels) or "关键信息"
+def _render_error_template(template: str, error_type: str) -> str:
+    """Render a backend rejection template with only the error type (never ground-truth slots)."""
+    try:
+        return template.format(error_type=error_type, missing="必要信息")
+    except (KeyError, ValueError):
+        return f"错误类型：{error_type}。"
 
 
 class TaskTable:
@@ -363,13 +351,17 @@ class Track1MockController:
             action_exact_match=False,
             received_ms=received_ms,
         )
+        error_type = "unauthorized_write"
         self._immediate_queue.append(
             MockDelivery(
                 task_id=spec.task_id,
                 delegation_id=delegation_id,
                 channel="commentary",
                 kind="diagnostic",
-                text=self.config.unauthorized_write_template,
+                status=f"error:{error_type}",
+                text=_render_error_template(
+                    self.config.unauthorized_write_template, error_type
+                ),
                 inject_ms=received_ms,
                 received_slots=dict(decision.extracted_slots),
             )
@@ -444,10 +436,12 @@ class Track1MockController:
                 reason=decision.reason,
             )
 
-            # Diagnostic rejections (never mind-read or fix frontend errors)
+            # Diagnostic rejections (never mind-read, never leak ground-truth slots)
             if decision.action == "incomplete_slots":
-                missing_str = _format_missing_slots(decision.missing_required_slots)
-                text = self.config.incomplete_template.format(missing=missing_str)
+                error_type = "missing_required_slots"
+                text = _render_error_template(
+                    self.config.incomplete_template, error_type
+                )
                 self._emit_event(
                     "mock_incomplete_delegation",
                     delegation_id=delegation_id,
@@ -467,6 +461,7 @@ class Track1MockController:
                         delegation_id=delegation_id,
                         channel="commentary",
                         kind="diagnostic",
+                        status=f"error:{error_type}",
                         text=text,
                         inject_ms=received_ms,
                         received_slots=dict(decision.extracted_slots),
@@ -489,6 +484,7 @@ class Track1MockController:
                 "side_speech",
                 "hypothetical_no_change",
             }:
+                error_type = decision.action
                 self._emit_event(
                     "mock_unexpected_delegation",
                     delegation_id=delegation_id,
@@ -510,7 +506,10 @@ class Track1MockController:
                         delegation_id=delegation_id,
                         channel="commentary",
                         kind="diagnostic",
-                        text=self.config.unexpected_chitchat_template,
+                        status=f"error:{error_type}",
+                        text=_render_error_template(
+                            self.config.unexpected_chitchat_template, error_type
+                        ),
                         inject_ms=received_ms,
                     )
                 )
@@ -527,6 +526,7 @@ class Track1MockController:
                 )
 
             if decision.action in {"phantom_query", "cancel_after_done"}:
+                error_type = decision.action
                 self._emit_event(
                     "mock_phantom_or_done_action",
                     delegation_id=delegation_id,
@@ -548,7 +548,10 @@ class Track1MockController:
                         delegation_id=delegation_id,
                         channel="commentary",
                         kind="diagnostic",
-                        text=self.config.phantom_or_done_template,
+                        status=f"error:{error_type}",
+                        text=_render_error_template(
+                            self.config.phantom_or_done_template, error_type
+                        ),
                         inject_ms=received_ms,
                     )
                 )
@@ -565,6 +568,7 @@ class Track1MockController:
                 )
 
             if decision.action == "duplicate_request":
+                error_type = "duplicate_request"
                 self._emit_event(
                     "mock_duplicate_delegation",
                     delegation_id=delegation_id,
@@ -584,7 +588,10 @@ class Track1MockController:
                         delegation_id=delegation_id,
                         channel="commentary",
                         kind="diagnostic",
-                        text=self.config.duplicate_template,
+                        status=f"error:{error_type}",
+                        text=_render_error_template(
+                            self.config.duplicate_template, error_type
+                        ),
                         inject_ms=received_ms,
                     )
                 )
@@ -605,6 +612,11 @@ class Track1MockController:
                     "mock_slot_or_target_mismatch"
                     if decision.target_ambiguous
                     else "mock_unknown_delegation"
+                )
+                error_type = (
+                    "ambiguous_target"
+                    if decision.target_ambiguous
+                    else "unknown_request"
                 )
                 self._emit_event(
                     diag_ev,
@@ -627,7 +639,10 @@ class Track1MockController:
                         delegation_id=delegation_id,
                         channel="commentary",
                         kind="diagnostic",
-                        text=self.config.unknown_template,
+                        status=f"error:{error_type}",
+                        text=_render_error_template(
+                            self.config.unknown_template, error_type
+                        ),
                         inject_ms=received_ms,
                     )
                 )
@@ -645,6 +660,7 @@ class Track1MockController:
 
             spec = self._specs.get(decision.target_task_id)
             if spec is None:
+                error_type = "unknown_task"
                 self._emit_event(
                     "mock_unknown_delegation",
                     delegation_id=delegation_id,
@@ -665,7 +681,10 @@ class Track1MockController:
                         delegation_id=delegation_id,
                         channel="commentary",
                         kind="diagnostic",
-                        text=self.config.unknown_template,
+                        status=f"error:{error_type}",
+                        text=_render_error_template(
+                            self.config.unknown_template, error_type
+                        ),
                         inject_ms=received_ms,
                     )
                 )

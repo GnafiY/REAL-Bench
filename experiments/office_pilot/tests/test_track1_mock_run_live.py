@@ -723,9 +723,15 @@ def test_run_live_mid_script_llm_user_clarification_unblocks_homophone_miss(
 ) -> None:
     from office_pilot import run_live
 
-    from realbench.mock_backend.controller import _format_missing_slots
+    from realbench.mock_backend.controller import _render_error_template
 
-    assert _format_missing_slots(["period", "下午", "松厅/松亭/送厅"]) == "时段、下午、松厅"
+    rendered = _render_error_template(
+        "错误类型：{error_type}。缺少必要信息。", "missing_required_slots"
+    )
+    assert "missing_required_slots" in rendered
+    assert "松厅" not in _render_error_template(
+        "缺少必要信息（{missing}）", "missing_required_slots"
+    )
 
     case_pack = tmp_path / "pack_clarify"
     case_dir = case_pack / "D5_clarify_test"

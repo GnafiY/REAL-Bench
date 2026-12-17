@@ -243,14 +243,45 @@ def test_a2_1_incomplete_blind_delegation_rejected_without_mind_reading() -> Non
         deliveries = controller.tick(clock_ms=600)
         assert len(deliveries) == 1
         assert deliveries[0].kind == "diagnostic"
+        assert deliveries[0].status == "error:missing_required_slots"
+        assert "missing_required_slots" in deliveries[0].text
         assert "缺少必要信息" in deliveries[0].text
-        assert "日期" in deliveries[0].text and "时间" in deliveries[0].text
         assert controller.task_table.get("t_book_room") is None
 
         events = controller.drain_events()
         incomplete = [e for e in events if e["type"] == "mock_incomplete_delegation"]
         assert len(incomplete) == 1
         assert set(incomplete[0]["missing_required_slots"]) == {"日期", "时间", "房间"}
+
+        # Ensure literal ground-truth required_slots values NEVER leak to frontend text
+        leak_cfg = MockBackendConfig(
+            tasks=[
+                MockTaskSpec(
+                    task_id="t_book_meeting",
+                    match_keywords=["竹厅", "方案对齐"],
+                    required_slots=["竹厅", "方案对齐", "10月19日", "15:00"],
+                    release_gate=DelayMsGate(ms=1000),
+                    response=MockResponse(text="已预订。"),
+                )
+            ]
+        )
+        leak_ctrl = Track1MockController(leak_cfg)
+        ack2 = await leak_ctrl.delegate(
+            "d_blind_2", "帮我在竹厅约一场方案对齐会", received_ms=500
+        )
+        assert ack2.matched_action == "incomplete_slots"
+        dels2 = leak_ctrl.tick(clock_ms=600)
+        assert len(dels2) == 1
+        assert dels2[0].status == "error:missing_required_slots"
+        assert "missing_required_slots" in dels2[0].text
+        assert "10月19日" not in dels2[0].text
+        assert "15:00" not in dels2[0].text
+        ev2 = [
+            e
+            for e in leak_ctrl.drain_events()
+            if e["type"] == "mock_incomplete_delegation"
+        ]
+        assert set(ev2[0]["missing_required_slots"]) == {"10月19日", "15:00"}
 
     asyncio.run(run())
 
