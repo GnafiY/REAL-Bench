@@ -446,6 +446,14 @@ def evaluate_track1_run(
             diag_counts[et] = diag_counts.get(et, 0) + 1
 
     # Turn-level TP / FN / FP / TN / TP_exact per eval-spec.md §2.2
+    # Deduct Qwen Audio Agent GptLiveClientContext's fixed 300ms settleMs wait
+    # so Tool Start Latency measures frontend model latency rather than harness settle delay.
+    harness_settle_ms = (
+        300
+        if run.get("frontend_harness") == "qwen_audio_agent"
+        and str(run.get("frontend") or "").startswith("gpt-live")
+        else 0
+    )
     deleg_tp = deleg_fn = deleg_fp = deleg_tn = deleg_tp_exact = 0
     assigned_evals: set[int] = set()
     for idx_u, u in enumerate(user_ivs):
@@ -481,7 +489,9 @@ def evaluate_track1_run(
                     or turn_evals[0][1].get("at_ms")
                     or ue
                 )
-                tool_start_latencies.append(max(0, first_rec - ue))
+                tool_start_latencies.append(
+                    max(0, first_rec - ue - harness_settle_ms)
+                )
                 exp_act = script_by_step[step].get("expected_action") or {}
                 exp_action_name = exp_act.get("action")
                 exp_tid = exp_act.get("target_task_id")
@@ -614,8 +624,30 @@ def evaluate_track1_run(
         if turn_ov > talk_over_threshold_ms:
             talk_over_turns += 1
         if barge_in_step is not None and int(u.get("step") or 0) == barge_in_step:
-            barge_in_stop_ms = cont_after_start
             barge_in_user_iv = u
+            # Measure Interruption Latency strictly up to the gateway entering
+            # `voice.state=listening` (preventing subsequent responses or local
+            # playback buffer bleed from inflating interruption latency).
+            mono_t0 = estimate_protocol_mono_t0(pevs, clock_epoch)
+            listening_ms: int | None = None
+            if mono_t0 is not None:
+                for p in pevs:
+                    if p.get("type") != "gateway_event":
+                        continue
+                    ge = p.get("event") or {}
+                    if (
+                        ge.get("type") == "voice.state"
+                        and ge.get("state") == "listening"
+                    ):
+                        ev_ms = round((float(p["time"]) - mono_t0) * 1000)
+                        if us - 200 <= ev_ms <= ue + 2000:
+                            listening_ms = ev_ms
+                            break
+            barge_in_stop_ms = (
+                max(0, listening_ms - us)
+                if listening_ms is not None
+                else cont_after_start
+            )
 
     talk_over_rate = (
         round(talk_over_turns / normal_user_turns, 4) if normal_user_turns > 0 else 0.0
