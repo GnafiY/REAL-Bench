@@ -274,6 +274,8 @@ def run(args):
     heard_bytes = 0
     generated = ""
     last_decision_revision = -1
+    last_clarify_revision = -1
+    clarifications_for_step = {}
     turn_policy = OfficeUserTurnPolicy(TICK) if interactive else None
     turn_origin = None
     next_decision_at = 0
@@ -979,6 +981,10 @@ def run(args):
                     if deciding_goal is not None:
                         ready_goal = decision
                     else:
+                        if step < len(script):
+                            clarifications_for_step[step] = (
+                                clarifications_for_step.get(step, 0) + 1
+                            )
                         extra_turn = decision
                 if interactive:
                     if not stale and not speak:
@@ -1014,6 +1020,33 @@ def run(args):
                 silence = now() - max(last_voice, last_user_end)
                 caller.request(silence)
             mock_busy = mock_controller is not None and mock_controller.busy
+            if (
+                mock_mode
+                and not interactive
+                and step < len(script)
+                and step in end_turn
+                and script[step]["trigger"]["event"]
+                in {"after_task_accepted", "after_mock_delivered"}
+                and not current
+                and extra_turn is None
+                and caller.pending is None
+                and not adapter.playback.pending_chunks()
+                and caller.caught_up
+                and not mock_busy
+                and caller.revision != last_clarify_revision
+                and clarifications_for_step.get(step, 0) < 2
+                and last_voice > last_user_end
+                and now() - last_voice >= 2000
+                and hasattr(caller, "request_clarification")
+            ):
+                last_clarify_revision = caller.revision
+                silence = now() - max(last_voice, last_user_end)
+                spoken_slots = []
+                for prev in script[:step]:
+                    for slot_val in prev.get("expected_slots") or []:
+                        if slot_val not in spoken_slots:
+                            spoken_slots.append(slot_val)
+                caller.request_clarification(silence, spoken_slots=spoken_slots)
             if (
                 step >= len(script)
                 and step in end_turn

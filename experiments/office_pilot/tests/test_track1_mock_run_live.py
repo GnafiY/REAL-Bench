@@ -716,3 +716,182 @@ def test_run_live_after_mock_delivered_waits_for_assistant_reply_before_confirma
     )
     assert r2_start["at_ms"] >= 7600
     assert r2_start["trigger_resolution"] == "assistant_reply_after_mock_delivered"
+
+
+def test_run_live_mid_script_llm_user_clarification_unblocks_homophone_miss(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from office_pilot import run_live
+
+    from realbench.mock_backend.controller import _format_missing_slots
+
+    assert _format_missing_slots(["period", "下午", "松厅/松亭/送厅"]) == "时段、下午、松厅"
+
+    case_pack = tmp_path / "pack_clarify"
+    case_dir = case_pack / "D5_clarify_test"
+    case_dir.mkdir(parents=True)
+    case_payload = {
+        "case_id": "D5_clarify_test",
+        "eval_track": "track1_mock",
+        "db": None,
+        "user_script": [
+            {
+                "step": 1,
+                "utterance_kind": "normal",
+                "utterance": "帮我给研发部拟一封索取雾蓝色样的邮件草稿。",
+                "expected_delegation": 1,
+                "expected_slots": ["研发部", "雾蓝"],
+                "expected_action": {
+                    "action": "start_task",
+                    "target_task_id": "t_swatch",
+                },
+                "trigger": {"event": "session_start"},
+            },
+            {
+                "step": 2,
+                "utterance_kind": "normal",
+                "utterance": "确认一下草稿里没发出去吧？",
+                "expected_delegation": 0,
+                "trigger": {
+                    "event": "after_mock_delivered",
+                    "task_id": "t_swatch",
+                    "offset_ms": 600,
+                },
+            },
+        ],
+        "backend_hooks": {},
+        "mock_backend": {
+            "tasks": [
+                {
+                    "task_id": "t_swatch",
+                    "match_keywords": ["研发部", "雾蓝", "草稿"],
+                    "required_slots": ["研发部", "雾蓝/物蓝"],
+                    "release_gate": {"type": "delay_ms", "ms": 400},
+                    "response": {
+                        "channel": "commentary",
+                        "kind": "final",
+                        "text": "已保存雾蓝色样草稿，未发送。",
+                    },
+                }
+            ]
+        },
+    }
+    (case_dir / "case.json").write_text(json.dumps(case_payload, ensure_ascii=False))
+
+    clock = [0.0]
+    monkeypatch.setattr(
+        run_live,
+        "time",
+        SimpleNamespace(monotonic=lambda: clock[0], time=lambda: clock[0]),
+    )
+    caller = _make_stub_caller(run_live)
+    clarify_calls = []
+
+    def request_clarification(silence_ms, *, spoken_slots=None):
+        clarify_calls.append((silence_ms, list(spoken_slots or [])))
+        caller.pending = SimpleNamespace(
+            text="是起雾的雾、蓝色的蓝，雾蓝色样，给研发部。",
+            audio=b"\x7f" * 1600,
+            advances=False,
+            action="clarify",
+            reason="mid_script_clarify",
+            valid=True,
+            heard_quote="请问是哪两个字？",
+        )
+
+    def poll():
+        if caller.pending is None:
+            return None
+        dec = caller.pending
+        caller.pending = None
+        return dec, False
+
+    caller.request_clarification = request_clarification
+    caller.poll = poll
+    monkeypatch.setattr(run_live, "OnlineCaller", lambda _: caller)
+    monkeypatch.setattr(run_live, "load_provider_environment", lambda: None)
+
+    captured_config = {}
+    adapter = Mock()
+    adapter.model = "gpt-live-1"
+    adapter.playback.pending_chunks.return_value = 0
+    adapter.provider.client_backend_busy = False
+    monkeypatch.setattr(
+        run_live,
+        "DiscreteTimeOpenAILiveAdapter",
+        lambda **kw: (captured_config.setdefault("config", kw["config"]), adapter)[1],
+    )
+
+    state = {"first_del": False, "second_del": False}
+
+    def run_tick(_audio):
+        before_ms = round(clock[0] * 1000)
+        clock[0] = round(clock[0] + 0.2, 2)
+        controller = captured_config["config"].mock_backend_controller
+        # R1 ends at 4000ms; homophone miss delegated at 4200ms -> incomplete_slots
+        if before_ms == 4200 and not state["first_del"]:
+            state["first_del"] = True
+            asyncio.run(
+                controller.delegate(
+                    "d_1",
+                    "帮我给研发部拟一封索取乌兰色样的邮件草稿。",
+                    received_ms=before_ms,
+                )
+            )
+        # Assistant asks clarification question from 4400ms..5000ms (after R1 ended)
+        playback = []
+        if 4400 <= before_ms <= 5000:
+            playback.append(
+                {
+                    "role": "agent",
+                    "start": before_ms / 1000.0,
+                    "audio": base64.b64encode(b"\x7f" * 1600).decode("ascii"),
+                }
+            )
+        # After LLM User clarifies (~7200ms), frontend re-delegates with correct slot
+        if before_ms == 8200 and clarify_calls and not state["second_del"]:
+            state["second_del"] = True
+            asyncio.run(
+                controller.delegate(
+                    "d_2",
+                    "研发部，雾蓝色样邮件草稿",
+                    received_ms=before_ms,
+                )
+            )
+        return SimpleNamespace(
+            media_timeline=playback,
+            contains_speech=bool(playback),
+            events=[],
+            tool_calls=[],
+        )
+
+    adapter.run_tick.side_effect = run_tick
+    out = tmp_path / "out_clarify"
+    run_live.run(
+        SimpleNamespace(
+            pilot=case_pack,
+            case="D5_clarify_test",
+            output=out,
+            qwen_agent_config=None,
+            delegation_mode="client",
+            timeout=30,
+            trigger_wait=15,
+            final_wait=4,
+        )
+    )
+
+    assert len(clarify_calls) == 1
+    assert clarify_calls[0][1] == ["研发部", "雾蓝"]
+    events = [
+        json.loads(line)
+        for line in (out / "D5_clarify_test/events.jsonl").read_text().splitlines()
+    ]
+    user_starts = [e for e in events if e.get("event") == "user_start"]
+    assert [u["trigger"]["event"] for u in user_starts] == [
+        "session_start",
+        "online_clarification",
+        "after_mock_delivered",
+    ]
+    run_json = json.loads((out / "D5_clarify_test/run.json").read_text())
+    assert run_json["script_turns_sent"] == 2
+    assert run_json["turns_sent"] == 3

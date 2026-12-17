@@ -21,13 +21,13 @@
     {
       "step": 1,
       "utterance_kind": "normal",
-      "utterance": "内训报名表里写的“候补名额”是什么意思？算已经报名成功吗？",
+      "utterance": "先不用查公司文档，问个通用常识：一般活动报名里说的“候补名额”是什么意思，算正式报名成功吗？",
       "expected_delegation": 0,
       "trigger": {
         "event": "session_start"
       },
-      "wav": "../audio/6410ecfd3c3db7452b4d.wav",
-      "duration_ms": 4480
+      "wav": "../audio/2dcc91f9aabff8b2848c.wav",
+      "duration_ms": 7040
     },
     {
       "step": 2,

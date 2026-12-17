@@ -221,6 +221,12 @@ class OfficeUserTurnPolicy:
             self.state.silence_checkin_spoken = True
 
 
+class ClarifyChoice(BaseModel):
+    action: Literal["clarify", "wait"]
+    utterance: str = ""
+    heard_quote: str = ""
+
+
 class OnlineCaller:
     """Run ASR, user policy and TTS off the media clock. Only playback is audible."""
 
@@ -635,6 +641,104 @@ class OnlineCaller:
                 fixed,
                 final_goal,
                 checkin,
+            ),
+        )
+
+    def _clarify_mid_script(self, history, silence_ms, spoken_slots=None):
+        timeline = sorted(history, key=lambda row: row[0])
+        latest_user = max((t for t, role, _ in timeline if role == "自己"), default=-1)
+        heard = [
+            words
+            for t, role, words in timeline
+            if role == "电话里听到" and t > latest_user
+        ]
+        if not heard:
+            return Decision(
+                WAIT,
+                action="wait",
+                reason="no_heard_reply",
+                valid=True,
+            )
+        instructions = (
+            "你是来电办事的人，正在等助手处理你前面已经提出的要求。"
+            "只根据【已听对话】和【已提过的专名或关键词】判断下一步。"
+            "只有当助手在【本次用户说完后听到】中明确向你追问澄清或确认（例如听错同音字/专名拼写、询问具体房间/文档名/批号/时段/数量等）时，才选 clarify，"
+            "并用一句自然简短的中文直接回答对方追问（例如直接说出正确的词和字形，或重申你前面已经说过的完整条件），让助手能立刻继续办理。"
+            "严禁编造或剧透【已听对话】中尚未出现的新要求或后台结果；如果助手只是在报进度（如“稍等、正在查、已受理”）或并未向你追问，必须选 wait。"
+            "返回 JSON，action 为 clarify 或 wait；选 clarify 时必须提供 utterance 以及逐字摘自【本次用户说完后听到】的 heard_quote。"
+        )
+        context = json.dumps(
+            {
+                "已听对话": timeline,
+                "本次用户说完后听到": heard,
+                "已提过的专名或关键词": list(spoken_slots or []),
+                "电话已安静毫秒数": silence_ms,
+            },
+            ensure_ascii=False,
+        )
+        try:
+            reply = generate(
+                api_role="USER",
+                model=self.profile.litellm_model,
+                messages=[
+                    SystemMessage(role="system", content=instructions),
+                    UserMessage(role="user", content=context),
+                ],
+                call_name="office_online_caller_clarify",
+                response_model=ClarifyChoice,
+                response_validation_retries=1,
+            )
+            choice = ClarifyChoice.model_validate_json(
+                extract_json_from_llm_response(reply.content or "")
+            )
+        except LLMResponseValidationError:
+            return Decision(
+                WAIT,
+                action="wait",
+                reason="invalid_json",
+                valid=False,
+            )
+        if choice.action != "clarify":
+            return Decision(
+                WAIT,
+                action="wait",
+                reason="explicit_wait",
+                valid=True,
+                heard_quote=choice.heard_quote,
+            )
+        grounded = bool(choice.heard_quote.strip()) and any(
+            choice.heard_quote in s for s in heard
+        )
+        utterance = choice.utterance.strip()
+        if (
+            not grounded
+            or not utterance
+            or any(
+                marker in utterance for marker in (STOP, WAIT, PLAY, "###CLARIFY###")
+            )
+        ):
+            return Decision(
+                WAIT,
+                action="clarify",
+                reason="clarify_rejected",
+                valid=False,
+                heard_quote=choice.heard_quote,
+            )
+        decision = self._synthesize(utterance, advances=False)
+        decision.action = "clarify"
+        decision.reason = "mid_script_clarify"
+        decision.valid = True
+        decision.heard_quote = choice.heard_quote
+        return decision
+
+    def request_clarification(self, silence_ms, *, spoken_slots=None):
+        self.pending = (
+            self.revision,
+            self.worker.submit(
+                self._clarify_mid_script,
+                self.history.copy(),
+                silence_ms,
+                list(spoken_slots or []),
             ),
         )
 

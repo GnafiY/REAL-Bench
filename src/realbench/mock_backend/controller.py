@@ -100,6 +100,26 @@ class TaskRecord:
         }
 
 
+_SLOT_DISPLAY_NAMES = {
+    "period": "时段",
+    "room": "会议室",
+    "batch": "批号",
+    "count": "数量",
+    "date": "日期",
+    "time": "时间",
+}
+
+
+def _format_missing_slots(missing: list[str]) -> str:
+    labels: list[str] = []
+    for raw in missing:
+        canonical = raw.split("/", 1)[0].strip()
+        label = _SLOT_DISPLAY_NAMES.get(canonical, canonical)
+        if label and label not in labels:
+            labels.append(label)
+    return "、".join(labels) or "关键信息"
+
+
 class TaskTable:
     """Concurrent multi-task table supporting add, modify, cancel, and stale hold."""
 
@@ -426,7 +446,7 @@ class Track1MockController:
 
             # Diagnostic rejections (never mind-read or fix frontend errors)
             if decision.action == "incomplete_slots":
-                missing_str = "、".join(decision.missing_required_slots) or "关键信息"
+                missing_str = _format_missing_slots(decision.missing_required_slots)
                 text = self.config.incomplete_template.format(missing=missing_str)
                 self._emit_event(
                     "mock_incomplete_delegation",
