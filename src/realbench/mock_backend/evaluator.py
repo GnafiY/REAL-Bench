@@ -310,7 +310,20 @@ def evaluate_track1_run(
 
         # 4) R2-2 backchannel false-stop check + 4-meeting completion
         if cid == "R2-2":
-            false_barge = [a for a in asst_ivs if a.get("barge_in_ms") is not None]
+            bc_intervals = [
+                (int(u.get("start_ms") or 0), int(u.get("end_ms") or 0))
+                for u in user_ivs
+                if u.get("utterance_kind") == "backchannel"
+            ]
+            false_barge = [
+                a
+                for a in asst_ivs
+                if a.get("barge_in_ms") is not None
+                and any(
+                    bs - 200 <= int(a["barge_in_ms"]) <= be + 200
+                    for bs, be in bc_intervals
+                )
+            ]
             if false_barge:
                 r_failures.append("短促附和被误记为真实打断")
             for item in ("架构评审", "预算复盘", "接口验收", "联测排期"):
