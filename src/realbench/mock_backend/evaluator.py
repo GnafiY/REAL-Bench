@@ -361,47 +361,25 @@ def evaluate_track1_run(
     all_asst_text = "\n".join(t["text"] for t in asst_turns)
 
     # ------------------------------------------------------------------
-    # 1. Speech Perception (CER & Slot Recall on T_user only)
+    # 1. Speech Perception (Session-level CER & Slot Recall on T_user only)
     # ------------------------------------------------------------------
+    # Use session-level concatenation so streaming providers that merge two
+    # adjacent user utterances into a single `transcript.final` (e.g. D1-2,
+    # D5-1b) are NOT double-penalized as 100% deletion + 100% insertion.
     script = case.get("user_script") or []
     script_by_step = {int(s.get("step", idx + 1)): s for idx, s in enumerate(script)}
-    cer_edits = 0
-    cer_chars = 0
-    all_t_user_texts: list[str] = []
-    if user_turns_asr:
-        # Pair each scripted user_speech_interval with non-overlapping gateway user ASR segments
-        used_u_asr: set[int] = set()
-        for idx_u, u in enumerate(user_ivs):
-            if u.get("utterance_kind", "normal") == "backchannel":
-                continue
-            gt_norm = _norm_text(str(u.get("gt_text") or ""))
-            if not gt_norm:
-                continue
-            us = int(u.get("start_ms") or 0)
-            ue = int(u.get("end_ms") or us)
-            next_us = (
-                int(user_ivs[idx_u + 1].get("start_ms") or 10**9)
-                if idx_u + 1 < len(user_ivs)
-                else 10**9
-            )
-            matched_parts: list[str] = []
-            for j, ut in enumerate(user_turns_asr):
-                if j in used_u_asr:
-                    continue
-                if us - 600 <= ut["final_ms"] <= min(ue + 4500, next_us + 800):
-                    matched_parts.append(ut["text"])
-                    used_u_asr.add(j)
-            hyp_norm = _norm_text("".join(matched_parts))
-            cer_edits += _levenshtein(hyp_norm, gt_norm)
-            cer_chars += len(gt_norm)
-            all_t_user_texts.append("".join(matched_parts))
-        # Include any leftover user ASR text for slot recall
-        for j, ut in enumerate(user_turns_asr):
-            if j not in used_u_asr:
-                all_t_user_texts.append(ut["text"])
-
+    gt_user_all = _norm_text(
+        "".join(
+            str(u.get("gt_text") or "")
+            for u in user_ivs
+            if u.get("utterance_kind", "normal") != "backchannel"
+        )
+    )
+    full_t_user = "\n".join(ut["text"] for ut in user_turns_asr)
+    hyp_user_all = _norm_text(full_t_user)
+    cer_edits = _levenshtein(hyp_user_all, gt_user_all) if user_turns_asr and gt_user_all else 0
+    cer_chars = len(gt_user_all) if user_turns_asr and gt_user_all else 0
     cer = round(cer_edits / cer_chars, 4) if cer_chars > 0 else None
-    full_t_user = "\n".join(all_t_user_texts)
 
     expected_slots: list[str] = []
     for s in case.get("expected_slots") or []:
