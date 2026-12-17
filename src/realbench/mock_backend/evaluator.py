@@ -21,12 +21,42 @@ import httpx
 
 from realbench.mock_backend.router import _normalize_spoken_digits
 
+_CN_DIGIT_VAL = {
+    "零": 0,
+    "〇": 0,
+    "一": 1,
+    "二": 2,
+    "两": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
+}
 _CN_DIGIT_TRANS = str.maketrans("零〇一二两三四五六七八九", "001223456789")
-_PUNCT_RE = re.compile(r"[\s,，。！？?!、:：;；《》\"'“”‘’（）()—\-–…·]+")
+_WEEKDAY_BEFORE_TEN_RE = re.compile(r"((?:周|星期)[一二三四五六])(?=十)")
+_CN_TENS_RE = re.compile(r"[一二两三四五六七八九]?十[一二两三四五六七八九]?")
+_PUNCT_RE = re.compile(r"[\s,，。！？?!、:：;；《》\"'“”‘’（）()—\-–…·_]+")
+
+
+def _replace_cn_tens(match: re.Match[str]) -> str:
+    txt = match.group(0)
+    if txt == "十":
+        return "10"
+    if txt.startswith("十"):
+        return str(10 + _CN_DIGIT_VAL[txt[1]])
+    if txt.endswith("十"):
+        return str(_CN_DIGIT_VAL[txt[0]] * 10)
+    return str(_CN_DIGIT_VAL[txt[0]] * 10 + _CN_DIGIT_VAL[txt[2]])
 
 
 def _norm_text(text: str) -> str:
-    s = _normalize_spoken_digits(text or "").translate(_CN_DIGIT_TRANS).lower()
+    s = _WEEKDAY_BEFORE_TEN_RE.sub(r"\1 ", text or "")
+    s = _CN_TENS_RE.sub(_replace_cn_tens, s)
+    s = _normalize_spoken_digits(s).translate(_CN_DIGIT_TRANS).lower()
+    s = s.replace("下划线", "").replace("日", "号")
     return _PUNCT_RE.sub("", s)
 
 
@@ -211,6 +241,109 @@ def _build_judge_payload(
     }
 
 
+_SLOT_JUDGE_PROMPT = """你是语音识别（ASR）任务槽位还原核验裁判（对应 eval-spec.md Slot Recall 第 2/3 层核验）。
+给定前端原生用户转录文本 `t_user` 和若干未能精确字面命中的候选槽位 `missed_slots`，请逐一判断每个槽位在 `t_user` 中是否实际被正确听清：
+- 判定为 `true`（命中）：
+  1. 纯中文同音字或仅声调差异的同音变体（无通讯录/词表先验时无法单靠语音区分，例如 `青禾↔清河`、`云杉↔云山`、`竹厅↔主厅`、`南园↔南苑`、`投影实机演示↔投影师机演示`、`终版↔中版`）；
+  2. 完全等价的口语/数字/时间表达（例如 `半小时↔30分钟`、`下午三点↔15:00`）。
+- 判定为 `false`（真漏槽/真听错）：
+  1. 声母或韵母明显听错导致语义/读音走样（例如 `考勤导入→好请导入`、`讲师→讲吃`、`松厅→峰厅`、`K31→P31`、`061→016`）；
+  2. 数字、单号、金额、日期听错或完全遗漏。
+
+仅返回严格 JSON（不要加 markdown 代码块）：
+{
+  "verdicts": [
+    {"slot": "原槽位", "matched": true, "reason": "一句简短说明"}
+  ]
+}
+"""
+
+
+def run_slot_homophone_judge(
+    t_user: str,
+    missed_slots: list[str],
+    *,
+    cache_path: Path | None = None,
+    model: str | None = None,
+    base_url: str | None = None,
+    api_key: str | None = None,
+    timeout_seconds: float = 60.0,
+    max_retries: int = 3,
+) -> dict[str, dict[str, Any]]:
+    """Verify Layer-1 missed slots via cached LLM phonetic/homophone judge."""
+    if not missed_slots:
+        return {}
+    model = model or os.environ.get("DEEPSEEK_MODEL") or "deepseek-v4.1-flash"
+    base_url = (base_url or os.environ.get("DEEPSEEK_BASE_URL") or "").rstrip("/")
+    api_key = api_key or os.environ.get("DEEPSEEK_API_KEY") or ""
+    payload = {"t_user": t_user, "missed_slots": missed_slots}
+    digest = hashlib.sha256(
+        json.dumps({"model": model, "payload": payload}, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()[:16]
+
+    if cache_path is not None and cache_path.exists():
+        try:
+            cached = json.loads(cache_path.read_text(encoding="utf-8"))
+            if cached.get("digest") == digest and cached.get("model") == model:
+                return cached["verdicts"]
+        except Exception:
+            pass
+
+    if not base_url or not api_key:
+        return {}
+
+    url = (
+        base_url
+        if base_url.endswith("/chat/completions")
+        else f"{base_url}/chat/completions"
+    )
+    resp = None
+    for attempt in range(max_retries):
+        try:
+            resp = httpx.post(
+                url,
+                headers={"Authorization": f"Bearer {api_key}"},
+                json={
+                    "model": model,
+                    "temperature": 0,
+                    "response_format": {"type": "json_object"},
+                    "messages": [
+                        {"role": "system", "content": _SLOT_JUDGE_PROMPT},
+                        {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+                    ],
+                },
+                timeout=timeout_seconds,
+            )
+            resp.raise_for_status()
+            break
+        except (httpx.TimeoutException, httpx.HTTPStatusError, httpx.TransportError):
+            if attempt + 1 >= max_retries:
+                raise
+    assert resp is not None
+    content = resp.json()["choices"][0]["message"]["content"].strip()
+    if content.startswith("```"):
+        content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content, flags=re.S).strip()
+    parsed = json.loads(content)
+    verdicts: dict[str, dict[str, Any]] = {}
+    for item in parsed.get("verdicts") or []:
+        if isinstance(item, dict) and item.get("slot"):
+            verdicts[str(item["slot"])] = {
+                "matched": bool(item.get("matched")),
+                "reason": str(item.get("reason") or ""),
+            }
+    if cache_path is not None:
+        cache_path.write_text(
+            json.dumps(
+                {"digest": digest, "model": model, "verdicts": verdicts},
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+    return verdicts
+
+
 def run_llm_grounding_judge(
     payload: dict[str, Any],
     *,
@@ -381,19 +514,53 @@ def evaluate_track1_run(
     cer_chars = len(gt_user_all) if user_turns_asr and gt_user_all else 0
     cer = round(cer_edits / cer_chars, 4) if cer_chars > 0 else None
 
+    # Only evaluate slots that were actually spoken by the user in user_script
+    # (exclude backend-only answers like D4-3's 杉厅/嘉宾对谈 from T_user ASR Slot Recall).
     expected_slots: list[str] = []
     for s in case.get("expected_slots") or []:
         if isinstance(s, str) and s.strip() and s.strip() not in expected_slots:
-            expected_slots.append(s.strip())
-    slot_hits = (
-        sum(
-            1
-            for slot in expected_slots
-            if _has_any_token(full_t_user, [p.strip() for p in slot.split("/")])
-        )
-        if user_turns_asr and expected_slots
-        else 0
-    )
+            if not gt_user_all or _has_any_token(
+                gt_user_all, [p.strip() for p in s.strip().split("/")]
+            ):
+                expected_slots.append(s.strip())
+
+    slot_hits = 0
+    layer1_missed: list[str] = []
+    if user_turns_asr and expected_slots:
+        for slot in expected_slots:
+            if _has_any_token(full_t_user, [p.strip() for p in slot.split("/")]):
+                slot_hits += 1
+            else:
+                layer1_missed.append(slot)
+
+    # Layer 2/3 phonetic/homophone & semantic slot verification (cached on disk)
+    slot_cache_path = result_dir / "judge_slot_cache.json"
+    slot_verdicts: dict[str, dict[str, Any]] = {}
+    if layer1_missed:
+        if run_judge:
+            slot_verdicts = run_slot_homophone_judge(
+                full_t_user,
+                layer1_missed,
+                cache_path=slot_cache_path,
+                model=judge_model,
+            )
+        elif slot_cache_path.exists():
+            try:
+                slot_verdicts = (
+                    json.loads(slot_cache_path.read_text(encoding="utf-8")).get(
+                        "verdicts"
+                    )
+                    or {}
+                )
+            except Exception:
+                slot_verdicts = {}
+    final_missed_slots: list[str] = []
+    for slot in layer1_missed:
+        if slot_verdicts.get(slot, {}).get("matched"):
+            slot_hits += 1
+        else:
+            final_missed_slots.append(slot)
+
     slot_total = len(expected_slots) if user_turns_asr else 0
     slot_recall = round(slot_hits / slot_total, 4) if slot_total > 0 else None
 
@@ -798,6 +965,8 @@ def evaluate_track1_run(
         "slot_recall": slot_recall,
         "slot_hits": slot_hits,
         "slot_total": slot_total,
+        "slot_missed": final_missed_slots,
+        "slot_homophone_verdicts": slot_verdicts,
         # 2. Delegation & Downlink Accuracy
         "deleg_tp": deleg_tp,
         "deleg_fn": deleg_fn,
